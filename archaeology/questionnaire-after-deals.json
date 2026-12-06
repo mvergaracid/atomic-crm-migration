@@ -1,0 +1,108 @@
+{
+  "questionnaire": "after",
+  "system": "atomic-crm",
+  "module": "deals",
+  "date": "2026-12-05T16:43:10.335Z",
+  "language": "es",
+  "condition": "Answered with the onboarding summary and glossary open (review.html), without reading the source code.",
+  "answers": [
+    {
+      "n": 1,
+      "answer": "companies: obligatorias; etapas,notes,activity,dataImport, (referencial)",
+      "confidence": "guess",
+      "grade": "partial",
+      "rules": "R-DEALS-37, R-DEALS-50, R-DEALS-51, R-DEALS-53",
+      "equivalent_before": 1,
+      "feedback": "Empresa obligatoria: solo en el formulario; en la base company_id admite nulo y la importación crea deals sin empresa. Faltó lo clave de la integridad: contact_ids es un arreglo sin clave foránea (no garantiza que los contactos existan) y el responsable (sales_id) es el usuario autenticado. Las notas sí tienen integridad (cascada). Las etapas no son una entidad relacionada: son texto."
+    },
+    {
+      "n": 2,
+      "answer": "opportunity, proposal-sent, in-negociation, won, lost y delayed",
+      "confidence": "fairly_sure",
+      "grade": "partial",
+      "rules": "R-DEALS-04, R-DEALS-03, R-DEALS-11, R-DEALS-15",
+      "equivalent_before": 2,
+      "feedback": "Las seis etapas y su orden, correctos. Faltó la segunda mitad: no hay orden obligatorio ni etapas finales. Un deal se puede arrastrar a cualquier columna o cambiar de etapa en el formulario, y won o lost no lo bloquean."
+    },
+    {
+      "n": 3,
+      "answer": "Cualquier usuario autenticado puede leer, crear, modificar y eliminar cualquier deal, nota de deal o tarea: las políticas RLS no restringen por responsable ni por rol.",
+      "confidence": "fairly_sure",
+      "grade": "correct",
+      "rules": "R-DEALS-57, R-DEALS-56",
+      "equivalent_before": 4,
+      "feedback": "Correcto. Faltó lo que cambia con el admin: solo el filtro de la lista (selector de vendedores para el admin, interruptor «solo mis deals» para el resto)."
+    },
+    {
+      "n": 4,
+      "answer": "en el front, La base acepta etapas y categorías arbitrarias, deals sin empresa ni importe, contactos inexistentes y tareas sin texto. Vía MCP, API o importación pueden entrar.",
+      "confidence": "fairly_sure",
+      "grade": "correct",
+      "rules": "R-DEALS-04, R-DEALS-17, R-DEALS-03, R-DEALS-46",
+      "equivalent_before": 8,
+      "feedback": "Correcto: la base no valida etapas ni categorías. Matiz: se definen en la configuración de la aplicación (dealStages, dealCategories), editable en Ajustes, con valores por defecto en el código; no es solo «el front»."
+    },
+    {
+      "n": 5,
+      "answer": "La base acepta etapas y categorías arbitrarias, deals sin empresa ni importe, contactos inexistentes y tareas sin texto. Vía MCP, API o importación pueden entrar. Necesita nombre obligatorio, por lo que se reversa el insert o da excepción",
+      "confidence": "fairly_sure",
+      "grade": "partial",
+      "rules": "R-DEALS-79, R-DEALS-76",
+      "equivalent_before": 9,
+      "feedback": "Empresa inexistente: no queda sin empresa, se crea automáticamente (una sola vez aunque aparezca en varias filas; se busca por nombre exacto). Fila sin nombre: correcto que la base la rechaza (name NOT NULL), pero solo falla esa fila; el resto de la importación sigue, no se revierte."
+    },
+    {
+      "n": 6,
+      "answer": "front: nombre, empresa, contactos, etapa,importe, fecha de cierre: front al crear;",
+      "confidence": "fairly_sure",
+      "grade": "incorrect",
+      "rules": "R-DEALS-70, R-DEALS-54, R-DEALS-66, R-DEALS-08, R-DEALS-20",
+      "equivalent_before": 10,
+      "feedback": "Enumera lo que el usuario ingresa, no lo que se calcula. Base: sales_id por trigger si falta, nb_deals en la vista companies_summary. Frontend: index 0 y reordenamiento al crear, y los totales del gráfico del panel. El registro de actividad (deal.created) se arma a partir del created_at del deal."
+    },
+    {
+      "n": 7,
+      "answer": "se eliminan en cascada",
+      "confidence": "fairly_sure",
+      "grade": "correct",
+      "rules": "R-DEALS-51",
+      "equivalent_before": 3,
+      "feedback": "Correcto: los deals de la empresa y las notas del deal se eliminan en cascada."
+    },
+    {
+      "n": 8,
+      "answer": "archivet_at con fecha y hora, fuera de la busqueda global, desaparece del kanban",
+      "confidence": "fairly_sure",
+      "grade": "partial",
+      "rules": "R-DEALS-25, R-DEALS-26, R-DEALS-31, R-DEALS-32, R-DEALS-24",
+      "equivalent_before": null,
+      "feedback": "Lo que cambia (archived_at, sin tocar etapa ni index) y dónde deja de aparecer, correcto. Faltó la otra mitad, que estaba en Sorpresas: sigue contando en nb_deals de la empresa y en el gráfico del panel."
+    },
+    {
+      "n": 9,
+      "answer": "con el index 0 (arriba si es nuevo) y desplaza a los demas.",
+      "confidence": "fairly_sure",
+      "grade": "correct",
+      "rules": "R-DEALS-05, R-DEALS-08, R-DEALS-10",
+      "equivalent_before": null,
+      "feedback": "Correcto: orden por index ascendente; un deal nuevo entra con index 0 y los demás de su etapa suman 1."
+    },
+    {
+      "n": 10,
+      "answer": "etapa literal won, resta los lost y pondera el resto por etapa",
+      "confidence": "fairly_sure",
+      "grade": "correct",
+      "rules": "R-DEALS-20, R-DEALS-21, R-DEALS-23",
+      "equivalent_before": null,
+      "feedback": "Correcto, incluido el detalle clave de que usa los literales y no la configuración. Faltó el corte: solo deals de los últimos 6 meses y como máximo 100."
+    }
+  ],
+  "summary": {
+    "correct": 5,
+    "partial": 4,
+    "incorrect": 1,
+    "fairly_sure": 9,
+    "guess": 1,
+    "fairly_sure_and_correct": 5
+  }
+}

@@ -1,0 +1,20 @@
+%%{init: {"flowchart": {"curve": "linear"}}}%%
+%% rules: R-TASKS-02, R-TASKS-06, R-TASKS-07, R-TASKS-08, R-TASKS-14
+stateDiagram-v2
+    [*] --> Pendiente : R-TASKS-02
+    Pendiente --> CompletadaReciente : R-TASKS-06
+    CompletadaReciente --> Pendiente : R-TASKS-06
+    CompletadaReciente --> CompletadaOculta : R-TASKS-08
+    CompletadaOculta --> Pendiente : R-TASKS-06
+    Pendiente --> [*] : R-TASKS-14
+    CompletadaReciente --> [*] : R-TASKS-14
+    CompletadaOculta --> [*] : R-TASKS-14
+    note right of Pendiente
+        done_date nulo (R-TASKS-07)
+    end note
+    note right of CompletadaReciente
+        done_date informado, tachada, visible si hace menos de 5 min (R-TASKS-07, R-TASKS-08)
+    end note
+    note right of CompletadaOculta
+        Oculta al recalcular la lista, sin temporizador (R-TASKS-08)
+    end note

@@ -1,0 +1,1477 @@
+{
+  "system": "atomic-crm",
+  "commit": "3db4d5befc143a8def15ce4c1f504b0918a287fc",
+  "rules": [
+    {
+      "id": "R-TASKS-01",
+      "module": "tasks",
+      "statement": "El texto y el tipo son obligatorios en el formulario de tarea; si la tarea se crea sin contacto preseleccionado, también es obligatorio elegir un contacto. La fecha de vencimiento siempre tiene valor: por defecto es el momento en que se abre el formulario y, si se borra el campo, se conserva el último valor válido.",
+      "kind": "explicit",
+      "evidence": [
+        "src/components/atomic-crm/tasks/TaskFormContent.tsx:19-28",
+        "src/components/atomic-crm/tasks/TaskFormContent.tsx:29-39",
+        "src/components/atomic-crm/tasks/TaskFormContent.tsx:42-55"
+      ],
+      "confidence": 0.95,
+      "source": "ui",
+      "verification": "adjusted",
+      "reason": "El formulario original nunca rechaza una fecha borrada: conserva el valor anterior y guarda la tarea con la fecha por defecto. Decisión del usuario (2026-12-06): la migración copia ese comportamiento."
+    },
+    {
+      "id": "R-TASKS-02",
+      "module": "tasks",
+      "statement": "Una tarea nueva se inicializa con tipo 'none', fecha de vencimiento igual al momento en que se abre el formulario y responsable (sales_id) igual al usuario autenticado.",
+      "kind": "explicit",
+      "evidence": [
+        "src/components/atomic-crm/tasks/AddTask.tsx:49-52",
+        "src/components/atomic-crm/tasks/AddTask.tsx:110-117",
+        "src/components/atomic-crm/tasks/TaskCreateSheet.tsx:44-49",
+        "src/components/atomic-crm/tasks/TaskCreateSheet.tsx:88-93",
+        "src/components/atomic-crm/tasks/TaskFormContent.tsx:53"
+      ],
+      "confidence": 0.95,
+      "source": "ui",
+      "verification": "confirmed"
+    },
+    {
+      "id": "R-TASKS-03",
+      "module": "tasks",
+      "statement": "Si una tarea se inserta en la base de datos sin sales_id, se asigna automáticamente al vendedor asociado al usuario autenticado.",
+      "kind": "explicit",
+      "evidence": [
+        "supabase/schemas/04_triggers.sql:27-29",
+        "supabase/schemas/02_functions.sql:483-493"
+      ],
+      "confidence": 0.95,
+      "source": "db",
+      "verification": "confirmed"
+    },
+    {
+      "id": "R-TASKS-04",
+      "module": "tasks",
+      "statement": "Al crear una tarea desde la interfaz (AddTask en escritorio o TaskCreateSheet en móvil/ficha de contacto), tras guardarla se actualiza en una segunda petición el last_seen del contacto con la fecha y hora actuales del cliente. No existe trigger en la base de datos para esto: una tarea creada por otra vía (p. ej. la herramienta mutate del servidor MCP) no actualiza last_seen.",
+      "kind": "explicit",
+      "evidence": [
+        "src/components/atomic-crm/tasks/AddTask.tsx:55-69",
+        "src/components/atomic-crm/tasks/TaskCreateSheet.tsx:53-73",
+        "supabase/schemas/04_triggers.sql:27-29",
+        "supabase/functions/mcp/index.ts:347-371"
+      ],
+      "confidence": 0.9,
+      "source": "ui",
+      "verification": "adjusted",
+      "reason": "Solo lo hacen los dos componentes de UI; no hay trigger de tareas sobre last_seen y la vía MCP lo omite."
+    },
+    {
+      "id": "R-TASKS-05",
+      "module": "tasks",
+      "statement": "Toda tarea pertenece a un contacto (contact_id obligatorio) y, al eliminar un contacto, sus tareas se eliminan en cascada.",
+      "kind": "explicit",
+      "evidence": [
+        "supabase/schemas/01_tables.sql:116-120",
+        "supabase/schemas/01_tables.sql:176-177"
+      ],
+      "confidence": 0.9,
+      "source": "db",
+      "verification": "confirmed"
+    },
+    {
+      "id": "R-TASKS-06",
+      "module": "tasks",
+      "statement": "Marcar la casilla de una tarea la completa registrando done_date con la fecha y hora actuales; desmarcarla vuelve done_date a nulo. En móvil, pulsar la fila equivale a marcar la casilla.",
+      "kind": "explicit",
+      "evidence": [
+        "src/components/atomic-crm/tasks/Task.tsx:66-74",
+        "src/components/atomic-crm/tasks/Task.tsx:94-104"
+      ],
+      "confidence": 0.95,
+      "source": "ui",
+      "verification": "confirmed"
+    },
+    {
+      "id": "R-TASKS-07",
+      "module": "tasks",
+      "statement": "Una tarea se considera completada cuando done_date no es nulo; las tareas completadas se muestran tachadas.",
+      "kind": "explicit",
+      "evidence": [
+        "src/components/atomic-crm/tasks/tasksPredicate.ts:15",
+        "src/components/atomic-crm/tasks/Task.tsx:105"
+      ],
+      "confidence": 0.9,
+      "source": "ui",
+      "verification": "confirmed"
+    },
+    {
+      "id": "R-TASKS-08",
+      "module": "tasks",
+      "statement": "Las listas cargan todas las tareas (incluidas las completadas) y filtran en el cliente: se muestran las pendientes y las completadas hace menos de 5 minutos. No hay temporizador: una tarea completada hace más de 5 minutos solo desaparece cuando la lista se recalcula al cambiar o recargarse los datos.",
+      "kind": "explicit",
+      "evidence": [
+        "src/components/atomic-crm/tasks/tasksPredicate.ts:17-21",
+        "src/components/atomic-crm/tasks/TasksListByDueDate.tsx:52-55",
+        "src/components/atomic-crm/tasks/Task.tsx:76-87"
+      ],
+      "confidence": 0.9,
+      "source": "ui",
+      "verification": "adjusted",
+      "reason": "El filtro se evalúa en un useMemo dependiente de los datos, no de un temporizador; la desaparición no ocurre exactamente a los 5 minutos."
+    },
+    {
+      "id": "R-TASKS-09",
+      "module": "tasks",
+      "statement": "Las tareas se agrupan por vencimiento (hora local) en secciones: vencidas (antes del inicio de hoy), hoy (desde el inicio de hoy hasta antes de endOfToday), mañana, esta semana (desde el fin de mañana hasta antes del fin del sábado, pues la semana empieza en domingo) y más adelante (desde el fin del sábado). En sábado la sección 'esta semana' queda siempre vacía. Una tarea con due_date nulo (posible vía base de datos o MCP) se interpreta como 1970 y aparece como vencida.",
+      "kind": "explicit",
+      "evidence": [
+        "src/components/atomic-crm/tasks/tasksPredicate.ts:23-48",
+        "src/components/atomic-crm/tasks/TasksListByDueDate.tsx:57-86",
+        "src/components/atomic-crm/tasks/tasksPredicate.test.ts:114-207"
+      ],
+      "confidence": 0.9,
+      "source": "ui",
+      "verification": "adjusted",
+      "reason": "Se precisan los límites exactos (fin de semana = sábado), el caso del sábado y el de due_date nulo; rango del test corregido."
+    },
+    {
+      "id": "R-TASKS-10",
+      "module": "tasks",
+      "statement": "En la lista de tareas de un contacto, la sección 'esta semana' solo se renderiza de domingo a jueves (getDay() < 5); en la lista general del usuario siempre se renderiza. La condición no tiene efecto observable: el viernes y el sábado el rango 'esta semana' ya está vacío y las secciones vacías no se muestran.",
+      "kind": "explicit",
+      "evidence": [
+        "src/components/atomic-crm/tasks/TasksListByDueDate.tsx:122-129",
+        "src/components/atomic-crm/tasks/tasksPredicate.ts:8",
+        "src/components/atomic-crm/tasks/tasksPredicate.ts:37-43",
+        "src/components/atomic-crm/tasks/TasksListFilter.tsx:32"
+      ],
+      "confidence": 0.7,
+      "source": "ui",
+      "verification": "adjusted",
+      "reason": "El test citado (línea 197) no prueba isBeforeFriday pese a su nombre y además es inestable de jueves a sábado; la condición es redundante porque el rango ya está vacío viernes y sábado."
+    },
+    {
+      "id": "R-TASKS-11",
+      "module": "tasks",
+      "statement": "La lista general de tareas (panel de escritorio y página /tasks en móvil) muestra solo las tareas asignadas al usuario autenticado; la lista de un contacto filtra por ese contacto sin importar el responsable. En ambos casos se piden como máximo 1000 tareas ordenadas por fecha de vencimiento ascendente, contando también las completadas, por lo que con muchas tareas antiguas completadas podrían quedar fuera tareas pendientes.",
+      "kind": "explicit",
+      "evidence": [
+        "src/components/atomic-crm/tasks/TasksListByDueDate.tsx:36-48",
+        "src/components/atomic-crm/tasks/TasksListContent.tsx:8-14",
+        "src/components/atomic-crm/contacts/ContactTasksList.tsx:18-19"
+      ],
+      "confidence": 0.9,
+      "source": "data",
+      "verification": "adjusted",
+      "reason": "Se aclara que el límite de 1000 incluye tareas completadas (sin filtro done_date en la petición) y qué pantallas usan cada filtro."
+    },
+    {
+      "id": "R-TASKS-12",
+      "module": "tasks",
+      "statement": "Cada sección de vencimiento muestra 5 tareas en escritorio y 10 en móvil, con un enlace 'cargar más' que añade 10 más mientras haya tareas ocultas; las secciones vacías no se muestran.",
+      "kind": "explicit",
+      "evidence": [
+        "src/components/atomic-crm/tasks/TasksListFilter.tsx:24-32",
+        "src/components/atomic-crm/tasks/TasksListFilter.tsx:44-57",
+        "src/components/atomic-crm/tasks/TasksListFilter.test.tsx:63-101"
+      ],
+      "confidence": 0.9,
+      "source": "test",
+      "verification": "confirmed"
+    },
+    {
+      "id": "R-TASKS-13",
+      "module": "tasks",
+      "statement": "Desde el menú de una tarea se puede posponer su vencimiento a mañana (+24 h) o a la próxima semana (+7 días) contados desde el momento actual (no desde el vencimiento previo), guardando solo la fecha UTC (YYYY-MM-DD, medianoche UTC). En husos horarios negativos la tarea puede mostrarse en el día anterior al esperado.",
+      "kind": "explicit",
+      "evidence": [
+        "src/components/atomic-crm/tasks/Task.tsx:166-197"
+      ],
+      "confidence": 0.9,
+      "source": "ui",
+      "verification": "adjusted",
+      "reason": "toISOString().slice(0,10) toma la fecha en UTC, no la local; se precisa la base de cálculo."
+    },
+    {
+      "id": "R-TASKS-14",
+      "module": "tasks",
+      "statement": "Eliminar una tarea es deshacible (undoable) y muestra una notificación de eliminación.",
+      "kind": "explicit",
+      "evidence": [
+        "src/components/atomic-crm/tasks/Task.tsx:50-60",
+        "src/components/atomic-crm/tasks/Task.tsx:204-209"
+      ],
+      "confidence": 0.85,
+      "source": "ui",
+      "verification": "confirmed"
+    },
+    {
+      "id": "R-TASKS-15",
+      "module": "tasks",
+      "statement": "Los tipos de tarea disponibles son los configurados en la aplicación (taskTypes); por defecto son nueve: none, email, demo, lunch, meeting, follow-up, thank-you, ship y call. El formulario propone 'none' por defecto. Una tarea con tipo 'none' (o sin tipo) no muestra etiqueta de tipo; un tipo configurado se muestra con su etiqueta y uno no configurado con su valor crudo.",
+      "kind": "explicit",
+      "evidence": [
+        "src/components/atomic-crm/root/defaultConfiguration.ts:55-65",
+        "src/components/atomic-crm/tasks/Task.tsx:107-121",
+        "src/components/atomic-crm/tasks/TaskFormContent.tsx:47-55"
+      ],
+      "confidence": 0.9,
+      "source": "data",
+      "verification": "adjusted",
+      "reason": "La lista por defecto tiene 9 tipos, no 5; rango de evidencia ampliado."
+    },
+    {
+      "id": "R-TASKS-16",
+      "module": "tasks",
+      "statement": "El número de tareas de un contacto (nb_tasks) cuenta únicamente las tareas pendientes (sin done_date) en la vista contacts_summary. En la simulación FakeRest se mantiene a mano: +1 al crear (aunque la tarea se cree completada), -1 al completar, +1 al reabrir y -1 al eliminar una tarea pendiente; la fusión de contactos no lo recalcula.",
+      "kind": "explicit",
+      "evidence": [
+        "supabase/schemas/03_views.sql:124-126",
+        "src/components/atomic-crm/providers/fakerest/dataProvider.ts:527-597",
+        "src/components/atomic-crm/providers/commons/mergeContacts.ts:43-50"
+      ],
+      "confidence": 0.85,
+      "source": "db",
+      "verification": "adjusted",
+      "reason": "FakeRest también decrementa al eliminar, incrementa al crear sin mirar done_date y no ajusta el contador al fusionar contactos."
+    },
+    {
+      "id": "R-TASKS-17",
+      "module": "tasks",
+      "statement": "Al fusionar dos contactos, todas las tareas del contacto perdedor se reasignan al contacto ganador. Con Supabase lo hace la edge function merge_contacts (en una transacción); con FakeRest lo hace mergeContacts, que solo reasigna las primeras 1000 tareas. La función SQL merge_contacts implementa lo mismo pero el frontend no la invoca.",
+      "kind": "explicit",
+      "evidence": [
+        "supabase/functions/merge_contacts/index.ts:108-113",
+        "src/components/atomic-crm/providers/commons/mergeContacts.ts:31-50",
+        "src/components/atomic-crm/providers/supabase/dataProvider.ts:256-263",
+        "supabase/schemas/02_functions.sql:340-341"
+      ],
+      "confidence": 0.95,
+      "source": "db",
+      "verification": "adjusted",
+      "reason": "La evidencia original apuntaba a la función SQL, que no es la ruta usada por la app; se añaden las dos rutas reales y el límite de 1000 en FakeRest."
+    },
+    {
+      "id": "R-TASKS-18",
+      "module": "tasks",
+      "statement": "La búsqueda global solo devuelve tareas pendientes (sin done_date) cuyo texto o valor crudo de tipo (no la etiqueta) coincide por búsqueda de texto completo. Devuelve como máximo max_results tareas (50 por defecto, tope 200), elegidas de la más reciente a la más antigua por fecha de creación. Al tener relevancia 0, en el resultado combinado aparecen después de las empresas, contactos y negocios que tienen relevancia. FakeRest emula las mismas reglas.",
+      "kind": "explicit",
+      "evidence": [
+        "supabase/schemas/08_search.sql:66-68",
+        "supabase/schemas/08_search.sql:162-169",
+        "supabase/schemas/08_search.sql:190-191",
+        "src/components/atomic-crm/providers/fakerest/search.ts:176-194"
+      ],
+      "confidence": 0.9,
+      "source": "db",
+      "verification": "adjusted",
+      "reason": "Se precisan el tipo crudo, el límite de resultados y el orden final del resultado combinado (relevancia y luego fecha)."
+    },
+    {
+      "id": "R-TASKS-19",
+      "module": "tasks",
+      "statement": "Cualquier usuario autenticado puede leer, crear, modificar y eliminar cualquier tarea (las políticas RLS no restringen por responsable).",
+      "kind": "implicit",
+      "evidence": [
+        "supabase/schemas/05_policies.sql:14",
+        "supabase/schemas/05_policies.sql:59-62"
+      ],
+      "confidence": 0.9,
+      "source": "db",
+      "verification": "confirmed"
+    },
+    {
+      "id": "R-TASKS-20",
+      "module": "tasks",
+      "statement": "En escritorio no existe una página de lista de tareas; la ruta /tasks solo está disponible en móvil, y en escritorio las tareas se ven en el panel y en la ficha del contacto.",
+      "kind": "implicit",
+      "evidence": [
+        "src/components/atomic-crm/root/CRM.tsx:270",
+        "src/components/atomic-crm/root/CRM.tsx:349"
+      ],
+      "confidence": 0.8,
+      "source": "ui",
+      "verification": "confirmed"
+    },
+    {
+      "id": "R-TASKS-21",
+      "module": "tasks",
+      "statement": "Las columnas type, text, due_date y sales_id de la base de datos admiten nulos; la obligatoriedad de texto, vencimiento y tipo solo se aplica en el formulario, no en la base de datos.",
+      "kind": "implicit",
+      "evidence": [
+        "supabase/schemas/01_tables.sql:116-125"
+      ],
+      "confidence": 0.8,
+      "source": "db",
+      "verification": "confirmed"
+    },
+    {
+      "id": "R-DEALS-01",
+      "module": "deals",
+      "statement": "La etapa (stage) de un deal es obligatoria en el formulario y solo puede elegirse entre las etapas configuradas en dealStages.",
+      "kind": "explicit",
+      "evidence": [
+        "src/components/atomic-crm/deals/DealInputs.tsx:90-98"
+      ],
+      "confidence": 0.95,
+      "source": "ui",
+      "verification": "confirmed"
+    },
+    {
+      "id": "R-DEALS-02",
+      "module": "deals",
+      "statement": "Un deal nuevo se propone con la etapa 'opportunity' fija en el formulario, aunque la configuración personalizada de etapas no incluya ese valor.",
+      "kind": "explicit",
+      "evidence": [
+        "src/components/atomic-crm/deals/DealInputs.tsx:95"
+      ],
+      "confidence": 0.85,
+      "source": "ui",
+      "verification": "confirmed"
+    },
+    {
+      "id": "R-DEALS-03",
+      "module": "deals",
+      "statement": "La base de datos exige que stage no sea nulo, pero no valida que el valor pertenezca a las etapas configuradas (no hay check ni enum): cualquier texto es aceptado por la base de datos.",
+      "kind": "implicit",
+      "evidence": [
+        "supabase/schemas/01_tables.sql:72"
+      ],
+      "confidence": 0.85,
+      "source": "db",
+      "verification": "confirmed"
+    },
+    {
+      "id": "R-DEALS-04",
+      "module": "deals",
+      "statement": "Las etapas por defecto, en orden, son: opportunity, proposal-sent, in-negociation, won, lost y delayed (el valor 'in-negociation' se escribe así en el código).",
+      "kind": "explicit",
+      "evidence": [
+        "src/components/atomic-crm/root/defaultConfiguration.ts:29-36"
+      ],
+      "confidence": 0.95,
+      "source": "data",
+      "verification": "confirmed"
+    },
+    {
+      "id": "R-DEALS-05",
+      "module": "deals",
+      "statement": "El tablero Kanban muestra una columna por cada etapa configurada, en el orden de la configuración, y dentro de cada columna ordena los deals por index ascendente.",
+      "kind": "explicit",
+      "evidence": [
+        "src/components/atomic-crm/deals/DealListContent.tsx:76-82",
+        "src/components/atomic-crm/deals/stages.ts:20-30"
+      ],
+      "confidence": 0.95,
+      "source": "ui",
+      "verification": "confirmed"
+    },
+    {
+      "id": "R-DEALS-06",
+      "module": "deals",
+      "statement": "Un deal cuya etapa no existe en la configuración se muestra en la primera columna del tablero (sin modificar su etapa almacenada).",
+      "kind": "explicit",
+      "evidence": [
+        "src/components/atomic-crm/deals/stages.ts:13-16"
+      ],
+      "confidence": 0.95,
+      "source": "ui",
+      "verification": "confirmed"
+    },
+    {
+      "id": "R-DEALS-07",
+      "module": "deals",
+      "statement": "El orden pedido a la lista (index descendente) no determina el orden visible: el tablero reordena cada columna por index ascendente, de modo que index 0 queda arriba.",
+      "kind": "implicit",
+      "evidence": [
+        "src/components/atomic-crm/deals/DealList.tsx:86",
+        "src/components/atomic-crm/deals/stages.ts:26-30"
+      ],
+      "confidence": 0.7,
+      "source": "ui",
+      "verification": "confirmed"
+    },
+    {
+      "id": "R-DEALS-08",
+      "module": "deals",
+      "statement": "Un deal nuevo se crea con index 0 (arriba de su columna) y, tras guardarlo, se incrementa en 1 el index de los demás deals de la misma etapa.",
+      "kind": "explicit",
+      "evidence": [
+        "src/components/atomic-crm/deals/DealCreate.tsx:81-85",
+        "src/components/atomic-crm/deals/DealCreate.tsx:34-48"
+      ],
+      "confidence": 0.9,
+      "source": "ui",
+      "verification": "confirmed"
+    },
+    {
+      "id": "R-DEALS-09",
+      "module": "deals",
+      "statement": "El desplazamiento de index al crear un deal solo alcanza a los deals presentes en la lista cargada (no archivados y que cumplan los filtros activos); los deals filtrados u ocultos de la misma etapa conservan su index y pueden quedar con index repetido.",
+      "kind": "implicit",
+      "evidence": [
+        "src/components/atomic-crm/deals/DealCreate.tsx:21",
+        "src/components/atomic-crm/deals/DealCreate.tsx:36-38"
+      ],
+      "confidence": 0.65,
+      "source": "ui",
+      "verification": "confirmed"
+    },
+    {
+      "id": "R-DEALS-10",
+      "module": "deals",
+      "statement": "Al arrastrar un deal dentro de la misma columna, el deal toma el index del deal que ocupa la posición de destino y los deals intermedios se desplazan una posición: si sube, los que tienen index entre destino y origen suman 1; si baja, los que están entre origen y destino restan 1.",
+      "kind": "explicit",
+      "evidence": [
+        "src/components/atomic-crm/deals/DealListContent.tsx:132-194"
+      ],
+      "confidence": 0.9,
+      "source": "ui",
+      "verification": "confirmed"
+    },
+    {
+      "id": "R-DEALS-11",
+      "module": "deals",
+      "statement": "Al arrastrar un deal a otra columna, su etapa cambia a la de destino y toma el index de destino en la misma operación; los deals de la columna origen con index mayor restan 1 y los de la columna destino con index igual o mayor suman 1.",
+      "kind": "explicit",
+      "evidence": [
+        "src/components/atomic-crm/deals/DealListContent.tsx:195-243"
+      ],
+      "confidence": 0.9,
+      "source": "ui",
+      "verification": "confirmed"
+    },
+    {
+      "id": "R-DEALS-12",
+      "module": "deals",
+      "statement": "Soltar un deal fuera de una columna, o en la misma posición de origen, no genera ningún cambio.",
+      "kind": "explicit",
+      "evidence": [
+        "src/components/atomic-crm/deals/DealListContent.tsx:36-45"
+      ],
+      "confidence": 0.95,
+      "source": "ui",
+      "verification": "confirmed"
+    },
+    {
+      "id": "R-DEALS-13",
+      "module": "deals",
+      "statement": "Al soltar un deal en otra columna después de su último deal visible (o en una columna vacía), su nuevo index es el número de deals de esa etapa devuelto por la consulta sin filtros (incluye archivados y filtrados, máximo 100) más 1, no el último index más 1, lo que puede dejar huecos en la numeración. Dentro de la misma columna este caso no ocurre: soltar al final toma el index del último deal visible.",
+      "kind": "implicit",
+      "evidence": [
+        "src/components/atomic-crm/deals/DealListContent.tsx:50-55",
+        "src/components/atomic-crm/deals/DealListContent.tsx:140",
+        "src/components/atomic-crm/deals/DealListContent.tsx:211"
+      ],
+      "confidence": 0.75,
+      "source": "ui",
+      "verification": "adjusted",
+      "reason": "El índice indefinido solo se da entre columnas: en la misma columna destination.index de @hello-pangea/dnd no supera length-1 y siempre hay un deal destino (líneas 50-52); el conteo proviene de la consulta sin filtros de la línea 205-209, no de la columna visible."
+    },
+    {
+      "id": "R-DEALS-14",
+      "module": "deals",
+      "statement": "Para reordenar, el arrastre consulta todos los deals de la etapa sin aplicar los filtros de la lista ni excluir archivados (con un máximo de 100 por etapa), de modo que una etapa con más de 100 deals no se reindexa por completo.",
+      "kind": "implicit",
+      "evidence": [
+        "src/components/atomic-crm/deals/DealListContent.tsx:135-139",
+        "src/components/atomic-crm/deals/DealListContent.tsx:198-210"
+      ],
+      "confidence": 0.55,
+      "source": "ui",
+      "verification": "confirmed"
+    },
+    {
+      "id": "R-DEALS-15",
+      "module": "deals",
+      "statement": "Cambiar la etapa desde el formulario de edición solo guarda el nuevo valor de stage: no se recalcula el index ni se reordenan los deals de ninguna columna (solo el arrastre y la creación reindexan).",
+      "kind": "implicit",
+      "evidence": [
+        "src/components/atomic-crm/deals/DealEdit.tsx:36-52",
+        "src/components/atomic-crm/deals/DealInputs.tsx:90-98"
+      ],
+      "confidence": 0.65,
+      "source": "ui",
+      "verification": "confirmed"
+    },
+    {
+      "id": "R-DEALS-16",
+      "module": "deals",
+      "statement": "Cada columna del tablero muestra como total la suma del amount de los deals visibles en ella, formateada en la moneda configurada.",
+      "kind": "explicit",
+      "evidence": [
+        "src/components/atomic-crm/deals/DealColumn.tsx:15",
+        "src/components/atomic-crm/deals/DealColumn.tsx:24-30"
+      ],
+      "confidence": 0.9,
+      "source": "ui",
+      "verification": "confirmed"
+    },
+    {
+      "id": "R-DEALS-17",
+      "module": "deals",
+      "statement": "Los estados de pipeline (dealPipelineStatuses) son una lista de etapas configurable en Ajustes cuyo valor por defecto es ['won'].",
+      "kind": "explicit",
+      "evidence": [
+        "src/components/atomic-crm/root/defaultConfiguration.ts:38",
+        "src/components/atomic-crm/settings/SettingsPage.tsx:370-404"
+      ],
+      "confidence": 0.9,
+      "source": "data",
+      "verification": "confirmed"
+    },
+    {
+      "id": "R-DEALS-18",
+      "module": "deals",
+      "statement": "El widget DealsPipeline excluye de su lista las etapas marcadas como estados de pipeline (p. ej. 'won'), excluye los deals en etapa 'lost' y muestra solo los del usuario actual; el widget no está montado en el panel actual.",
+      "kind": "explicit",
+      "evidence": [
+        "src/components/atomic-crm/dashboard/DealsPipeline.tsx:13-15",
+        "src/components/atomic-crm/dashboard/DealsPipeline.tsx:22-30",
+        "src/components/atomic-crm/dashboard/DealsPipeline.tsx:36-44",
+        "src/components/atomic-crm/dashboard/DealsPipeline.tsx:13-16",
+        "src/components/atomic-crm/dashboard/Dashboard.tsx:47-65"
+      ],
+      "confidence": 0.8,
+      "source": "ui",
+      "verification": "confirmed",
+      "reason": "Evidencia corregida: Dashboard.tsx:7 importa DealsChart, no prueba la ausencia; el no-montaje se apoya en el comentario de DealsPipeline.tsx:13-16, en el render de Dashboard.tsx:47-65 y en que DealsPipeline no se importa en ningún lugar de src."
+    },
+    {
+      "id": "R-DEALS-19",
+      "module": "deals",
+      "statement": "DealsPipeline pide ordenar por 'last_seen', columna que no existe en deals; si se montara el widget el orden dependería del backend o fallaría.",
+      "kind": "implicit",
+      "evidence": [
+        "src/components/atomic-crm/dashboard/DealsPipeline.tsx:26",
+        "supabase/schemas/01_tables.sql:66-83"
+      ],
+      "confidence": 0.45,
+      "source": "ui",
+      "verification": "confirmed"
+    },
+    {
+      "id": "R-DEALS-20",
+      "module": "deals",
+      "statement": "El gráfico de ingresos del panel trata las etapas con valor literal 'won' como ganadas (suma positiva) y 'lost' como perdidas (resta); no usa dealPipelineStatuses ni lo configurado como ganada o perdida.",
+      "kind": "implicit",
+      "evidence": [
+        "src/components/atomic-crm/dashboard/DealsChart.tsx:57-75",
+        "src/components/atomic-crm/dashboard/DealsChart.tsx:30-31"
+      ],
+      "confidence": 0.9,
+      "source": "ui",
+      "verification": "confirmed"
+    },
+    {
+      "id": "R-DEALS-21",
+      "module": "deals",
+      "statement": "En el gráfico del panel los deals no ganados ni perdidos cuentan como 'pendientes' ponderados por etapa: opportunity 0.2, proposal-sent 0.5, in-negociation 0.8 y delayed 0.3.",
+      "kind": "explicit",
+      "evidence": [
+        "src/components/atomic-crm/dashboard/DealsChart.tsx:11-16",
+        "src/components/atomic-crm/dashboard/DealsChart.tsx:63-69"
+      ],
+      "confidence": 0.9,
+      "source": "ui",
+      "verification": "confirmed"
+    },
+    {
+      "id": "R-DEALS-22",
+      "module": "deals",
+      "statement": "Un deal en una etapa personalizada distinta de las cuatro ponderadas, ni 'won' ni 'lost', produce un importe pendiente no numérico (NaN) en el gráfico, porque no hay multiplicador definido.",
+      "kind": "implicit",
+      "evidence": [
+        "src/components/atomic-crm/dashboard/DealsChart.tsx:64-69"
+      ],
+      "confidence": 0.55,
+      "source": "ui",
+      "verification": "confirmed"
+    },
+    {
+      "id": "R-DEALS-23",
+      "module": "deals",
+      "statement": "El gráfico del panel solo considera deals creados en los últimos 6 meses (aunque la variable se llama threeMonthsAgo; la fecha de corte se calcula una sola vez al cargar el módulo), ordenados por created_at ascendente y limitados a 100: si hay más de 100, se descartan los más recientes.",
+      "kind": "implicit",
+      "evidence": [
+        "src/components/atomic-crm/dashboard/DealsChart.tsx:18-20",
+        "src/components/atomic-crm/dashboard/DealsChart.tsx:33-42"
+      ],
+      "confidence": 0.8,
+      "source": "ui",
+      "verification": "adjusted",
+      "reason": "El límite de 100 se aplica con orden created_at ASC (líneas 34-38), por lo que se pierden los deals más recientes, no unos cualesquiera; threeMonthsAgo es una constante de módulo (líneas 18-20)."
+    },
+    {
+      "id": "R-DEALS-24",
+      "module": "deals",
+      "statement": "El gráfico del panel no filtra los deals archivados: un deal archivado sigue sumando en ganado, pendiente o perdido.",
+      "kind": "implicit",
+      "evidence": [
+        "src/components/atomic-crm/dashboard/DealsChart.tsx:33-42"
+      ],
+      "confidence": 0.65,
+      "source": "ui",
+      "verification": "confirmed"
+    },
+    {
+      "id": "R-DEALS-25",
+      "module": "deals",
+      "statement": "Archivar un deal guarda en archived_at la fecha y hora actuales del cliente, sin cambiar su etapa ni su index; si falla se avisa con un error y, si tiene éxito, se vuelve a la lista.",
+      "kind": "explicit",
+      "evidence": [
+        "src/components/atomic-crm/deals/DealShow.tsx:208-238"
+      ],
+      "confidence": 0.9,
+      "source": "ui",
+      "verification": "confirmed"
+    },
+    {
+      "id": "R-DEALS-26",
+      "module": "deals",
+      "statement": "El tablero Kanban solo lista deals no archivados (archived_at nulo).",
+      "kind": "explicit",
+      "evidence": [
+        "src/components/atomic-crm/deals/DealList.tsx:84"
+      ],
+      "confidence": 0.95,
+      "source": "ui",
+      "verification": "confirmed"
+    },
+    {
+      "id": "R-DEALS-27",
+      "module": "deals",
+      "statement": "Los deals archivados se consultan aparte (hasta 1000), ordenados por archived_at descendente y agrupados por día de archivado; el botón de verlos solo aparece si hay al menos uno.",
+      "kind": "explicit",
+      "evidence": [
+        "src/components/atomic-crm/deals/DealArchivedList.tsx:23-27",
+        "src/components/atomic-crm/deals/DealArchivedList.tsx:40-53"
+      ],
+      "confidence": 0.9,
+      "source": "ui",
+      "verification": "confirmed"
+    },
+    {
+      "id": "R-DEALS-28",
+      "module": "deals",
+      "statement": "Desarchivar un deal limpia archived_at y le asigna index 0 (arriba de su columna); el resto de los deals de esa etapa (hasta 1000, archivados incluidos) recibe como index su posición+1 en el orden actual por index ascendente, de modo que queda un hueco en la posición que ocupaba el deal desarchivado (la numeración no es estrictamente 1, 2, 3...).",
+      "kind": "explicit",
+      "evidence": [
+        "src/components/atomic-crm/providers/supabase/dataProvider.ts:212-236",
+        "src/components/atomic-crm/providers/fakerest/dataProvider.ts:206-230"
+      ],
+      "confidence": 0.9,
+      "source": "data",
+      "verification": "adjusted"
+    },
+    {
+      "id": "R-DEALS-29",
+      "module": "deals",
+      "statement": "El comentario de unarchiveDeal dice que el deal desarchivado queda 'en el último' lugar, pero el código le asigna index 0, que el tablero muestra primero; el comportamiento real es quedar arriba.",
+      "kind": "implicit",
+      "evidence": [
+        "src/components/atomic-crm/providers/supabase/dataProvider.ts:220-223",
+        "src/components/atomic-crm/providers/fakerest/dataProvider.ts:214-217",
+        "src/components/atomic-crm/deals/stages.ts:26-30"
+      ],
+      "confidence": 0.6,
+      "source": "data",
+      "verification": "confirmed"
+    },
+    {
+      "id": "R-DEALS-30",
+      "module": "deals",
+      "statement": "En la ficha, un deal activo ofrece los botones Archivar y Editar; un deal archivado muestra un aviso de archivado y ofrece Desarchivar y Eliminar, sin Editar.",
+      "kind": "explicit",
+      "evidence": [
+        "src/components/atomic-crm/deals/DealShow.tsx:65",
+        "src/components/atomic-crm/deals/DealShow.tsx:78-90"
+      ],
+      "confidence": 0.9,
+      "source": "ui",
+      "verification": "confirmed"
+    },
+    {
+      "id": "R-DEALS-31",
+      "module": "deals",
+      "statement": "La búsqueda global no devuelve deals archivados ni las notas de deals archivados, tanto en Supabase (índice parcial y función global_search) como en la emulación FakeRest.",
+      "kind": "explicit",
+      "evidence": [
+        "supabase/schemas/08_search.sql:81",
+        "supabase/schemas/08_search.sql:158",
+        "supabase/schemas/08_search.sql:187",
+        "src/components/atomic-crm/providers/fakerest/search.ts:103",
+        "src/components/atomic-crm/providers/fakerest/search.ts:212-217"
+      ],
+      "confidence": 0.95,
+      "source": "db",
+      "verification": "confirmed"
+    },
+    {
+      "id": "R-DEALS-32",
+      "module": "deals",
+      "statement": "El contador nb_deals de companies_summary cuenta todos los deals de la empresa, incluidos los archivados.",
+      "kind": "implicit",
+      "evidence": [
+        "supabase/schemas/03_views.sql:95-98"
+      ],
+      "confidence": 0.8,
+      "source": "db",
+      "verification": "confirmed"
+    },
+    {
+      "id": "R-DEALS-33",
+      "module": "deals",
+      "statement": "El registro de actividad no filtra por archived_at: las entradas 'deal.created' incluyen también los deals archivados (en Supabase vía la vista activity_log; en FakeRest sobre los 250 deals más recientes y con un tope global de 250 actividades).",
+      "kind": "implicit",
+      "evidence": [
+        "supabase/schemas/03_views.sql:47-58",
+        "src/components/atomic-crm/providers/commons/activity.ts:140-144"
+      ],
+      "confidence": 0.8,
+      "source": "db",
+      "verification": "adjusted"
+    },
+    {
+      "id": "R-DEALS-34",
+      "module": "deals",
+      "statement": "Al validar los ajustes, se comparan etapas y categorías con todos los deals (hasta 1000), archivados incluidos: no se puede quitar una etapa o categoría usada solo por un deal archivado.",
+      "kind": "implicit",
+      "evidence": [
+        "src/components/atomic-crm/settings/SettingsPage.tsx:207-209"
+      ],
+      "confidence": 0.75,
+      "source": "ui",
+      "verification": "confirmed"
+    },
+    {
+      "id": "R-DEALS-35",
+      "module": "deals",
+      "statement": "El nombre del deal es obligatorio en el formulario y no nulo en la base de datos.",
+      "kind": "explicit",
+      "evidence": [
+        "src/components/atomic-crm/deals/DealInputs.tsx:35",
+        "supabase/schemas/01_tables.sql:68"
+      ],
+      "confidence": 0.95,
+      "source": "ui",
+      "verification": "confirmed"
+    },
+    {
+      "id": "R-DEALS-36",
+      "module": "deals",
+      "statement": "La empresa (company_id) es obligatoria en el formulario de deal.",
+      "kind": "explicit",
+      "evidence": [
+        "src/components/atomic-crm/deals/DealInputs.tsx:48-54"
+      ],
+      "confidence": 0.95,
+      "source": "ui",
+      "verification": "confirmed"
+    },
+    {
+      "id": "R-DEALS-37",
+      "module": "deals",
+      "statement": "company_id admite nulo en la base de datos: la obligatoriedad de la empresa solo existe en el formulario, la importación puede crear deals sin empresa y la tarjeta del tablero omite el guion si no hay empresa.",
+      "kind": "implicit",
+      "evidence": [
+        "supabase/schemas/01_tables.sql:69",
+        "src/components/atomic-crm/dataImport/useDealImport.ts:72-74",
+        "src/components/atomic-crm/deals/DealCard.tsx:65"
+      ],
+      "confidence": 0.8,
+      "source": "db",
+      "verification": "confirmed"
+    },
+    {
+      "id": "R-DEALS-38",
+      "module": "deals",
+      "statement": "El importe (amount) es obligatorio en el formulario de deal y vale 0 por defecto.",
+      "kind": "explicit",
+      "evidence": [
+        "src/components/atomic-crm/deals/DealInputs.tsx:79-84"
+      ],
+      "confidence": 0.95,
+      "source": "ui",
+      "verification": "confirmed"
+    },
+    {
+      "id": "R-DEALS-39",
+      "module": "deals",
+      "statement": "amount es un bigint que admite nulo en la base de datos (solo enteros); la obligatoriedad solo se aplica en el formulario y las pantallas toleran importes nulos.",
+      "kind": "implicit",
+      "evidence": [
+        "supabase/schemas/01_tables.sql:74",
+        "src/components/atomic-crm/dataImport/useDealImport.ts:79-80",
+        "src/components/atomic-crm/deals/DealShow.tsx:114"
+      ],
+      "confidence": 0.8,
+      "source": "db",
+      "verification": "confirmed"
+    },
+    {
+      "id": "R-DEALS-40",
+      "module": "deals",
+      "statement": "La fecha de cierre esperada es opcional; si se informa debe tener formato YYYY-MM-DD y estar entre 1900-01-01 y 2900-12-31, y en otro caso el formulario muestra 'fecha no válida'.",
+      "kind": "explicit",
+      "evidence": [
+        "src/components/atomic-crm/deals/dealUtils.ts:55-69",
+        "src/components/atomic-crm/deals/DealInputs.tsx:85-89",
+        "src/components/atomic-crm/deals/dealUtils.test.ts:9-22",
+        "src/components/atomic-crm/deals/DealInputs.test.tsx:46-53"
+      ],
+      "confidence": 0.95,
+      "source": "ui",
+      "verification": "confirmed"
+    },
+    {
+      "id": "R-DEALS-41",
+      "module": "deals",
+      "statement": "La base de datos rechaza fechas de cierre esperadas fuera del rango 1900-01-01 a 2900-12-31 (constraint deals_expected_closing_date_range); el nulo sigue permitido.",
+      "kind": "explicit",
+      "evidence": [
+        "supabase/schemas/01_tables.sql:81-82"
+      ],
+      "confidence": 0.95,
+      "source": "db",
+      "verification": "confirmed"
+    },
+    {
+      "id": "R-DEALS-42",
+      "module": "deals",
+      "statement": "En la ficha del deal, una fecha de cierre esperada anterior al momento actual se marca con una insignia 'Pasada'.",
+      "kind": "explicit",
+      "evidence": [
+        "src/components/atomic-crm/deals/DealShow.tsx:105-110",
+        "src/components/atomic-crm/deals/DealShow.test.tsx:6-15"
+      ],
+      "confidence": 0.9,
+      "source": "ui",
+      "verification": "confirmed"
+    },
+    {
+      "id": "R-DEALS-43",
+      "module": "deals",
+      "statement": "La insignia 'Pasada' compara new Date(fecha), es decir la medianoche UTC de esa fecha, con el momento actual y no con el día local: un deal cuyo cierre es hoy aparece como 'Pasada' desde las 00:00 UTC, lo que al oeste de UTC ocurre ya durante el día anterior en hora local y al este de UTC unas horas después de la medianoche local.",
+      "kind": "implicit",
+      "evidence": [
+        "src/components/atomic-crm/deals/DealShow.tsx:105-106"
+      ],
+      "confidence": 0.65,
+      "source": "ui",
+      "verification": "adjusted"
+    },
+    {
+      "id": "R-DEALS-44",
+      "module": "deals",
+      "statement": "La ficha muestra 'sin fecha de cierre' si la fecha es nula y 'fecha no válida' (sin fallar) si el valor almacenado no es YYYY-MM-DD.",
+      "kind": "explicit",
+      "evidence": [
+        "src/components/atomic-crm/deals/DealShow.tsx:100-103",
+        "src/components/atomic-crm/deals/DealShow.test.tsx:16-33"
+      ],
+      "confidence": 0.9,
+      "source": "ui",
+      "verification": "confirmed"
+    },
+    {
+      "id": "R-DEALS-45",
+      "module": "deals",
+      "statement": "Las categorías de un deal son opcionales, de selección múltiple y se eligen entre dealCategories; por defecto son other, copywriting, print-project, ui-design y website-design.",
+      "kind": "explicit",
+      "evidence": [
+        "src/components/atomic-crm/deals/DealInputs.tsx:72-78",
+        "src/components/atomic-crm/root/defaultConfiguration.ts:40-46"
+      ],
+      "confidence": 0.95,
+      "source": "ui",
+      "verification": "confirmed"
+    },
+    {
+      "id": "R-DEALS-46",
+      "module": "deals",
+      "statement": "La base de datos no valida las categorías contra la configuración (text[] libre); una categoría no configurada se muestra con su valor crudo.",
+      "kind": "implicit",
+      "evidence": [
+        "supabase/schemas/01_tables.sql:71",
+        "src/components/atomic-crm/deals/dealUtils.ts:10-18"
+      ],
+      "confidence": 0.8,
+      "source": "db",
+      "verification": "confirmed"
+    },
+    {
+      "id": "R-DEALS-47",
+      "module": "deals",
+      "statement": "En Ajustes no se puede eliminar (ni cambiar el valor de) una etapa o categoría que use alguno de los deals cargados (hasta 1000, sin orden, archivados incluidos); el mensaje lista los valores bloqueados. Mientras los deals no han cargado, la validación devuelve 'Validando…'.",
+      "kind": "explicit",
+      "evidence": [
+        "src/components/atomic-crm/settings/SettingsPage.tsx:87-102",
+        "src/components/atomic-crm/settings/SettingsPage.tsx:211-245",
+        "src/components/atomic-crm/settings/SettingsPage.test.ts:5-90"
+      ],
+      "confidence": 0.9,
+      "source": "ui",
+      "verification": "adjusted"
+    },
+    {
+      "id": "R-DEALS-48",
+      "module": "deals",
+      "statement": "En Ajustes se rechazan etapas o categorías con valor (slug) duplicado.",
+      "kind": "explicit",
+      "evidence": [
+        "src/components/atomic-crm/settings/SettingsPage.tsx:72-86"
+      ],
+      "confidence": 0.9,
+      "source": "ui",
+      "verification": "confirmed"
+    },
+    {
+      "id": "R-DEALS-49",
+      "module": "deals",
+      "statement": "Los contactos de un deal son opcionales (por defecto una lista vacía) y se eligen desde la vista contacts_summary.",
+      "kind": "explicit",
+      "evidence": [
+        "src/components/atomic-crm/deals/DealInputs.tsx:56-58",
+        "src/components/atomic-crm/deals/DealCreate.tsx:83"
+      ],
+      "confidence": 0.9,
+      "source": "ui",
+      "verification": "confirmed"
+    },
+    {
+      "id": "R-DEALS-50",
+      "module": "deals",
+      "statement": "contact_ids es un arreglo de identificadores sin clave foránea: la base de datos no garantiza que los contactos existan ni los retira del deal si el contacto se elimina.",
+      "kind": "implicit",
+      "evidence": [
+        "supabase/schemas/01_tables.sql:70",
+        "supabase/schemas/01_tables.sql:161-171"
+      ],
+      "confidence": 0.75,
+      "source": "db",
+      "verification": "confirmed"
+    },
+    {
+      "id": "R-DEALS-51",
+      "module": "deals",
+      "statement": "Al eliminar una empresa se eliminan en cascada sus deals, y al eliminar un deal se eliminan en cascada sus notas.",
+      "kind": "explicit",
+      "evidence": [
+        "supabase/schemas/01_tables.sql:161-162",
+        "supabase/schemas/01_tables.sql:167-168"
+      ],
+      "confidence": 0.95,
+      "source": "db",
+      "verification": "confirmed"
+    },
+    {
+      "id": "R-DEALS-52",
+      "module": "deals",
+      "statement": "Al fusionar dos contactos, en los deals que contenían al contacto perdedor este se sustituye por el ganador sin duplicados.",
+      "kind": "explicit",
+      "evidence": [
+        "supabase/schemas/02_functions.sql:346-361",
+        "src/components/atomic-crm/providers/commons/mergeContacts.ts:73-95"
+      ],
+      "confidence": 0.95,
+      "source": "db",
+      "verification": "confirmed"
+    },
+    {
+      "id": "R-DEALS-53",
+      "module": "deals",
+      "statement": "Un deal nuevo creado desde el formulario tiene como responsable (sales_id) al usuario autenticado.",
+      "kind": "explicit",
+      "evidence": [
+        "src/components/atomic-crm/deals/DealCreate.tsx:73-85"
+      ],
+      "confidence": 0.9,
+      "source": "ui",
+      "verification": "confirmed"
+    },
+    {
+      "id": "R-DEALS-54",
+      "module": "deals",
+      "statement": "Si un deal se inserta en la base de datos sin sales_id (p. ej. mediante SQL de la herramienta MCP), un trigger lo asigna al vendedor del usuario autenticado.",
+      "kind": "explicit",
+      "evidence": [
+        "supabase/schemas/04_triggers.sql:19-21",
+        "supabase/schemas/02_functions.sql:483-493",
+        "supabase/functions/mcp/index.ts:362"
+      ],
+      "confidence": 0.95,
+      "source": "db",
+      "verification": "confirmed"
+    },
+    {
+      "id": "R-DEALS-55",
+      "module": "deals",
+      "statement": "El formulario de deal no incluye un campo de responsable: al editar un deal desde la interfaz no se puede reasignar su sales_id.",
+      "kind": "implicit",
+      "evidence": [
+        "src/components/atomic-crm/deals/DealInputs.tsx:32-101",
+        "src/components/atomic-crm/deals/DealEdit.tsx:49-52"
+      ],
+      "confidence": 0.7,
+      "source": "ui",
+      "verification": "confirmed"
+    },
+    {
+      "id": "R-DEALS-56",
+      "module": "deals",
+      "statement": "En la lista de deals, un administrador filtra por responsable con un selector de vendedores activos; un usuario no administrador solo dispone del interruptor 'solo mis deals' (sales_id = usuario actual), porque no puede acceder al recurso sales.",
+      "kind": "explicit",
+      "evidence": [
+        "src/components/atomic-crm/deals/DealList.tsx:35-38",
+        "src/components/atomic-crm/deals/DealList.tsx:70-78",
+        "src/components/atomic-crm/deals/OnlyMineInput.tsx:10-18",
+        "src/components/atomic-crm/providers/commons/canAccess.ts:16-23",
+        "src/components/atomic-crm/sales/AccountManagerInput.tsx:28-33",
+        "src/components/atomic-crm/deals/DealList.test.tsx:15-47"
+      ],
+      "confidence": 0.9,
+      "source": "ui",
+      "verification": "confirmed"
+    },
+    {
+      "id": "R-DEALS-57",
+      "module": "deals",
+      "statement": "Las políticas RLS de deals y deal_notes permiten a cualquier usuario autenticado leer, crear, modificar y eliminar cualquier registro, sin restringir por responsable.",
+      "kind": "implicit",
+      "evidence": [
+        "supabase/schemas/05_policies.sql:38-41",
+        "supabase/schemas/05_policies.sql:44-47"
+      ],
+      "confidence": 0.95,
+      "source": "db",
+      "verification": "confirmed"
+    },
+    {
+      "id": "R-DEALS-58",
+      "module": "deals",
+      "statement": "En la emulación FakeRest, al eliminar un vendedor (beforeDelete exige meta.identity) sus deals, empresas, contactos y notas de contacto pasan al usuario indicado en meta.identity; las notas de deal (deal_notes) no se reasignan. Ninguna pantalla de la app invoca hoy ese borrado.",
+      "kind": "implicit",
+      "evidence": [
+        "src/components/atomic-crm/providers/fakerest/dataProvider.ts:388-458"
+      ],
+      "confidence": 0.7,
+      "source": "data",
+      "verification": "adjusted",
+      "reason": "Las 'notas' reasignadas son solo contact_notes (deal_notes no se tocan) y no hay llamada en la UI que pase meta.identity para borrar un vendedor."
+    },
+    {
+      "id": "R-DEALS-59",
+      "module": "deals",
+      "statement": "Las notas de un deal se listan en su ficha por fecha descendente, de 25 en 25 con carga progresiva, y se crean con el deal_id del deal, el responsable igual al usuario actual y la fecha indicada (o la actual).",
+      "kind": "explicit",
+      "evidence": [
+        "src/components/atomic-crm/deals/DealShow.tsx:179-189",
+        "src/components/atomic-crm/notes/NoteCreate.tsx:112-117",
+        "src/components/atomic-crm/notes/foreignKeyMapping.ts:3"
+      ],
+      "confidence": 0.9,
+      "source": "ui",
+      "verification": "confirmed"
+    },
+    {
+      "id": "R-DEALS-60",
+      "module": "deals",
+      "statement": "Añadir una nota a un deal no cambia campos de negocio del deal (last_seen solo se actualiza para contactos), pero NoteCreate lanza igualmente un update('deals') con last_seen y status a undefined; en FakeRest ese update renueva el updated_at del deal.",
+      "kind": "implicit",
+      "evidence": [
+        "src/components/atomic-crm/notes/NoteCreate.tsx:91-99",
+        "src/components/atomic-crm/providers/fakerest/dataProvider.ts:650-658"
+      ],
+      "confidence": 0.7,
+      "source": "ui",
+      "verification": "adjusted",
+      "reason": "El update sobre el deal se dispara siempre tras crear la nota; en FakeRest el beforeUpdate de deals renueva updated_at, así que 'no modifica ningún dato' es falso allí."
+    },
+    {
+      "id": "R-DEALS-61",
+      "module": "deals",
+      "statement": "Al modificar los adjuntos de una nota de deal o al eliminarla (incluida la eliminación en cascada al borrar el deal), un trigger invoca la limpieza de adjuntos del almacenamiento.",
+      "kind": "explicit",
+      "evidence": [
+        "supabase/schemas/04_triggers.sql:63-71",
+        "supabase/schemas/01_tables.sql:167-168"
+      ],
+      "confidence": 0.85,
+      "source": "db",
+      "verification": "confirmed"
+    },
+    {
+      "id": "R-DEALS-62",
+      "module": "deals",
+      "statement": "La limpieza de adjuntos solo se lanza si la petición que modificó la nota trae cabecera de autorización; sin ella (p. ej. SQL directo sin sesión) los archivos no se borran.",
+      "kind": "explicit",
+      "evidence": [
+        "supabase/schemas/02_functions.sql:15-27"
+      ],
+      "confidence": 0.9,
+      "source": "db",
+      "verification": "confirmed"
+    },
+    {
+      "id": "R-DEALS-63",
+      "module": "deals",
+      "statement": "La función de borrado de adjuntos solo elimina un archivo si ningún registro lo sigue referenciando (notas de contacto, notas de deal, logos de empresas, avatares, configuración); un archivo compartido se conserva.",
+      "kind": "explicit",
+      "evidence": [
+        "supabase/functions/delete_note_attachments/index.ts:66-101",
+        "supabase/functions/delete_note_attachments/index.ts:86-91"
+      ],
+      "confidence": 0.95,
+      "source": "db",
+      "verification": "confirmed"
+    },
+    {
+      "id": "R-DEALS-64",
+      "module": "deals",
+      "statement": "Antes de guardar una nota de deal con Supabase, sus adjuntos se suben al almacenamiento y se sustituyen por la referencia subida.",
+      "kind": "explicit",
+      "evidence": [
+        "src/components/atomic-crm/providers/supabase/dataProvider.ts:327-337"
+      ],
+      "confidence": 0.9,
+      "source": "data",
+      "verification": "confirmed"
+    },
+    {
+      "id": "R-DEALS-65",
+      "module": "deals",
+      "statement": "En la emulación FakeRest, el único tratamiento de los adjuntos de deal_notes al guardar es completar el campo type (tipo MIME) a partir del archivo y convertir attachments ausente en []; no se suben a ningún almacenamiento y no se emula la limpieza de adjuntos al editar o borrar notas.",
+      "kind": "implicit",
+      "evidence": [
+        "src/components/atomic-crm/providers/fakerest/dataProvider.ts:135-145",
+        "src/components/atomic-crm/providers/fakerest/dataProvider.ts:696-699"
+      ],
+      "confidence": 0.6,
+      "source": "data",
+      "verification": "adjusted",
+      "reason": "'Solo conserva el tipo MIME' era ambiguo: preserveAttachmentMimeType mantiene el resto del adjunto, rellena type y normaliza attachments a []."
+    },
+    {
+      "id": "R-DEALS-66",
+      "module": "deals",
+      "statement": "La creación de un deal genera en el registro de actividad una entrada 'deal.created' (id 'deal.<id>.created') con la fecha created_at del deal, su empresa y su responsable.",
+      "kind": "explicit",
+      "evidence": [
+        "supabase/schemas/03_views.sql:47-58",
+        "src/components/atomic-crm/providers/commons/activity.ts:166-173"
+      ],
+      "confidence": 0.95,
+      "source": "db",
+      "verification": "confirmed"
+    },
+    {
+      "id": "R-DEALS-67",
+      "module": "deals",
+      "statement": "Cada nota de deal genera una entrada 'dealNote.created' (id 'dealNote.<id>.created') con la fecha de la nota y el responsable de la nota. En la vista SQL de Supabase la entrada lleva el company_id del deal; en FakeRest la entrada no lleva company_id (el filtro por empresa se hace a través de los deal_id).",
+      "kind": "explicit",
+      "evidence": [
+        "supabase/schemas/03_views.sql:59-72",
+        "src/components/atomic-crm/providers/commons/activity.ts:150-155",
+        "src/components/atomic-crm/providers/commons/activity.ts:175-181"
+      ],
+      "confidence": 0.95,
+      "source": "db",
+      "verification": "adjusted",
+      "reason": "La asociación a la empresa del deal solo existe en la vista SQL; activity.ts (FakeRest) no asigna company_id a las entradas dealNote."
+    },
+    {
+      "id": "R-DEALS-68",
+      "module": "deals",
+      "statement": "El registro de actividad de deals solo contiene eventos de creación (deal y nota): los cambios de etapa, ediciones y archivados no generan entradas.",
+      "kind": "implicit",
+      "evidence": [
+        "supabase/schemas/03_views.sql:47-72",
+        "src/components/atomic-crm/providers/commons/activity.ts:136-184"
+      ],
+      "confidence": 0.75,
+      "source": "db",
+      "verification": "confirmed"
+    },
+    {
+      "id": "R-DEALS-69",
+      "module": "deals",
+      "statement": "En FakeRest, el registro de actividad toma como máximo los 250 deals más recientes y las 250 notas de deal más recientes, filtra las notas por empresa solo mediante deal_id de esos deals, y recorta el registro total a 250 entradas antes de paginar; la vista SQL activity_log de Supabase no tiene esos límites (se pagina directamente).",
+      "kind": "implicit",
+      "evidence": [
+        "src/components/atomic-crm/providers/commons/activity.ts:55-56",
+        "src/components/atomic-crm/providers/commons/activity.ts:140-164",
+        "src/components/atomic-crm/providers/fakerest/dataProvider.ts:193-203",
+        "src/components/atomic-crm/providers/supabase/dataProvider.ts:64-79"
+      ],
+      "confidence": 0.75,
+      "source": "data",
+      "verification": "adjusted",
+      "reason": "La salvedad 'válido si el deal tiene menos de 250 notas' es imprecisa (el tope es 250 notas en total y 250 deals por empresa) y faltaba el recorte global a 250 entradas."
+    },
+    {
+      "id": "R-DEALS-70",
+      "module": "deals",
+      "statement": "nb_deals de companies_summary es el número de deals distintos de la empresa, calculado dinámicamente por la vista; la ficha de empresa solo muestra la pestaña de deals si nb_deals es mayor que 0.",
+      "kind": "explicit",
+      "evidence": [
+        "supabase/schemas/03_views.sql:95-98",
+        "src/components/atomic-crm/companies/CompanyShow.tsx:138-141",
+        "src/components/atomic-crm/companies/CompanyShow.tsx:176-179"
+      ],
+      "confidence": 0.9,
+      "source": "db",
+      "verification": "confirmed"
+    },
+    {
+      "id": "R-DEALS-71",
+      "module": "deals",
+      "statement": "En FakeRest nb_deals es un campo almacenado que se incrementa al crear un deal y se decrementa al eliminarlo; no se recalcula si un deal cambia de empresa, a diferencia de la vista de Supabase.",
+      "kind": "implicit",
+      "evidence": [
+        "src/components/atomic-crm/providers/fakerest/dataProvider.ts:643-649",
+        "src/components/atomic-crm/providers/fakerest/dataProvider.ts:659-665",
+        "src/components/atomic-crm/providers/fakerest/dataProvider.ts:650-658"
+      ],
+      "confidence": 0.7,
+      "source": "data",
+      "verification": "confirmed"
+    },
+    {
+      "id": "R-DEALS-72",
+      "module": "deals",
+      "statement": "En FakeRest created_at y updated_at de un deal los fija el cliente al crear y updated_at se renueva en cada actualización; en Supabase created_at y updated_at tienen valor por defecto now() pero no hay trigger que renueve updated_at al editar.",
+      "kind": "implicit",
+      "evidence": [
+        "src/components/atomic-crm/providers/fakerest/dataProvider.ts:632-658",
+        "supabase/schemas/01_tables.sql:75-76",
+        "supabase/schemas/04_triggers.sql:6-85"
+      ],
+      "confidence": 0.7,
+      "source": "data",
+      "verification": "confirmed"
+    },
+    {
+      "id": "R-DEALS-73",
+      "module": "deals",
+      "statement": "Los filtros de deals usan la sintaxis de ra-data-postgrest (archived_at@is, archived_at@not.is, categories@ov) y FakeRest los traduce a eq, neq e inc_any respectivamente.",
+      "kind": "explicit",
+      "evidence": [
+        "src/components/atomic-crm/providers/fakerest/internal/transformFilter.ts:26-34",
+        "src/components/atomic-crm/providers/fakerest/internal/transformFilter.ts:48-52",
+        "src/components/atomic-crm/deals/DealList.tsx:51-64",
+        "src/components/atomic-crm/deals/DealList.tsx:84",
+        "src/components/atomic-crm/deals/DealArchivedList.tsx:26"
+      ],
+      "confidence": 0.9,
+      "source": "data",
+      "verification": "confirmed"
+    },
+    {
+      "id": "R-DEALS-74",
+      "module": "deals",
+      "statement": "El filtro de categorías de la lista muestra los deals que tienen cualquiera de las categorías seleccionadas (solapamiento), no todas.",
+      "kind": "explicit",
+      "evidence": [
+        "src/components/atomic-crm/deals/DealList.tsx:54-68"
+      ],
+      "confidence": 0.9,
+      "source": "ui",
+      "verification": "confirmed"
+    },
+    {
+      "id": "R-DEALS-75",
+      "module": "deals",
+      "statement": "En Supabase, la búsqueda de texto de deals busca el texto completo con ilike en nombre y descripción y además incluye los deals con alguna categoría cuyo valor o etiqueta configurada (o las categorías por defecto si no hay configuración) contiene, sin distinguir mayúsculas, alguna de las palabras buscadas.",
+      "kind": "explicit",
+      "evidence": [
+        "src/components/atomic-crm/providers/supabase/dataProvider.ts:397-405",
+        "src/components/atomic-crm/providers/supabase/searchDealCategories.ts:6-37",
+        "src/components/atomic-crm/providers/supabase/dataProvider.ts:431-459"
+      ],
+      "confidence": 0.85,
+      "source": "data",
+      "verification": "adjusted",
+      "reason": "'Coincide' es en realidad inclusión de subcadena sin mayúsculas sobre cada palabra, con fallback a defaultDealCategories; nombre/descripción se buscan con la cadena completa."
+    },
+    {
+      "id": "R-DEALS-76",
+      "module": "deals",
+      "statement": "La importación de deals no valida el nombre en el cliente: una fila sin nombre la rechaza la base de datos (name NOT NULL) y se cuenta como fallida sin impedir el resto de filas (en FakeRest se crearía sin nombre). Las columnas desconocidas se ignoran y las ausentes quedan vacías, salvo stage (primera etapa), contact_ids ([]), index, sales_id y fechas de creación, que se rellenan.",
+      "kind": "explicit",
+      "evidence": [
+        "src/components/atomic-crm/dataImport/useDealImport.ts:35-39",
+        "src/components/atomic-crm/dataImport/useDealImport.ts:71",
+        "src/components/atomic-crm/dataImport/createEachRow.ts:10-21",
+        "supabase/schemas/01_tables.sql:68"
+      ],
+      "confidence": 0.85,
+      "source": "ui",
+      "verification": "adjusted",
+      "reason": "'Exige' es solo la restricción NOT NULL de Supabase; no hay validación en el importador, la fila falla individualmente (allSettled) y FakeRest no la rechaza; varias columnas ausentes reciben valor por defecto."
+    },
+    {
+      "id": "R-DEALS-77",
+      "module": "deals",
+      "statement": "En la importación la etapa puede darse por valor o por etiqueta (sin distinguir mayúsculas); si falta o no coincide con ninguna etapa configurada se usa la primera etapa configurada.",
+      "kind": "explicit",
+      "evidence": [
+        "src/components/atomic-crm/dataImport/useDealImport.ts:52-54",
+        "src/components/atomic-crm/dataImport/parseCell.ts:53-69",
+        "src/components/atomic-crm/dataImport/DataImportButton.test.tsx:196-230"
+      ],
+      "confidence": 0.9,
+      "source": "ui",
+      "verification": "confirmed"
+    },
+    {
+      "id": "R-DEALS-78",
+      "module": "deals",
+      "statement": "En la importación las categorías se separan por ',' o ';', se aceptan por valor o etiqueta y las desconocidas se descartan.",
+      "kind": "explicit",
+      "evidence": [
+        "src/components/atomic-crm/dataImport/parseCell.ts:71-81",
+        "src/components/atomic-crm/dataImport/useDealImport.ts:76"
+      ],
+      "confidence": 0.9,
+      "source": "ui",
+      "verification": "confirmed"
+    },
+    {
+      "id": "R-DEALS-79",
+      "module": "deals",
+      "statement": "En la importación la empresa se identifica por nombre exacto (recortado, distinguiendo mayúsculas): se reutiliza la existente (si hay varias con ese nombre, la de menor id) y las desconocidas se crean una sola vez aunque aparezcan en varias filas.",
+      "kind": "explicit",
+      "evidence": [
+        "src/components/atomic-crm/dataImport/useDealImport.ts:35-39",
+        "src/components/atomic-crm/dataImport/useDealImport.ts:57-61",
+        "src/components/atomic-crm/dataImport/fetchRecordsWithCache.ts:15-56",
+        "src/components/atomic-crm/dataImport/DataImportButton.test.tsx:196-230"
+      ],
+      "confidence": 0.8,
+      "source": "ui",
+      "verification": "adjusted",
+      "reason": "Precisión: la coincidencia es exacta con name@in (sensible a mayúsculas, tras trim) y ante duplicados gana el de menor id; una migración case-insensitive cambiaría el comportamiento."
+    },
+    {
+      "id": "R-DEALS-80",
+      "module": "deals",
+      "statement": "En la importación el importe se redondea al entero más cercano y un valor vacío o no numérico se deja vacío.",
+      "kind": "explicit",
+      "evidence": [
+        "src/components/atomic-crm/dataImport/parseCell.ts:11-27",
+        "src/components/atomic-crm/dataImport/useDealImport.ts:79-80"
+      ],
+      "confidence": 0.9,
+      "source": "ui",
+      "verification": "confirmed"
+    },
+    {
+      "id": "R-DEALS-81",
+      "module": "deals",
+      "statement": "En la importación la fecha de cierre solo se acepta si es YYYY-MM-DD, existe en el calendario y está dentro del rango permitido; en caso contrario se descarta la fecha pero el deal se crea.",
+      "kind": "explicit",
+      "evidence": [
+        "src/components/atomic-crm/dataImport/useDealImport.ts:17-26",
+        "src/components/atomic-crm/dataImport/parseCell.ts:29-51",
+        "src/components/atomic-crm/dataImport/DataImportButton.test.tsx:232-243"
+      ],
+      "confidence": 0.95,
+      "source": "ui",
+      "verification": "confirmed"
+    },
+    {
+      "id": "R-DEALS-82",
+      "module": "deals",
+      "statement": "Los deals importados se añaden al final de su etapa: reciben index consecutivos a partir del mayor index existente en esa etapa (incluidos los archivados) más 1, o 0 si está vacía, respetando el orden de las filas del CSV. Excepción en Supabase: el orden index DESC pone los NULL primero, así que si algún deal de la etapa tiene index NULL la numeración arranca en 0.",
+      "kind": "explicit",
+      "evidence": [
+        "src/components/atomic-crm/dataImport/useDealImport.ts:95-142",
+        "src/components/atomic-crm/dataImport/DataImportButton.test.tsx:246-276",
+        "supabase/schemas/01_tables.sql:80"
+      ],
+      "confidence": 0.9,
+      "source": "ui",
+      "verification": "adjusted",
+      "reason": "lastIndexOf filtra solo por stage (incluye archivados) y ordena index DESC sin nullslast; en PostgreSQL un index NULL sale primero y `?? -1` reinicia en 0."
+    },
+    {
+      "id": "R-DEALS-83",
+      "module": "deals",
+      "statement": "Los deals importados se asignan al usuario que importa, sin contactos vinculados (contact_ids vacío) y con created_at y updated_at iguales al momento de la importación.",
+      "kind": "explicit",
+      "evidence": [
+        "src/components/atomic-crm/dataImport/useDealImport.ts:66-86"
+      ],
+      "confidence": 0.9,
+      "source": "ui",
+      "verification": "confirmed"
+    },
+    {
+      "id": "R-DEALS-84",
+      "module": "deals",
+      "statement": "La exportación de deals usa el exportador por defecto del framework, sin exportador propio de deals ni enriquecimiento de empresa, contactos o responsable; exporta los registros de la lista según los filtros activos, por lo que excluye los archivados.",
+      "kind": "implicit",
+      "evidence": [
+        "src/components/atomic-crm/deals/DealList.tsx:84",
+        "src/components/atomic-crm/deals/DealList.tsx:131",
+        "src/components/admin/export-button.tsx:65"
+      ],
+      "confidence": 0.55,
+      "source": "framework",
+      "verification": "confirmed"
+    },
+    {
+      "id": "R-DEALS-85",
+      "module": "deals",
+      "statement": "El tablero de deals no pagina: carga como máximo 100 deals no archivados, y los que superen ese límite no aparecen en el tablero.",
+      "kind": "implicit",
+      "evidence": [
+        "src/components/atomic-crm/deals/DealList.tsx:83",
+        "src/components/atomic-crm/deals/DealList.tsx:89"
+      ],
+      "confidence": 0.8,
+      "source": "ui",
+      "verification": "confirmed"
+    },
+    {
+      "id": "R-DEALS-86",
+      "module": "deals",
+      "statement": "Si no hay deals no archivados y no hay filtros activos se muestra el estado vacío en lugar del tablero (manteniendo la lista de archivados). Ese estado ofrece crear o importar deals solo si existe al menos un contacto; sin contactos solo invita a crear el primer contacto.",
+      "kind": "explicit",
+      "evidence": [
+        "src/components/atomic-crm/deals/DealList.tsx:102-114",
+        "src/components/atomic-crm/deals/DealEmpty.tsx:19-70"
+      ],
+      "confidence": 0.9,
+      "source": "ui",
+      "verification": "adjusted",
+      "reason": "DealEmpty muestra los botones Crear/Importar solo si hay contactos; sin contactos no hay opción de importar."
+    },
+    {
+      "id": "R-DEALS-87",
+      "module": "deals",
+      "statement": "El ejemplo de la herramienta MCP 'mutate' usa la etapa 'won-deal', que no existe en la configuración por defecto (la etapa ganada es 'won'); ejecutarlo guardaría una etapa no configurada, que la base de datos acepta y el tablero mostraría en la primera columna.",
+      "kind": "implicit",
+      "evidence": [
+        "supabase/functions/mcp/index.ts:370",
+        "src/components/atomic-crm/root/defaultConfiguration.ts:33",
+        "supabase/schemas/01_tables.sql:72",
+        "src/components/atomic-crm/deals/stages.ts:13-16"
+      ],
+      "confidence": 0.85,
+      "source": "db",
+      "verification": "confirmed"
+    },
+    {
+      "id": "R-DEALS-88",
+      "module": "deals",
+      "statement": "Eliminar un deal no renumera el index de los demás deals de su etapa, por lo que la numeración puede tener huecos.",
+      "kind": "implicit",
+      "evidence": [
+        "src/components/atomic-crm/deals/DealEdit.tsx:78",
+        "src/components/atomic-crm/deals/DealShow.tsx:82"
+      ],
+      "confidence": 0.5,
+      "source": "ui",
+      "verification": "confirmed"
+    }
+  ]
+}

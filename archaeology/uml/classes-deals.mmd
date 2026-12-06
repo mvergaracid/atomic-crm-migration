@@ -1,0 +1,53 @@
+%%{init: {"flowchart": {"curve": "linear"}}}%%
+%% rules: R-DEALS-01, R-DEALS-03, R-DEALS-04, R-DEALS-17, R-DEALS-25, R-DEALS-35, R-DEALS-37, R-DEALS-38, R-DEALS-39, R-DEALS-41, R-DEALS-45, R-DEALS-46, R-DEALS-50, R-DEALS-51, R-DEALS-53, R-DEALS-54, R-DEALS-59, R-DEALS-66, R-DEALS-67, R-DEALS-70
+classDiagram
+    class Deal {
+        +id
+        +name : text NOT NULL (R-DEALS-35)
+        +company_id : nulo en BD (R-DEALS-37)
+        +contact_ids : List~bigint~ sin FK (R-DEALS-50)
+        +categories : List~text~ libre (R-DEALS-46)
+        +stage : text NOT NULL sin check (R-DEALS-03)
+        +description
+        +amount : bigint nulo en BD (R-DEALS-39)
+        +created_at
+        +updated_at
+        +archived_at : nulo = activo (R-DEALS-25)
+        +expected_closing_date : rango 1900 a 2900 (R-DEALS-41)
+        +sales_id : trigger si falta (R-DEALS-54)
+        +index : smallint
+    }
+    class DealNote {
+        +id
+        +deal_id
+        +sales_id
+        +attachments
+        +date
+    }
+    class Company {
+        +nb_deals : vista companies_summary (R-DEALS-70)
+    }
+    class Contact
+    class Sales
+    class ConfiguracionDeals {
+        +dealStages : opportunity, proposal-sent, in-negociation, won, lost, delayed (R-DEALS-04)
+        +dealCategories : other, copywriting, print-project, ui-design, website-design (R-DEALS-45)
+        +dealPipelineStatuses : por defecto won (R-DEALS-17)
+    }
+    class ActividadDeal {
+        +id : deal.id.created (R-DEALS-66)
+        +tipo : deal.created
+    }
+    class ActividadNotaDeal {
+        +id : dealNote.id.created (R-DEALS-67)
+        +tipo : dealNote.created
+    }
+    Company "1" --> "0..*" Deal : tiene, borrado en cascada (R-DEALS-51)
+    Deal "1" --> "0..*" DealNote : tiene, borrado en cascada (R-DEALS-51)
+    Sales "1" --> "0..*" Deal : responsable (R-DEALS-53)
+    Sales "1" --> "0..*" DealNote : autor (R-DEALS-59)
+    Deal ..> Contact : contact_ids sin integridad referencial (R-DEALS-50)
+    Deal ..> ConfiguracionDeals : stage y categories se validan solo en la UI (R-DEALS-01, R-DEALS-03, R-DEALS-46)
+    Deal ..> ActividadDeal : genera al crearse (R-DEALS-66)
+    DealNote ..> ActividadNotaDeal : genera al crearse (R-DEALS-67)
+    note for Deal "Importe obligatorio en el formulario (R-DEALS-38) pero nulo en la BD (R-DEALS-39)"

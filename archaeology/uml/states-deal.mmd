@@ -1,0 +1,23 @@
+%%{init: {"flowchart": {"curve": "linear"}}}%%
+%% rules: R-DEALS-02, R-DEALS-03, R-DEALS-04, R-DEALS-06, R-DEALS-08, R-DEALS-11, R-DEALS-15, R-DEALS-25, R-DEALS-26, R-DEALS-28, R-DEALS-30, R-DEALS-31, R-DEALS-88
+stateDiagram-v2
+    [*] --> Activo : R-DEALS-02, R-DEALS-08
+    Activo --> Activo : R-DEALS-11 (arrastre a otra columna)
+    Activo --> Activo : R-DEALS-15 (edicion de la etapa)
+    Activo --> Archivado : R-DEALS-25
+    Archivado --> Activo : R-DEALS-28
+    Activo --> [*] : R-DEALS-88
+    Archivado --> [*] : R-DEALS-30
+    note right of Activo
+        archived_at nulo, visible en el Kanban (R-DEALS-26)
+        Etapa por defecto al crear: opportunity (R-DEALS-02)
+        Etapas por defecto: opportunity, proposal-sent, in-negociation, won, lost, delayed (R-DEALS-04)
+        Cualquier etapa puede cambiar a cualquier otra, la BD no valida el valor (R-DEALS-03)
+        Una etapa desconocida se muestra en la primera columna (R-DEALS-06)
+    end note
+    note right of Archivado
+        archived_at con fecha y hora, conserva etapa e index (R-DEALS-25)
+        Ofrece Desarchivar y Eliminar, sin Editar (R-DEALS-30)
+        Fuera de la busqueda global (R-DEALS-31)
+        Al desarchivar vuelve con index 0 (R-DEALS-28)
+    end note

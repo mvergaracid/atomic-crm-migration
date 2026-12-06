@@ -1,0 +1,30 @@
+%%{init: {"flowchart": {"curve": "linear"}}}%%
+%% rules: R-DEALS-25, R-DEALS-26, R-DEALS-27, R-DEALS-28, R-DEALS-29, R-DEALS-30, R-DEALS-31, R-DEALS-57
+sequenceDiagram
+    actor U as Usuario
+    participant UI as DealShow / DealArchivedList
+    participant DP as Data provider
+    participant DB as Supabase (deals)
+    U->>UI: Abre la ficha de un deal activo
+    UI-->>U: Botones Archivar y Editar (R-DEALS-30)
+    U->>UI: Pulsa Archivar
+    UI->>DP: update deals archived_at = ahora del cliente (R-DEALS-25)
+    DP->>DB: UPDATE deals (R-DEALS-57)
+    alt Falla
+        UI-->>U: Aviso de error (R-DEALS-25)
+    else Exito
+        UI-->>U: Vuelve a la lista, el Kanban ya no lo muestra (R-DEALS-25, R-DEALS-26)
+    end
+    Note over DB: Sin cambio de etapa ni index (R-DEALS-25), fuera de la busqueda global (R-DEALS-31)
+    U->>UI: Ve los archivados
+    UI->>DP: getList archivados, maximo 1000, por archived_at descendente (R-DEALS-27)
+    DP->>DB: SELECT deals con archived_at no nulo
+    DB-->>UI: deals archivados
+    UI-->>U: Agrupados por dia de archivado (R-DEALS-27)
+    U->>UI: Abre un deal archivado y pulsa Desarchivar
+    UI-->>U: Aviso de archivado, botones Desarchivar y Eliminar, sin Editar (R-DEALS-30)
+    UI->>DP: unarchiveDeal (R-DEALS-28)
+    DP->>DB: SELECT deals de la etapa por index ascendente, maximo 1000
+    DB-->>DP: deals de la etapa
+    DP->>DB: UPDATE deal archived_at nulo e index 0, resto con index = posicion + 1 (R-DEALS-28)
+    Note over DP,DB: Queda un hueco en la numeracion y el deal aparece arriba pese al comentario del codigo (R-DEALS-28, R-DEALS-29)

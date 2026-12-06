@@ -1,0 +1,1033 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Onboarding · Atomic CRM · tasks y deals</title>
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body>
+    <header class="site">
+      <nav>
+        <a href="index.html" aria-current="page">Inicio</a>
+        <a href="glossary.html">Glosario</a>
+        <a href="questionnaire-tasks.html">Cuestionario tasks</a>
+        <a href="questionnaire-deals.html">Cuestionario deals</a>
+        <a href="migration-tasks.html">Migración tasks</a>
+      </nav>
+    </header>
+    <main>
+      <h1>Atomic CRM · tareas y oportunidades</h1>
+      <p class="lede">
+        Atomic CRM es un CRM en React + Supabase para gestionar contactos,
+        empresas, oportunidades de venta (deals) en un tablero Kanban, notas y
+        tareas de seguimiento. Este documento resume lo que hay que saber de los
+        módulos <strong>tasks</strong> y <strong>deals</strong> antes de
+        tocarlos o migrarlos a Angular: 109 reglas de negocio extraídas del
+        código y verificadas una a una contra su evidencia (commit
+        <code>3db4d5be</code>).
+      </p>
+
+      <div class="cards">
+        <div class="card">
+          <strong>109 reglas</strong><br />tasks 21 · deals 88<br />73
+          explícitas, 36 implícitas
+        </div>
+        <div class="card">
+          <strong>Verificación</strong><br />83 confirmadas, 26 ajustadas, 0
+          descartadas
+        </div>
+        <div class="card">
+          <strong>12 diagramas</strong><br />tasks 5 · deals 7 (clases, estados
+          y secuencias)
+        </div>
+        <div class="card">
+          <strong>24 módulos</strong><br />mapeados; tasks y deals en detalle
+        </div>
+      </div>
+
+      <h2>Qué es una tarea y qué es un deal</h2>
+      <p>
+        Una <strong>tarea</strong> es un seguimiento pendiente sobre un
+        <strong>contacto</strong>: texto, tipo (email, demo, llamada...), fecha
+        de vencimiento (<code>due_date</code>) y responsable. Está abierta
+        mientras <code>done_date</code> es nulo. No tiene página propia en
+        escritorio: vive en el panel y en la ficha del contacto; en móvil existe
+        <code>/tasks</code>.
+      </p>
+      <p>
+        Un <strong>deal</strong> es una oportunidad de venta de una
+        <strong>empresa</strong>, con contactos, importe, categorías, fecha de
+        cierre esperada y una <strong>etapa</strong> (<code>stage</code>) que lo
+        coloca en una columna del tablero Kanban; su posición dentro de la
+        columna la da <code>index</code>. Un deal puede
+        <strong>archivarse</strong>
+        (<code>archived_at</code>), lo que lo saca del tablero sin cambiar su
+        etapa. Tiene notas propias (<code>deal_notes</code>) con adjuntos.
+      </p>
+
+      <h2>Módulos del sistema</h2>
+      <div class="table">
+        <table>
+          <thead>
+            <tr>
+              <th>Módulo</th>
+              <th>Propósito</th>
+              <th>Relación con tasks / deals</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><strong>tasks</strong></td>
+              <td>
+                Crear, editar, completar, posponer y listar tareas por
+                vencimiento.
+              </td>
+              <td>—</td>
+            </tr>
+            <tr>
+              <td><strong>deals</strong></td>
+              <td>
+                Tablero Kanban, ficha, alta/edición, archivo, notas, importación
+                CSV, gráfico del panel.
+              </td>
+              <td>—</td>
+            </tr>
+            <tr>
+              <td>contacts</td>
+              <td>Contactos: lista, ficha, importación CSV, fusión.</td>
+              <td>
+                Tareas en la ficha; <code>nb_tasks</code>; la fusión reasigna
+                tareas y sustituye contactos en <code>contact_ids</code> de
+                deals.
+              </td>
+            </tr>
+            <tr>
+              <td>companies</td>
+              <td>Empresas y su ficha.</td>
+              <td>
+                Un deal pertenece a una empresa (borrado en cascada);
+                <code>nb_deals</code> en <code>companies_summary</code>.
+              </td>
+            </tr>
+            <tr>
+              <td>dashboard</td>
+              <td>Panel de inicio con widgets.</td>
+              <td>Tareas del usuario y gráfico de ingresos de deals.</td>
+            </tr>
+            <tr>
+              <td>notes</td>
+              <td>Notas de contactos y de deals, adjuntos.</td>
+              <td>Notas de deal en la ficha; limpieza de adjuntos.</td>
+            </tr>
+            <tr>
+              <td>settings</td>
+              <td>Configuración editable en la app.</td>
+              <td>
+                Etapas, categorías, estados de pipeline de deals y tipos de
+                tarea.
+              </td>
+            </tr>
+            <tr>
+              <td>activity</td>
+              <td>Registro de actividad.</td>
+              <td>
+                Entradas <code>deal.created</code> y
+                <code>dealNote.created</code>.
+              </td>
+            </tr>
+            <tr>
+              <td>dataImport</td>
+              <td>Importación CSV de empresas y deals.</td>
+              <td>Importador de deals (<code>useDealImport</code>).</td>
+            </tr>
+            <tr>
+              <td>root / layout</td>
+              <td>Componente CRM, rutas, navegación.</td>
+              <td>
+                Registra recursos y configuración; rutas <code>/deals</code> y
+                <code>/tasks</code>.
+              </td>
+            </tr>
+            <tr>
+              <td>providers</td>
+              <td>Supabase (producción) y FakeRest (demo).</td>
+              <td>
+                FakeRest emula vistas y contadores a mano, con diferencias (ver
+                zonas de riesgo).
+              </td>
+            </tr>
+            <tr>
+              <td>search</td>
+              <td>Búsqueda global.</td>
+              <td>Tareas abiertas; deals y notas de deals no archivados.</td>
+            </tr>
+            <tr>
+              <td>supabase schemas / functions</td>
+              <td>Esquema SQL, vistas, triggers, RLS, edge functions.</td>
+              <td>
+                Tablas, triggers de <code>sales_id</code>, vistas, búsqueda,
+                fusión, borrado de adjuntos, servidor MCP.
+              </td>
+            </tr>
+            <tr>
+              <td>sales, tags, login, misc, filters, simple-list...</td>
+              <td>Resto del sistema.</td>
+              <td>No analizados en detalle en esta pasada.</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <p>
+        El mapa completo está en <code>map.json</code> y los términos en el
+        <a href="glossary.html">glosario</a>.
+      </p>
+
+      <h2>Las 10 reglas más importantes</h2>
+      <div class="table">
+        <table>
+          <thead>
+            <tr>
+              <th>ID</th>
+              <th>Regla</th>
+              <th>Estado</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>R-DEALS-57<br />R-TASKS-19</td>
+              <td>
+                Cualquier usuario autenticado puede leer, crear, modificar y
+                eliminar cualquier deal, nota de deal o tarea: las políticas RLS
+                no restringen por responsable ni por rol.
+              </td>
+              <td>confirmada</td>
+            </tr>
+            <tr>
+              <td>R-DEALS-51</td>
+              <td>
+                Eliminar una empresa elimina en cascada sus deals, y eliminar un
+                deal elimina sus notas.
+              </td>
+              <td>confirmada</td>
+            </tr>
+            <tr>
+              <td>R-TASKS-05</td>
+              <td>
+                Toda tarea pertenece a un contacto; al eliminar el contacto, sus
+                tareas se eliminan en cascada.
+              </td>
+              <td>confirmada</td>
+            </tr>
+            <tr>
+              <td>R-DEALS-04<br />R-DEALS-05</td>
+              <td>
+                Las etapas por defecto son opportunity, proposal-sent,
+                in-negociation, won, lost y delayed; el Kanban muestra una
+                columna por etapa configurada, en ese orden, y dentro de cada
+                columna ordena por <code>index</code> ascendente.
+              </td>
+              <td>confirmada</td>
+            </tr>
+            <tr>
+              <td>R-DEALS-03</td>
+              <td>
+                La base exige <code>stage</code> no nulo pero no valida que sea
+                una etapa configurada: acepta cualquier texto. Las etapas viven
+                en la configuración, no en la base.
+              </td>
+              <td>confirmada</td>
+            </tr>
+            <tr>
+              <td>R-DEALS-25<br />R-DEALS-26</td>
+              <td>
+                Archivar guarda la fecha en <code>archived_at</code> sin cambiar
+                etapa ni index; el tablero solo muestra deals no archivados.
+              </td>
+              <td>confirmada</td>
+            </tr>
+            <tr>
+              <td>R-DEALS-08<br />R-DEALS-11</td>
+              <td>
+                Un deal nuevo entra con index 0 (arriba) y desplaza a los demás;
+                arrastrarlo a otra columna cambia etapa e index en la misma
+                operación y reindexa origen y destino.
+              </td>
+              <td>confirmada</td>
+            </tr>
+            <tr>
+              <td>R-TASKS-07</td>
+              <td>
+                Una tarea está completada cuando <code>done_date</code> no es
+                nulo; se muestra tachada.
+              </td>
+              <td>confirmada</td>
+            </tr>
+            <tr>
+              <td>R-TASKS-09</td>
+              <td>
+                Las listas de tareas agrupan por vencimiento (hora local):
+                vencidas (antes de hoy), hoy, mañana, esta semana y más
+                adelante.
+              </td>
+              <td>ajustada</td>
+            </tr>
+            <tr>
+              <td>R-DEALS-20<br />R-DEALS-21</td>
+              <td>
+                El gráfico de ingresos del panel suma los deals con etapa
+                literal <code>won</code>, resta los <code>lost</code> y pondera
+                el resto por etapa (0,2 / 0,5 / 0,8 / 0,3).
+              </td>
+              <td>confirmada</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <p>
+        Catálogo completo con evidencia <code>archivo:línea</code> en
+        <code>rules.json</code>.
+      </p>
+
+      <h2>Sorpresas</h2>
+      <div class="note">
+        Reglas que contradicen lo que un recién llegado asumiría. Léelas antes
+        de escribir una línea de la migración.
+      </div>
+      <div class="table">
+        <table>
+          <thead>
+            <tr>
+              <th>Asumirías…</th>
+              <th>En este sistema…</th>
+              <th>Regla</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>
+                Que un rol (supervisor, admin) limita quién edita los registros
+                de otro vendedor.
+              </td>
+              <td>
+                No hay roles en los datos: cualquiera edita cualquier deal o
+                tarea. Ser admin solo cambia el filtro de la lista (selector de
+                vendedor vs. interruptor "solo mis deals").
+              </td>
+              <td>R-DEALS-57, R-TASKS-19, R-DEALS-56</td>
+            </tr>
+            <tr>
+              <td>
+                Que las etapas de los deals están en la base de datos y ésta las
+                valida.
+              </td>
+              <td>
+                Están en la configuración de la app (<code>dealStages</code>);
+                la base acepta cualquier texto y una etapa desconocida aparece
+                en la primera columna.
+              </td>
+              <td>R-DEALS-03, R-DEALS-06, R-DEALS-87</td>
+            </tr>
+            <tr>
+              <td>
+                Que "ganado" en el gráfico del panel es lo configurado como
+                estado de pipeline.
+              </td>
+              <td>
+                El gráfico usa los literales <code>won</code> y
+                <code>lost</code> e ignora <code>dealPipelineStatuses</code>;
+                una etapa personalizada da un importe <code>NaN</code>.
+              </td>
+              <td>R-DEALS-20, R-DEALS-22</td>
+            </tr>
+            <tr>
+              <td>Que un deal archivado desaparece de todos los cálculos.</td>
+              <td>
+                Sale del tablero y de la búsqueda, pero sigue contando en
+                <code>nb_deals</code>, en el gráfico del panel, en el registro
+                de actividad y bloquea borrar su etapa en Ajustes.
+              </td>
+              <td>R-DEALS-32, R-DEALS-24, R-DEALS-33, R-DEALS-34</td>
+            </tr>
+            <tr>
+              <td>
+                Que un deal desarchivado vuelve al final de su columna (lo dice
+                el comentario del código).
+              </td>
+              <td>
+                Vuelve arriba, con index 0, y deja un hueco en la numeración.
+              </td>
+              <td>R-DEALS-28, R-DEALS-29</td>
+            </tr>
+            <tr>
+              <td>
+                Que cambiar la etapa en el formulario de edición equivale a
+                arrastrar el deal.
+              </td>
+              <td>
+                Solo guarda <code>stage</code>: no recalcula index ni reordena
+                columnas.
+              </td>
+              <td>R-DEALS-15</td>
+            </tr>
+            <tr>
+              <td>Que el tablero muestra todos los deals.</td>
+              <td>Carga como máximo 100 no archivados, sin paginación.</td>
+              <td>R-DEALS-85</td>
+            </tr>
+            <tr>
+              <td>Que la empresa de un deal es obligatoria.</td>
+              <td>
+                Solo en el formulario; la base admite <code>company_id</code>
+                nulo y la importación puede crear deals sin empresa. Igual con
+                el importe.
+              </td>
+              <td>R-DEALS-37, R-DEALS-39</td>
+            </tr>
+            <tr>
+              <td>
+                Que el gráfico del panel cubre los últimos 3 meses (la variable
+                se llama <code>threeMonthsAgo</code>).
+              </td>
+              <td>
+                Son 6 meses, calculados una sola vez al cargar el módulo, y como
+                máximo 100 deals: si hay más se descartan los más recientes.
+              </td>
+              <td>R-DEALS-23</td>
+            </tr>
+            <tr>
+              <td>
+                Que el registro de actividad recoge cambios de etapa o
+                archivados.
+              </td>
+              <td>Solo registra creaciones (deal y nota de deal).</td>
+              <td>R-DEALS-68</td>
+            </tr>
+            <tr>
+              <td>
+                Que la insignia "Pasada" de la fecha de cierre se basa en el día
+                local.
+              </td>
+              <td>Compara con la medianoche UTC de esa fecha.</td>
+              <td>R-DEALS-43</td>
+            </tr>
+            <tr>
+              <td>
+                Que posponer una tarea suma días a su vencimiento anterior.
+              </td>
+              <td>
+                Calcula desde ahora (+1 o +7 días) y guarda solo la fecha UTC.
+              </td>
+              <td>R-TASKS-13</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h2>Reglas fáciles de confundir</h2>
+      <div class="table">
+        <table>
+          <thead>
+            <tr>
+              <th>Una cosa</th>
+              <th>La otra</th>
+              <th>La diferencia</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><code>due_date</code> de tarea: vencimiento (R-TASKS-09)</td>
+              <td><code>done_date</code> de tarea: completada (R-TASKS-07)</td>
+              <td>
+                Vencida = <code>due_date</code> antes de hoy y sin completar.
+                Completada = <code>done_date</code> informado, sin importar el
+                vencimiento.
+              </td>
+            </tr>
+            <tr>
+              <td><code>stage</code> del deal (R-DEALS-04)</td>
+              <td><code>archived_at</code> del deal (R-DEALS-25)</td>
+              <td>
+                Archivar no es una etapa: un deal archivado conserva su etapa
+                (puede ser <code>won</code> o <code>opportunity</code>).
+              </td>
+            </tr>
+            <tr>
+              <td>
+                <code>dealPipelineStatuses</code> (R-DEALS-17, R-DEALS-18)
+              </td>
+              <td>
+                Literal <code>won</code>/<code>lost</code> del gráfico
+                (R-DEALS-20)
+              </td>
+              <td>
+                La configuración solo la usa el widget DealsPipeline, que no
+                está montado; el gráfico visible usa literales.
+              </td>
+            </tr>
+            <tr>
+              <td>
+                <code>expected_closing_date</code> (R-DEALS-40, R-DEALS-42)
+              </td>
+              <td><code>created_at</code> en el gráfico (R-DEALS-23)</td>
+              <td>
+                La fecha de cierre esperada no interviene en el gráfico: éste
+                filtra por fecha de creación.
+              </td>
+            </tr>
+            <tr>
+              <td><code>nb_deals</code> de empresa (R-DEALS-32, R-DEALS-70)</td>
+              <td><code>nb_tasks</code> de contacto (R-TASKS-16)</td>
+              <td>
+                <code>nb_deals</code> cuenta también los archivados;
+                <code>nb_tasks</code> cuenta solo las tareas pendientes.
+              </td>
+            </tr>
+            <tr>
+              <td>Orden pedido: index descendente (R-DEALS-07)</td>
+              <td>Orden visible: index ascendente (R-DEALS-05)</td>
+              <td>El tablero reordena en el cliente; index 0 queda arriba.</td>
+            </tr>
+            <tr>
+              <td>Reindexar al crear (R-DEALS-08, R-DEALS-09)</td>
+              <td>Reindexar al arrastrar (R-DEALS-14)</td>
+              <td>
+                Crear solo desplaza los deals de la lista cargada (filtrada);
+                arrastrar consulta la etapa sin filtros e incluye archivados.
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h2>Zonas de riesgo</h2>
+      <div class="note">
+        Puntos que una migración puede romper sin darse cuenta, o que ya se
+        comportan de forma sorprendente en el sistema original (reglas
+        implícitas o de baja confianza). Conviene decidir explícitamente si se
+        preservan o se corrigen.
+      </div>
+      <div class="table">
+        <table>
+          <thead>
+            <tr>
+              <th>Riesgo</th>
+              <th>Reglas</th>
+              <th>Por qué importa</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>Sin control de acceso por responsable</td>
+              <td>R-DEALS-57, R-TASKS-19 (implícitas)</td>
+              <td>
+                Las políticas RLS son <code>using true</code>; "mis deals" y
+                "mis tareas" son solo filtros de interfaz.
+              </td>
+            </tr>
+            <tr>
+              <td>Validación solo en el cliente</td>
+              <td>
+                R-DEALS-03, R-DEALS-37, R-DEALS-39, R-DEALS-46, R-DEALS-50,
+                R-TASKS-21
+              </td>
+              <td>
+                La base acepta etapas y categorías arbitrarias, deals sin
+                empresa ni importe, contactos inexistentes y tareas sin texto.
+                Vía MCP, API o importación pueden entrar.
+              </td>
+            </tr>
+            <tr>
+              <td>Numeración de <code>index</code> inconsistente</td>
+              <td>
+                R-DEALS-09, R-DEALS-13, R-DEALS-14 (0,55), R-DEALS-28,
+                R-DEALS-82, R-DEALS-88 (0,5)
+              </td>
+              <td>
+                Huecos y duplicados según la operación; etapas con más de 100
+                deals no se reindexan completas. Reproducir exactamente o
+                rediseñar, pero decidirlo.
+              </td>
+            </tr>
+            <tr>
+              <td>Límites duros sin paginación</td>
+              <td>
+                R-DEALS-85, R-DEALS-23, R-DEALS-27, R-DEALS-47, R-TASKS-11
+              </td>
+              <td>
+                100 deals en el tablero y el gráfico, 1000 archivados y en la
+                validación de Ajustes, 1000 tareas: con volumen, datos
+                desaparecen sin aviso.
+              </td>
+            </tr>
+            <tr>
+              <td>Fechas y husos horarios</td>
+              <td>R-DEALS-43, R-DEALS-25, R-TASKS-13</td>
+              <td>
+                "Pasada" usa medianoche UTC; archivar usa el reloj del cliente;
+                posponer guarda fecha UTC. Al oeste de UTC los resultados se
+                desplazan un día.
+              </td>
+            </tr>
+            <tr>
+              <td>Gráfico del panel frágil</td>
+              <td>R-DEALS-20, R-DEALS-22 (0,55), R-DEALS-24 (0,65)</td>
+              <td>
+                Etapas personalizadas producen <code>NaN</code>; los archivados
+                cuentan; ignora la configuración de pipeline.
+              </td>
+            </tr>
+            <tr>
+              <td>Código muerto o engañoso</td>
+              <td>
+                R-DEALS-18, R-DEALS-19 (0,45), R-DEALS-29 (0,6), R-DEALS-87,
+                R-TASKS-10
+              </td>
+              <td>
+                DealsPipeline no está montado y ordena por una columna que no
+                existe; comentarios que contradicen el código; el ejemplo MCP
+                usa la etapa inexistente <code>won-deal</code>.
+              </td>
+            </tr>
+            <tr>
+              <td>Limpieza de adjuntos condicionada</td>
+              <td>R-DEALS-61, R-DEALS-62, R-DEALS-63</td>
+              <td>
+                Sin cabecera de autorización (SQL directo) los archivos quedan
+                huérfanos; un archivo compartido nunca se borra.
+              </td>
+            </tr>
+            <tr>
+              <td>FakeRest diverge de Supabase</td>
+              <td>
+                R-DEALS-58, R-DEALS-65 (0,6), R-DEALS-67, R-DEALS-69,
+                R-DEALS-71, R-DEALS-72, R-TASKS-16, R-TASKS-17
+              </td>
+              <td>
+                Contadores mantenidos a mano, topes de 250 en actividad, sin
+                subida de adjuntos, notas de deal no reasignadas. Validar la
+                migración contra Supabase, no contra la demo.
+              </td>
+            </tr>
+            <tr>
+              <td>Exportación sin enriquecer</td>
+              <td>R-DEALS-84 (0,55)</td>
+              <td>
+                Usa el exportador genérico: exporta ids, no nombres de empresa
+                ni contactos, y excluye archivados.
+              </td>
+            </tr>
+            <tr>
+              <td><code>updated_at</code> no se renueva en Supabase</td>
+              <td>R-DEALS-72</td>
+              <td>
+                Sin trigger: en producción queda con la fecha de creación; en
+                FakeRest sí se renueva.
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h2>Diagramas · tasks</h2>
+
+      <h3>Modelo de clases</h3>
+      <div class="diagram">
+        <pre class="mermaid">
+%% rules: R-TASKS-01, R-TASKS-02, R-TASKS-03, R-TASKS-05, R-TASKS-07, R-TASKS-15, R-TASKS-16, R-TASKS-19, R-TASKS-21
+classDiagram
+    class Task {
+        +id
+        +contact_id : obligatorio (R-TASKS-05)
+        +type : nullable en BD, obligatorio en formulario (R-TASKS-01, R-TASKS-21)
+        +text : nullable en BD, obligatorio en formulario (R-TASKS-01, R-TASKS-21)
+        +due_date : nullable en BD, obligatorio en formulario (R-TASKS-01, R-TASKS-21)
+        +done_date : nulo = pendiente (R-TASKS-07)
+        +sales_id : por defecto usuario autenticado (R-TASKS-02, R-TASKS-03)
+        +created_at
+    }
+    class Contact {
+        +id
+        +last_seen
+        +nb_tasks : solo pendientes, vista contacts_summary (R-TASKS-16)
+    }
+    class Sales {
+        +id
+        responsable de la tarea
+    }
+    class TaskType {
+        +value
+        +label
+        defecto none, email, demo, lunch, meeting, follow-up, thank-you, ship, call (R-TASKS-15)
+    }
+    Contact "1" --> "0..*" Task : tiene, borrado en cascada (R-TASKS-05)
+    Sales "0..1" --> "0..*" Task : responsable (R-TASKS-03)
+    Task "0..*" --> "0..1" TaskType : type configurado en taskTypes (R-TASKS-15)
+    note for Task "RLS: cualquier usuario autenticado lee, crea, modifica y elimina (R-TASKS-19)"
+  </pre>
+      </div>
+
+      <h3>Estados de una tarea</h3>
+      <div class="diagram">
+        <pre class="mermaid">
+%% rules: R-TASKS-02, R-TASKS-06, R-TASKS-07, R-TASKS-08, R-TASKS-14
+stateDiagram-v2
+    [*] --> Pendiente : R-TASKS-02
+    Pendiente --> CompletadaReciente : R-TASKS-06
+    CompletadaReciente --> Pendiente : R-TASKS-06
+    CompletadaReciente --> CompletadaOculta : R-TASKS-08
+    CompletadaOculta --> Pendiente : R-TASKS-06
+    Pendiente --> [*] : R-TASKS-14
+    CompletadaReciente --> [*] : R-TASKS-14
+    CompletadaOculta --> [*] : R-TASKS-14
+    note right of Pendiente
+        done_date nulo (R-TASKS-07)
+    end note
+    note right of CompletadaReciente
+        done_date informado, tachada, visible si hace menos de 5 min (R-TASKS-07, R-TASKS-08)
+    end note
+    note right of CompletadaOculta
+        Oculta al recalcular la lista, sin temporizador (R-TASKS-08)
+    end note
+  </pre>
+      </div>
+
+      <h3>Crear una tarea</h3>
+      <div class="diagram">
+        <pre class="mermaid">
+%% rules: R-TASKS-01, R-TASKS-02, R-TASKS-03, R-TASKS-04, R-TASKS-19
+sequenceDiagram
+    actor U as Usuario
+    participant UI as AddTask / TaskCreateSheet
+    participant DP as Data provider
+    participant DB as Supabase (tasks, contacts)
+    U->>UI: Abre el formulario
+    UI-->>U: type none, due_date ahora, sales_id del usuario (R-TASKS-02)
+    U->>UI: Envia texto, vencimiento, tipo y contacto
+    UI->>UI: Valida campos obligatorios (R-TASKS-01)
+    UI->>DP: create tasks
+    DP->>DB: INSERT tasks (R-TASKS-19)
+    Note over DB: Trigger set_task_sales_id_trigger asigna sales_id si falta (R-TASKS-03)
+    DB-->>DP: tarea creada
+    UI->>DP: update contacts last_seen = ahora del cliente (R-TASKS-04)
+    DP->>DB: UPDATE contacts
+    Note over UI,DB: Sin trigger en BD: la via MCP no actualiza last_seen (R-TASKS-04)
+  </pre>
+      </div>
+
+      <h3>Completar, reabrir, posponer y eliminar</h3>
+      <div class="diagram">
+        <pre class="mermaid">
+%% rules: R-TASKS-06, R-TASKS-07, R-TASKS-08, R-TASKS-13, R-TASKS-14, R-TASKS-16
+sequenceDiagram
+    actor U as Usuario
+    participant UI as Task
+    participant DP as Data provider
+    participant DB as Supabase (tasks)
+    U->>UI: Marca la casilla (en movil, pulsa la fila)
+    UI->>DP: update tasks done_date = ahora (R-TASKS-06)
+    DP->>DB: UPDATE tasks
+    DB-->>UI: datos refrescados
+    UI-->>U: Tarea tachada (R-TASKS-07), visible 5 min hasta recalculo (R-TASKS-08)
+    U->>UI: Desmarca la casilla
+    UI->>DP: update tasks done_date = null (R-TASKS-06)
+    DP->>DB: UPDATE tasks
+    U->>UI: Pospone a manana o proxima semana
+    UI->>DP: update tasks due_date = fecha UTC de ahora + 24 h o + 7 dias (R-TASKS-13)
+    DP->>DB: UPDATE tasks
+    U->>UI: Elimina la tarea
+    UI->>DP: delete tasks, deshacible (R-TASKS-14)
+    DP->>DB: DELETE tasks tras notificacion
+    Note over DB: nb_tasks cuenta solo tareas pendientes (R-TASKS-16)
+  </pre>
+      </div>
+
+      <h3>Listar por vencimiento</h3>
+      <div class="diagram">
+        <pre class="mermaid">
+%% rules: R-TASKS-08, R-TASKS-09, R-TASKS-11, R-TASKS-12, R-TASKS-20
+sequenceDiagram
+    actor U as Usuario
+    participant UI as TasksListByDueDate
+    participant DP as Data provider
+    participant DB as Supabase (tasks)
+    U->>UI: Abre panel, ficha de contacto o /tasks movil (R-TASKS-20)
+    UI->>DP: getList tasks, max 1000, due_date asc, filtro sales_id o contact_id (R-TASKS-11)
+    DP->>DB: SELECT tasks
+    DB-->>UI: tareas, incluidas completadas
+    UI->>UI: Filtra pendientes y completadas hace menos de 5 min (R-TASKS-08)
+    UI->>UI: Agrupa en vencidas, hoy, manana, esta semana, mas adelante (R-TASKS-09)
+    UI-->>U: 5 por seccion en escritorio, 10 en movil, cargar mas +10, sin secciones vacias (R-TASKS-12)
+  </pre>
+      </div>
+
+      <h2>Diagramas · deals</h2>
+
+      <h3>Modelo de clases</h3>
+      <div class="diagram">
+        <pre class="mermaid">
+%% rules: R-DEALS-01, R-DEALS-03, R-DEALS-04, R-DEALS-17, R-DEALS-25, R-DEALS-35, R-DEALS-37, R-DEALS-38, R-DEALS-39, R-DEALS-41, R-DEALS-45, R-DEALS-46, R-DEALS-50, R-DEALS-51, R-DEALS-53, R-DEALS-54, R-DEALS-59, R-DEALS-66, R-DEALS-67, R-DEALS-70
+classDiagram
+    class Deal {
+        +id
+        +name : text NOT NULL (R-DEALS-35)
+        +company_id : nulo en BD (R-DEALS-37)
+        +contact_ids : List~bigint~ sin FK (R-DEALS-50)
+        +categories : List~text~ libre (R-DEALS-46)
+        +stage : text NOT NULL sin check (R-DEALS-03)
+        +description
+        +amount : bigint nulo en BD (R-DEALS-39)
+        +created_at
+        +updated_at
+        +archived_at : nulo = activo (R-DEALS-25)
+        +expected_closing_date : rango 1900 a 2900 (R-DEALS-41)
+        +sales_id : trigger si falta (R-DEALS-54)
+        +index : smallint
+    }
+    class DealNote {
+        +id
+        +deal_id
+        +sales_id
+        +attachments
+        +date
+    }
+    class Company {
+        +nb_deals : vista companies_summary (R-DEALS-70)
+    }
+    class Contact
+    class Sales
+    class ConfiguracionDeals {
+        +dealStages : opportunity, proposal-sent, in-negociation, won, lost, delayed (R-DEALS-04)
+        +dealCategories : other, copywriting, print-project, ui-design, website-design (R-DEALS-45)
+        +dealPipelineStatuses : por defecto won (R-DEALS-17)
+    }
+    class ActividadDeal {
+        +id : deal.id.created (R-DEALS-66)
+        +tipo : deal.created
+    }
+    class ActividadNotaDeal {
+        +id : dealNote.id.created (R-DEALS-67)
+        +tipo : dealNote.created
+    }
+    Company "1" --> "0..*" Deal : tiene, borrado en cascada (R-DEALS-51)
+    Deal "1" --> "0..*" DealNote : tiene, borrado en cascada (R-DEALS-51)
+    Sales "1" --> "0..*" Deal : responsable (R-DEALS-53)
+    Sales "1" --> "0..*" DealNote : autor (R-DEALS-59)
+    Deal ..> Contact : contact_ids sin integridad referencial (R-DEALS-50)
+    Deal ..> ConfiguracionDeals : stage y categories se validan solo en la UI (R-DEALS-01, R-DEALS-03, R-DEALS-46)
+    Deal ..> ActividadDeal : genera al crearse (R-DEALS-66)
+    DealNote ..> ActividadNotaDeal : genera al crearse (R-DEALS-67)
+    note for Deal "Importe obligatorio en el formulario (R-DEALS-38) pero nulo en la BD (R-DEALS-39)"
+  </pre>
+      </div>
+
+      <h3>Estados de un deal</h3>
+      <div class="diagram">
+        <pre class="mermaid">
+%% rules: R-DEALS-02, R-DEALS-03, R-DEALS-04, R-DEALS-06, R-DEALS-08, R-DEALS-11, R-DEALS-15, R-DEALS-25, R-DEALS-26, R-DEALS-28, R-DEALS-30, R-DEALS-31, R-DEALS-88
+stateDiagram-v2
+    [*] --> Activo : R-DEALS-02, R-DEALS-08
+    Activo --> Activo : R-DEALS-11 (arrastre a otra columna)
+    Activo --> Activo : R-DEALS-15 (edicion de la etapa)
+    Activo --> Archivado : R-DEALS-25
+    Archivado --> Activo : R-DEALS-28
+    Activo --> [*] : R-DEALS-88
+    Archivado --> [*] : R-DEALS-30
+    note right of Activo
+        archived_at nulo, visible en el Kanban (R-DEALS-26)
+        Etapa por defecto al crear: opportunity (R-DEALS-02)
+        Etapas por defecto: opportunity, proposal-sent, in-negociation, won, lost, delayed (R-DEALS-04)
+        Cualquier etapa puede cambiar a cualquier otra, la BD no valida el valor (R-DEALS-03)
+        Una etapa desconocida se muestra en la primera columna (R-DEALS-06)
+    end note
+    note right of Archivado
+        archived_at con fecha y hora, conserva etapa e index (R-DEALS-25)
+        Ofrece Desarchivar y Eliminar, sin Editar (R-DEALS-30)
+        Fuera de la busqueda global (R-DEALS-31)
+        Al desarchivar vuelve con index 0 (R-DEALS-28)
+    end note
+  </pre>
+      </div>
+
+      <h3>Crear un deal</h3>
+      <div class="diagram">
+        <pre class="mermaid">
+%% rules: R-DEALS-01, R-DEALS-02, R-DEALS-03, R-DEALS-08, R-DEALS-09, R-DEALS-35, R-DEALS-36, R-DEALS-38, R-DEALS-40, R-DEALS-41, R-DEALS-49, R-DEALS-53, R-DEALS-54, R-DEALS-57, R-DEALS-66
+sequenceDiagram
+    actor U as Usuario
+    participant UI as DealCreate / DealInputs
+    participant DP as Data provider
+    participant DB as Supabase (deals, activity_log)
+    U->>UI: Abre el formulario de nuevo deal
+    UI-->>U: stage opportunity, amount 0 (R-DEALS-02, R-DEALS-38)
+    U->>UI: Envia nombre, empresa, contactos, etapa, importe, fecha de cierre
+    UI->>UI: Valida nombre (R-DEALS-35), empresa (R-DEALS-36), importe (R-DEALS-38), etapa (R-DEALS-01)
+    UI->>UI: Valida fecha de cierre opcional YYYY-MM-DD (R-DEALS-40)
+    Note over UI: Contactos opcionales, lista vacia por defecto (R-DEALS-49)
+    UI->>DP: create deals con index 0 y sales_id del usuario (R-DEALS-08, R-DEALS-53)
+    DP->>DB: INSERT deals (R-DEALS-57)
+    Note over DB: stage NOT NULL sin validar el valor (R-DEALS-03)
+    Note over DB: Rechaza fechas fuera de 1900 a 2900 (R-DEALS-41)
+    Note over DB: Trigger asigna sales_id si falta, por ejemplo via MCP (R-DEALS-54)
+    DB-->>DP: deal creado
+    UI->>DP: update de los deals de la misma etapa con index + 1 (R-DEALS-08)
+    DP->>DB: UPDATE deals
+    Note over UI,DB: Solo se desplazan los deals de la lista cargada, los filtrados pueden repetir index (R-DEALS-09)
+    Note over DB: La vista activity_log expone la entrada deal.created (R-DEALS-66)
+  </pre>
+      </div>
+
+      <h3>Mover un deal en el Kanban</h3>
+      <div class="diagram">
+        <pre class="mermaid">
+%% rules: R-DEALS-05, R-DEALS-10, R-DEALS-11, R-DEALS-12, R-DEALS-13, R-DEALS-14, R-DEALS-26, R-DEALS-57, R-DEALS-85
+sequenceDiagram
+    actor U as Usuario
+    participant UI as DealListContent (Kanban)
+    participant DP as Data provider
+    participant DB as Supabase (deals)
+    DP->>DB: getList deals no archivados, maximo 100 (R-DEALS-26, R-DEALS-85)
+    DB-->>UI: deals
+    UI-->>U: Una columna por etapa, ordenada por index ascendente (R-DEALS-05)
+    U->>UI: Suelta un deal
+    alt Fuera de una columna o en la misma posicion
+        UI-->>U: Sin cambios (R-DEALS-12)
+    else Misma columna
+        UI->>DP: getList de la etapa sin filtros, maximo 100 (R-DEALS-14)
+        DP->>DB: SELECT deals por stage
+        DB-->>UI: deals de la etapa
+        UI->>DP: update del deal con el index de destino y de los intermedios +1 o -1 (R-DEALS-10)
+        DP->>DB: UPDATE deals (R-DEALS-57)
+    else Otra columna
+        UI->>DP: getList de la etapa origen y destino sin filtros, maximo 100 (R-DEALS-14)
+        DP->>DB: SELECT deals por stage
+        DB-->>UI: deals de ambas etapas
+        Note over UI: Si cae al final o en columna vacia, index = numero de deals de la etapa + 1 (R-DEALS-13)
+        UI->>DP: update del deal con nueva stage e index de destino (R-DEALS-11)
+        UI->>DP: update origen con index mayor -1 y destino con index igual o mayor +1 (R-DEALS-11)
+        DP->>DB: UPDATE deals (R-DEALS-57)
+    end
+  </pre>
+      </div>
+
+      <h3>Archivar y desarchivar</h3>
+      <div class="diagram">
+        <pre class="mermaid">
+%% rules: R-DEALS-25, R-DEALS-26, R-DEALS-27, R-DEALS-28, R-DEALS-29, R-DEALS-30, R-DEALS-31, R-DEALS-57
+sequenceDiagram
+    actor U as Usuario
+    participant UI as DealShow / DealArchivedList
+    participant DP as Data provider
+    participant DB as Supabase (deals)
+    U->>UI: Abre la ficha de un deal activo
+    UI-->>U: Botones Archivar y Editar (R-DEALS-30)
+    U->>UI: Pulsa Archivar
+    UI->>DP: update deals archived_at = ahora del cliente (R-DEALS-25)
+    DP->>DB: UPDATE deals (R-DEALS-57)
+    alt Falla
+        UI-->>U: Aviso de error (R-DEALS-25)
+    else Exito
+        UI-->>U: Vuelve a la lista, el Kanban ya no lo muestra (R-DEALS-25, R-DEALS-26)
+    end
+    Note over DB: Sin cambio de etapa ni index (R-DEALS-25), fuera de la busqueda global (R-DEALS-31)
+    U->>UI: Ve los archivados
+    UI->>DP: getList archivados, maximo 1000, por archived_at descendente (R-DEALS-27)
+    DP->>DB: SELECT deals con archived_at no nulo
+    DB-->>UI: deals archivados
+    UI-->>U: Agrupados por dia de archivado (R-DEALS-27)
+    U->>UI: Abre un deal archivado y pulsa Desarchivar
+    UI-->>U: Aviso de archivado, botones Desarchivar y Eliminar, sin Editar (R-DEALS-30)
+    UI->>DP: unarchiveDeal (R-DEALS-28)
+    DP->>DB: SELECT deals de la etapa por index ascendente, maximo 1000
+    DB-->>DP: deals de la etapa
+    DP->>DB: UPDATE deal archived_at nulo e index 0, resto con index = posicion + 1 (R-DEALS-28)
+    Note over DP,DB: Queda un hueco en la numeracion y el deal aparece arriba pese al comentario del codigo (R-DEALS-28, R-DEALS-29)
+  </pre>
+      </div>
+
+      <h3>Importar deals desde CSV</h3>
+      <div class="diagram">
+        <pre class="mermaid">
+%% rules: R-DEALS-76, R-DEALS-77, R-DEALS-78, R-DEALS-79, R-DEALS-80, R-DEALS-81, R-DEALS-82, R-DEALS-83
+sequenceDiagram
+    actor U as Usuario
+    participant UI as DataImportButton / useDealImport
+    participant DP as Data provider
+    participant DB as Supabase (deals, companies)
+    U->>UI: Sube un CSV de deals
+    loop Cada fila en el orden del CSV
+        UI->>UI: Etapa por valor o etiqueta, si no coincide la primera etapa (R-DEALS-77)
+        UI->>UI: Categorias separadas por coma o punto y coma, las desconocidas se descartan (R-DEALS-78)
+        UI->>UI: Importe redondeado, vacio si no es numerico (R-DEALS-80)
+        UI->>UI: Fecha de cierre valida o se descarta, el deal se crea igual (R-DEALS-81)
+        UI->>DP: busca empresa por nombre exacto recortado (R-DEALS-79)
+        DP->>DB: SELECT companies, menor id si hay varias
+        DB-->>UI: empresa existente o ninguna
+        opt Empresa desconocida
+            UI->>DP: create companies una sola vez (R-DEALS-79)
+        end
+        UI->>DP: consulta el mayor index de la etapa, archivados incluidos (R-DEALS-82)
+        UI->>DP: create deals con sales_id del usuario, contact_ids vacio y fechas de importacion (R-DEALS-83)
+        DP->>DB: INSERT deals con index consecutivo (R-DEALS-82)
+        alt Nombre vacio
+            DB-->>UI: Rechazo por name NOT NULL, fila fallida sin detener el resto (R-DEALS-76)
+        else Correcta
+            DB-->>UI: deal creado
+        end
+    end
+    Note over DB: Si algun deal de la etapa tiene index NULL la numeracion arranca en 0 (R-DEALS-82)
+  </pre>
+      </div>
+
+      <h3>Añadir una nota a un deal</h3>
+      <div class="diagram">
+        <pre class="mermaid">
+%% rules: R-DEALS-59, R-DEALS-60, R-DEALS-61, R-DEALS-62, R-DEALS-63, R-DEALS-64, R-DEALS-57, R-DEALS-67
+sequenceDiagram
+    actor U as Usuario
+    participant UI as DealShow / NoteCreate
+    participant DP as Data provider (Supabase)
+    participant ST as Storage (attachments)
+    participant DB as Supabase (deal_notes, deals)
+    participant EF as Edge function delete_note_attachments
+    U->>UI: Abre la ficha del deal
+    UI->>DP: getList deal_notes por fecha descendente, de 25 en 25 (R-DEALS-59)
+    DP->>DB: SELECT deal_notes
+    U->>UI: Escribe una nota con adjuntos
+    UI->>DP: create deal_notes con deal_id, sales_id del usuario y fecha (R-DEALS-59)
+    DP->>ST: Sube los adjuntos y sustituye por la referencia (R-DEALS-64)
+    DP->>DB: INSERT deal_notes (R-DEALS-57)
+    Note over DB: La vista activity_log expone dealNote.created (R-DEALS-67)
+    UI->>DP: update deals con last_seen y status indefinidos (R-DEALS-60)
+    DP->>DB: UPDATE deals
+    Note over UI,DB: No cambia campos de negocio del deal (R-DEALS-60)
+    U->>UI: Elimina la nota o cambia sus adjuntos
+    DP->>DB: UPDATE o DELETE deal_notes
+    Note over DB: Trigger cleanup_note_attachments, tambien al borrar el deal en cascada (R-DEALS-61)
+    alt Peticion con cabecera de autorizacion
+        DB->>EF: Solicita la limpieza (R-DEALS-62)
+        EF->>ST: Borra solo archivos sin otras referencias (R-DEALS-63)
+    else Sin cabecera, por ejemplo SQL directo
+        Note over DB,EF: No se borra ningun archivo (R-DEALS-62)
+    end
+  </pre>
+      </div>
+
+      <p>
+        Las fuentes de los diagramas están en <code>uml/</code>. Reglas de deals
+        sin diagrama (vistas del panel, ajustes, búsqueda, actividad, FakeRest):
+        R-DEALS-07, 16, 18 a 24, 32 a 34, 42 a 44, 47, 48, 52, 55, 56, 58, 65,
+        68, 69, 71 a 75, 84, 86 y 87. De tasks: R-TASKS-10, 17 y 18.
+      </p>
+    </main>
+    <script type="module">
+      import mermaid from "https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs";
+      const dark = matchMedia("(prefers-color-scheme: dark)").matches;
+      mermaid.initialize({
+        startOnLoad: true,
+        theme: dark ? "dark" : "neutral",
+        flowchart: { curve: "linear" },
+      });
+    </script>
+  </body>
+</html>

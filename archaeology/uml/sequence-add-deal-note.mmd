@@ -1,0 +1,29 @@
+%%{init: {"flowchart": {"curve": "linear"}}}%%
+%% rules: R-DEALS-59, R-DEALS-60, R-DEALS-61, R-DEALS-62, R-DEALS-63, R-DEALS-64, R-DEALS-57, R-DEALS-67
+sequenceDiagram
+    actor U as Usuario
+    participant UI as DealShow / NoteCreate
+    participant DP as Data provider (Supabase)
+    participant ST as Storage (attachments)
+    participant DB as Supabase (deal_notes, deals)
+    participant EF as Edge function delete_note_attachments
+    U->>UI: Abre la ficha del deal
+    UI->>DP: getList deal_notes por fecha descendente, de 25 en 25 (R-DEALS-59)
+    DP->>DB: SELECT deal_notes
+    U->>UI: Escribe una nota con adjuntos
+    UI->>DP: create deal_notes con deal_id, sales_id del usuario y fecha (R-DEALS-59)
+    DP->>ST: Sube los adjuntos y sustituye por la referencia (R-DEALS-64)
+    DP->>DB: INSERT deal_notes (R-DEALS-57)
+    Note over DB: La vista activity_log expone dealNote.created (R-DEALS-67)
+    UI->>DP: update deals con last_seen y status indefinidos (R-DEALS-60)
+    DP->>DB: UPDATE deals
+    Note over UI,DB: No cambia campos de negocio del deal (R-DEALS-60)
+    U->>UI: Elimina la nota o cambia sus adjuntos
+    DP->>DB: UPDATE o DELETE deal_notes
+    Note over DB: Trigger cleanup_note_attachments, tambien al borrar el deal en cascada (R-DEALS-61)
+    alt Peticion con cabecera de autorizacion
+        DB->>EF: Solicita la limpieza (R-DEALS-62)
+        EF->>ST: Borra solo archivos sin otras referencias (R-DEALS-63)
+    else Sin cabecera, por ejemplo SQL directo
+        Note over DB,EF: No se borra ningun archivo (R-DEALS-62)
+    end

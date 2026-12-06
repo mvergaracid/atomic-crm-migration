@@ -1,0 +1,79 @@
+{
+  "system": "atomic-crm",
+  "module": "tasks",
+  "status": "complete",
+  "status_note": "21 of 21 rules covered and passing on the original. R-TASKS-01 was adjusted by the user (due date always has a value; a cleared field keeps the last valid value) and its test now encodes that.",
+  "discovery": {
+    "unit": "vitest (npm run test:unit:app); existing partial coverage: src/components/atomic-crm/tasks/tasksPredicate.test.ts, TasksListFilter.test.tsx, TaskCreateSheet.test.tsx",
+    "e2e": "Playwright in e2e/ (playwright.config.ts, baseURL http://localhost:5175, fixtures reset the whole database)",
+    "e2e_needs": "Isolated Supabase on port 54341 (make start-supabase-e2e) and the app on 5175 (make start-app-e2e). The e2e fixtures wipe all tables, so they must never point at the dev instance.",
+    "local_services_found": "Dev Supabase on 127.0.0.1:54321 and Vite on 5173 (`npx vite --port 5173 --strictPort`). The rule tests never wipe tables: each test creates its own users, contacts and tasks on the dev instance and deletes them afterwards.",
+    "router": "hash based (links are #/contacts/1/show); mobile contact tasks tab: ?tab=tasks"
+  },
+  "policies": [
+    {
+      "file": "harness.config.json (validation.extraForbidden) + .claude/rules/validation-commands.md + bash-guard hook",
+      "effect": "Previously blocked every Playwright run for agents. The user removed \"e2e\" from extraForbidden; the guard no longer blocks `npx playwright test`. No workaround was used.",
+      "status": "resolved"
+    },
+    {
+      "file": "headless Chromium",
+      "effect": "Installed and working; browser projects run.",
+      "status": "resolved"
+    }
+  ],
+  "environment_findings": {
+    "hang_root_cause": "The Vite dev server watches the whole project folder. Playwright wrote artifacts (error-context.md) and logs inside rule-tests/, so Vite sent 'page reload' to the page under test mid-test (visible in the Vite log) and page.goto/fill stalled until the 30 s test timeout; the 14-15 minute wall-clock durations were the machine pausing (sleep) while those timers were pending, and the Vite server itself ended up not running. Fix: results and artifacts now go to /tmp/rule-tests-results, there is a hard 60 s test timeout and a 20 min global timeout. Never write logs or results inside the repository folder while the dev server runs.",
+    "residual_flakiness": "The local Supabase auth/REST sometimes answers 'request timed out' or 'statement timeout' under sequential user creation and sign-in. The config allows one retry; a full run shows 0-2 tests passing on retry (reported as flaky), never a rule failing twice."
+  },
+  "scaffolding": {
+    "folder": "rule-tests/",
+    "files": [
+      "rule-tests/playwright.config.ts",
+      "rule-tests/playwright.react.config.ts",
+      "rule-tests/playwright.angular.config.ts",
+      "rule-tests/support/env.ts",
+      "rule-tests/support/world.ts",
+      "rule-tests/support/fixtures.ts",
+      "rule-tests/support/use-react.ts",
+      "rule-tests/support/use-angular.ts",
+      "rule-tests/ui/support.ts",
+      "rule-tests/ui/adapters/index.ts",
+      "rule-tests/ui/adapters/react.ts",
+      "rule-tests/ui/adapters/angular.ts"
+    ],
+    "design": "Playwright projects: db (REST/RPC/edge function, no browser), ui-desktop, ui-mobile. Per-version settings (BASE_URL, APP_ADAPTER, CI) live in support/use-react.ts and support/use-angular.ts, imported by the per-version config. UI tests only call the adapter (login, open screens) and otherwise find elements by role and visible text. Time dependent UI tests set the browser clock to a fixed Wednesday, Friday or Saturday. Each test creates its own users and contacts and removes them afterwards."
+  },
+  "run": {
+    "original": "npx playwright test -c rule-tests/playwright.react.config.ts",
+    "original_db_only": "npx playwright test -c rule-tests/playwright.react.config.ts --project=db",
+    "migrated": "npx playwright test -c rule-tests/playwright.angular.config.ts",
+    "notes": "Requires the dev Supabase on 54321 and the app on its URL (React: http://localhost:5173, Angular: http://localhost:4200, edit support/use-angular.ts if different). The db project is front-end independent. Results go to /tmp/rule-tests-results. Do not redirect output into the repository while a dev server is running."
+  },
+  "last_run_original": "Last full run: 44 passed, 1 flaky, 3 skipped. After adjusting R-TASKS-01, the R-TASKS-01 subset (6 instances, desktop and mobile) was run twice: 6/6 on the second run; on the first, 5 passed and the untouched 'empty description' desktop test failed twice at createUser (local auth timeout, known flakiness). The only remaining skip is R-TASKS-10 on desktop (the sectioned contact list exists on mobile only; the mobile instance runs). The R-TASKS-01 due date clause is no longer fixme.",
+  "rules": [
+    { "id": "R-TASKS-01", "file": "rule-tests/ui/tasks.form.spec.ts", "name": "R-TASKS-01 an empty description is refused by the task form; R-TASKS-01 a task created without a preselected contact requires choosing one; R-TASKS-01 a cleared due date keeps the last valid value and the task is saved", "level": "e2e", "original": "pass", "note": "Las tres clausulas pasan en el original. La clausula de fecha limite codifica la regla ajustada: tras vaciar el campo y salir de el, no aparece 'Required', se crea exactamente una tarea y su due_date es el valor por defecto (hora del reloj congelado, tolerancia de 5 minutos, igual que R-TASKS-02). No se comprueba el valor del input en el DOM." },
+    { "id": "R-TASKS-02", "file": "rule-tests/ui/tasks.form.spec.ts", "name": "R-TASKS-02 a new task starts with type none, due now and assigned to the signed-in user", "level": "e2e", "original": "pass" },
+    { "id": "R-TASKS-03", "file": "rule-tests/db/tasks.db.spec.ts", "name": "R-TASKS-03 a task inserted without sales_id is assigned to the authenticated user's salesperson", "level": "db", "original": "pass" },
+    { "id": "R-TASKS-04", "file": "rule-tests/db/tasks.db.spec.ts; rule-tests/ui/tasks.form.spec.ts", "name": "R-TASKS-04 a task created outside the UI does not touch the contact's last_seen; R-TASKS-04 creating a task from the form sets the contact's last_seen to the client's current time", "level": "db+e2e", "original": "pass", "note": "Database half and UI half both covered." },
+    { "id": "R-TASKS-05", "file": "rule-tests/db/tasks.db.spec.ts", "name": "R-TASKS-05 a task requires a contact and is deleted with its contact", "level": "db", "original": "pass" },
+    { "id": "R-TASKS-06", "file": "rule-tests/ui/tasks.actions.spec.ts", "name": "R-TASKS-06 ticking a task records done_date as now and unticking clears it", "level": "e2e", "original": "pass" },
+    { "id": "R-TASKS-07", "file": "rule-tests/ui/tasks.lists.spec.ts", "name": "R-TASKS-07 completed tasks are drawn struck through and pending ones are not", "level": "e2e", "original": "pass" },
+    { "id": "R-TASKS-08", "file": "rule-tests/ui/tasks.lists.spec.ts", "name": "R-TASKS-08 the lists keep pending tasks and tasks completed less than 5 minutes ago", "level": "e2e", "original": "pass" },
+    { "id": "R-TASKS-09", "file": "rule-tests/ui/tasks.lists.spec.ts", "name": "R-TASKS-09 tasks are grouped by due date into overdue, today, tomorrow, this week and later (Wednesday); R-TASKS-09 on a Saturday the 'This week' section is never shown", "level": "e2e", "original": "pass" },
+    { "id": "R-TASKS-10", "file": "rule-tests/ui/tasks.lists.spec.ts", "name": "R-TASKS-10 a contact's task list shows 'This week' on Wednesday and never on Friday", "level": "e2e", "original": "pass", "note": "Mobile project only (skipped on desktop by design)." },
+    { "id": "R-TASKS-11", "file": "rule-tests/ui/tasks.lists.spec.ts", "name": "R-TASKS-11 the general list shows only my tasks while a contact's list shows everyone's; R-TASKS-11 only the first 1000 tasks by due date are requested, completed ones included", "level": "e2e", "original": "pass" },
+    { "id": "R-TASKS-12", "file": "rule-tests/ui/tasks.lists.spec.ts", "name": "R-TASKS-12 each section shows 5 tasks on desktop and 10 on mobile, and 'Load more' adds 10", "level": "e2e", "original": "pass" },
+    { "id": "R-TASKS-13", "file": "rule-tests/ui/tasks.actions.spec.ts", "name": "R-TASKS-13 postponing to tomorrow moves the due date to the next UTC day counted from now; R-TASKS-13 postponing to next week moves the due date seven days ahead of now at UTC midnight", "level": "e2e", "original": "pass" },
+    { "id": "R-TASKS-14", "file": "rule-tests/ui/tasks.actions.spec.ts", "name": "R-TASKS-14 deleting a task shows a notification and can be undone", "level": "e2e", "original": "pass" },
+    { "id": "R-TASKS-15", "file": "rule-tests/ui/tasks.actions.spec.ts; rule-tests/ui/tasks.form.spec.ts", "name": "R-TASKS-15 a task shows its type label, nothing for none, and the raw value for an unconfigured type; R-TASKS-15 the task form offers the nine default types", "level": "e2e", "original": "pass" },
+    { "id": "R-TASKS-16", "file": "rule-tests/db/tasks.db.spec.ts", "name": "R-TASKS-16 nb_tasks in contacts_summary counts only pending tasks", "level": "db", "original": "pass", "note": "Supabase view only; the FakeRest bookkeeping is not covered." },
+    { "id": "R-TASKS-17", "file": "rule-tests/db/tasks.db.spec.ts", "name": "R-TASKS-17 merging contacts through the merge_contacts function moves every task to the winner", "level": "db", "original": "pass" },
+    { "id": "R-TASKS-18", "file": "rule-tests/db/tasks.db.spec.ts", "name": "R-TASKS-18 global search returns only pending tasks matching text or raw type, newest first, after ranked results", "level": "db", "original": "pass" },
+    { "id": "R-TASKS-19", "file": "rule-tests/db/tasks.db.spec.ts", "name": "R-TASKS-19 any authenticated user can read, update and delete a task assigned to someone else", "level": "db", "original": "pass" },
+    { "id": "R-TASKS-20", "file": "rule-tests/ui/tasks.lists.spec.ts", "name": "R-TASKS-20 the tasks page exists on mobile only", "level": "e2e", "original": "pass" },
+    { "id": "R-TASKS-21", "file": "rule-tests/db/tasks.db.spec.ts", "name": "R-TASKS-21 type, text, due_date and sales_id accept null in the database", "level": "db", "original": "pass" }
+  ],
+  "rules_without_test": {},
+  "open_findings": []
+}

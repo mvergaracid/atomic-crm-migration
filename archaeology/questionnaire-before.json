@@ -1,0 +1,83 @@
+{
+  "questionnaire": "before",
+  "system": "atomic-crm",
+  "commit": "3db4d5befc143a8def15ce4c1f504b0918a287fc",
+  "date": "2026-12-05T01:13:19.358Z",
+  "language": "es",
+  "condition": "Respondido sin mirar el código, la documentación ni la aplicación.",
+  "answers": [
+    {
+      "n": 1,
+      "question": "¿Qué entidades principales maneja el sistema y cómo se relacionan entre sí?",
+      "answer": "",
+      "confidence": "dont_know"
+    },
+    {
+      "n": 2,
+      "question": "¿Qué etapas recorre un negocio (deal)? ¿Hay etapas finales?",
+      "answer": "",
+      "confidence": "dont_know"
+    },
+    {
+      "n": 3,
+      "question": "¿Qué les pasa a los contactos de una empresa cuando se elimina esa empresa?",
+      "answer": "se deben eliminar tambien",
+      "confidence": "guess"
+    },
+    {
+      "n": 4,
+      "question": "¿Quién puede ver o editar los registros de otro vendedor? ¿Existen roles?",
+      "answer": "solo un rol superior, como supervisor por ejemplo",
+      "confidence": "fairly_sure"
+    },
+    {
+      "n": 5,
+      "question": "¿Qué ocurre cuando se \"elimina\" la cuenta de un vendedor (usuario del CRM)?",
+      "answer": "solo se deshabilita, un soft delete",
+      "confidence": ""
+    },
+    {
+      "n": 6,
+      "question": "¿Cuándo se considera vencida una tarea y dónde se ve eso en la aplicación?",
+      "answer": "transcurrido el tiempo planificado",
+      "confidence": ""
+    },
+    {
+      "n": 7,
+      "question": "¿Qué significa el estado (status) de un contacto y qué valores puede tomar?",
+      "answer": "",
+      "confidence": "dont_know"
+    },
+    {
+      "n": 8,
+      "question": "¿Dónde se definen las etapas, categorías y tipos del dominio: en el código, en la base de datos o en la configuración?",
+      "answer": "en la base de datos",
+      "confidence": "fairly_sure"
+    },
+    {
+      "n": 9,
+      "question": "¿Qué pasa al importar un CSV de contactos que menciona una empresa que no existe?",
+      "answer": "debe validarse primero la empresa y si no existe, cerrar el flujo sin ingresar contactos, reportar por email o similar a quien corresponda, marcar un error operacional en el monitoreo",
+      "confidence": ""
+    },
+    {
+      "n": 10,
+      "question": "¿Qué datos se calculan en la base de datos en lugar de en el frontend?",
+      "answer": "se debe leer la db, y el backend se debe encargar de calcular, a menos que la db tenga un procedimiento almacenado, el front end debe ser tonto y recibir",
+      "confidence": "fairly_sure"
+    }
+  ],
+  "summary": {
+    "unanswered": 3,
+    "dont_know": 3,
+    "guess": 1,
+    "fairly_sure": 3,
+    "unmarked": 3,
+    "normative_answers": [
+      3,
+      9,
+      10
+    ],
+    "note": "Answers 3, 9 and 10 describe how a system should work according to good practice, not how Atomic CRM works. They are graded against the verified rules after onboarding."
+  }
+}

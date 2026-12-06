@@ -1,0 +1,28 @@
+%%{init: {"flowchart": {"curve": "linear"}}}%%
+%% rules: R-DEALS-05, R-DEALS-10, R-DEALS-11, R-DEALS-12, R-DEALS-13, R-DEALS-14, R-DEALS-26, R-DEALS-57, R-DEALS-85
+sequenceDiagram
+    actor U as Usuario
+    participant UI as DealListContent (Kanban)
+    participant DP as Data provider
+    participant DB as Supabase (deals)
+    DP->>DB: getList deals no archivados, maximo 100 (R-DEALS-26, R-DEALS-85)
+    DB-->>UI: deals
+    UI-->>U: Una columna por etapa, ordenada por index ascendente (R-DEALS-05)
+    U->>UI: Suelta un deal
+    alt Fuera de una columna o en la misma posicion
+        UI-->>U: Sin cambios (R-DEALS-12)
+    else Misma columna
+        UI->>DP: getList de la etapa sin filtros, maximo 100 (R-DEALS-14)
+        DP->>DB: SELECT deals por stage
+        DB-->>UI: deals de la etapa
+        UI->>DP: update del deal con el index de destino y de los intermedios +1 o -1 (R-DEALS-10)
+        DP->>DB: UPDATE deals (R-DEALS-57)
+    else Otra columna
+        UI->>DP: getList de la etapa origen y destino sin filtros, maximo 100 (R-DEALS-14)
+        DP->>DB: SELECT deals por stage
+        DB-->>UI: deals de ambas etapas
+        Note over UI: Si cae al final o en columna vacia, index = numero de deals de la etapa + 1 (R-DEALS-13)
+        UI->>DP: update del deal con nueva stage e index de destino (R-DEALS-11)
+        UI->>DP: update origen con index mayor -1 y destino con index igual o mayor +1 (R-DEALS-11)
+        DP->>DB: UPDATE deals (R-DEALS-57)
+    end

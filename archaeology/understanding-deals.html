@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Comprensión antes y después · deals</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="site">
+  <nav>
+    <a class="brand" href="index.html">Atomic CRM · onboarding</a>
+    <a href="index.html">Resumen</a>
+    <a href="glossary.html">Glosario</a>
+    <a href="review.html">Revisión</a>
+    <a href="understanding-tasks.html">Comprensión · tasks</a>
+    <a href="understanding-deals.html" aria-current="page">Comprensión · deals</a>
+  </nav>
+</header>
+<main>
+  <h1>Comprensión antes y después · deals</h1>
+  <p class="lede">Cuestionario inicial (sin mirar nada) frente al cuestionario final de deals (con el resumen y el glosario del onboarding abiertos, sin leer el código). Corregido contra las reglas verificadas.</p>
+
+  <div class="cards">
+    <div class="card"><div class="figure">5 · 4 · 1</div><p>correctas · parciales · incorrectas (en tasks: 3 · 5 · 2)</p></div>
+    <div class="card"><div class="figure">5 / 9</div><p>respuestas «bastante seguro» que fueron del todo correctas (en tasks: 3 / 9)</p></div>
+    <div class="card"><div class="figure">2 → 0</div><p>preguntas equivalentes sin respuesta: dos antes, ninguna después</p></div>
+  </div>
+
+  <h2>Preguntas equivalentes</h2>
+  <div class="table"><table>
+    <thead><tr><th class="num">Inicial</th><th class="num">Final</th><th>Qué cambió</th><th>Resultado</th></tr></thead>
+    <tbody>
+<tr><td class="num">4</td><td class="num">3</td><td>Antes: «solo un rol superior, como supervisor» (bastante seguro) → incorrecta. Después: cualquier usuario autenticado puede todo; no hay roles en los datos → correcta.</td><td>mejora</td></tr>
+<tr><td class="num">8</td><td class="num">4</td><td>Antes: «en la base de datos» (bastante seguro). Después: en la configuración de la app, y la base no valida → correcta. Es la misma corrección que en tasks, ahora completa.</td><td>mejora</td></tr>
+<tr><td class="num">2</td><td class="num">2</td><td>Antes: sin respuesta. Después: las seis etapas en orden, pero no dijo que no hay orden obligatorio ni etapas finales.</td><td>mejora parcial</td></tr>
+<tr><td class="num">1</td><td class="num">1</td><td>Antes: sin respuesta. Después: identifica empresas y notas, pero cree la empresa obligatoria (solo lo es en el formulario) y no ve que los contactos no tienen integridad referencial.</td><td>mejora parcial</td></tr>
+<tr><td class="num">9</td><td class="num">5</td><td>Antes: cómo debería ser (validar, cerrar el flujo, avisar). Después: sabe que la fila sin nombre falla, pero no que la empresa desconocida se crea sola, ni que el resto de filas sigue.</td><td>mejora parcial</td></tr>
+<tr><td class="num">10</td><td class="num">6</td><td>Antes: respuesta normativa («el backend debería calcular»). Después: enumera lo que se ingresa, no lo que se calcula. En tasks esta pregunta también quedó parcial.</td><td>sin mejora</td></tr>
+<tr><td class="num">3</td><td class="num">7</td><td>No es la misma pregunta (antes: empresa → contactos; ahora: empresa → deals → notas). Antes suponía cascada; ahora la sabe.</td><td>no comparable</td></tr>
+    </tbody>
+  </table></div>
+
+  <h2>Cuestionario final, corregido</h2>
+  <div class="table"><table>
+    <thead><tr><th class="num">#</th><th>Respuesta</th><th>Seguridad</th><th>Nota</th><th>Corrección</th></tr></thead>
+    <tbody>
+<tr><td class="num">1</td><td>companies: obligatorias; etapas,notes,activity,dataImport, (referencial)</td><td>supongo</td><td class="warning">parcial</td><td>Empresa obligatoria: solo en el formulario; en la base company_id admite nulo y la importación crea deals sin empresa. Faltó lo clave de la integridad: contact_ids es un arreglo sin clave foránea (no garantiza que los contactos existan) y el responsable (sales_id) es el usuario autenticado. Las notas sí tienen integridad (cascada). Las etapas no son una entidad relacionada: son texto. <code>R-DEALS-37, R-DEALS-50, R-DEALS-51, R-DEALS-53</code></td></tr>
+<tr><td class="num">2</td><td>opportunity, proposal-sent, in-negociation, won, lost y delayed</td><td>bastante seguro</td><td class="warning">parcial</td><td>Las seis etapas y su orden, correctos. Faltó la segunda mitad: no hay orden obligatorio ni etapas finales. Un deal se puede arrastrar a cualquier columna o cambiar de etapa en el formulario, y won o lost no lo bloquean. <code>R-DEALS-04, R-DEALS-03, R-DEALS-11, R-DEALS-15</code></td></tr>
+<tr><td class="num">3</td><td>Cualquier usuario autenticado puede leer, crear, modificar y eliminar cualquier deal, nota de deal o tarea: las políticas RLS no restringen por responsable ni por rol.</td><td>bastante seguro</td><td class="ok">correcta</td><td>Correcto. Faltó lo que cambia con el admin: solo el filtro de la lista (selector de vendedores para el admin, interruptor «solo mis deals» para el resto). <code>R-DEALS-57, R-DEALS-56</code></td></tr>
+<tr><td class="num">4</td><td>en el front, La base acepta etapas y categorías arbitrarias, deals sin empresa ni importe, contactos inexistentes y tareas sin texto. Vía MCP, API o importación pueden entrar.</td><td>bastante seguro</td><td class="ok">correcta</td><td>Correcto: la base no valida etapas ni categorías. Matiz: se definen en la configuración de la aplicación (dealStages, dealCategories), editable en Ajustes, con valores por defecto en el código; no es solo «el front». <code>R-DEALS-04, R-DEALS-17, R-DEALS-03, R-DEALS-46</code></td></tr>
+<tr><td class="num">5</td><td>La base acepta etapas y categorías arbitrarias, deals sin empresa ni importe, contactos inexistentes y tareas sin texto. Vía MCP, API o importación pueden entrar. Necesita nombre obligatorio, por lo que se reversa el insert o da excepción</td><td>bastante seguro</td><td class="warning">parcial</td><td>Empresa inexistente: no queda sin empresa, se crea automáticamente (una sola vez aunque aparezca en varias filas; se busca por nombre exacto). Fila sin nombre: correcto que la base la rechaza (name NOT NULL), pero solo falla esa fila; el resto de la importación sigue, no se revierte. <code>R-DEALS-79, R-DEALS-76</code></td></tr>
+<tr><td class="num">6</td><td>front: nombre, empresa, contactos, etapa,importe, fecha de cierre: front al crear;</td><td>bastante seguro</td><td class="error">incorrecta</td><td>Enumera lo que el usuario ingresa, no lo que se calcula. Base: sales_id por trigger si falta, nb_deals en la vista companies_summary. Frontend: index 0 y reordenamiento al crear, y los totales del gráfico del panel. El registro de actividad (deal.created) se arma a partir del created_at del deal. <code>R-DEALS-70, R-DEALS-54, R-DEALS-66, R-DEALS-08, R-DEALS-20</code></td></tr>
+<tr><td class="num">7</td><td>se eliminan en cascada</td><td>bastante seguro</td><td class="ok">correcta</td><td>Correcto: los deals de la empresa y las notas del deal se eliminan en cascada. <code>R-DEALS-51</code></td></tr>
+<tr><td class="num">8</td><td>archivet_at con fecha y hora, fuera de la busqueda global, desaparece del kanban</td><td>bastante seguro</td><td class="warning">parcial</td><td>Lo que cambia (archived_at, sin tocar etapa ni index) y dónde deja de aparecer, correcto. Faltó la otra mitad, que estaba en Sorpresas: sigue contando en nb_deals de la empresa y en el gráfico del panel. <code>R-DEALS-25, R-DEALS-26, R-DEALS-31, R-DEALS-32, R-DEALS-24</code></td></tr>
+<tr><td class="num">9</td><td>con el index 0 (arriba si es nuevo) y desplaza a los demas.</td><td>bastante seguro</td><td class="ok">correcta</td><td>Correcto: orden por index ascendente; un deal nuevo entra con index 0 y los demás de su etapa suman 1. <code>R-DEALS-05, R-DEALS-08, R-DEALS-10</code></td></tr>
+<tr><td class="num">10</td><td>etapa literal won, resta los lost y pondera el resto por etapa</td><td>bastante seguro</td><td class="ok">correcta</td><td>Correcto, incluido el detalle clave de que usa los literales y no la configuración. Faltó el corte: solo deals de los últimos 6 meses y como máximo 100. <code>R-DEALS-20, R-DEALS-21, R-DEALS-23</code></td></tr>
+    </tbody>
+  </table></div>
+
+  <h2>Lectura</h2>
+  <ul>
+    <li><strong>Las sorpresas funcionaron:</strong> las tres respuestas que dependían de una sorpresa del resumen fueron correctas: no hay roles (3), la base no valida etapas (4) y el gráfico usa los literales won y lost (10). En tasks, la sección de sorpresas no existía.</li>
+    <li><strong>Media respuesta:</strong> tres de las cuatro parciales contestan solo la primera mitad de una pregunta doble: sin orden ni etapas finales (2), qué sigue contando al archivar (8) y qué pasa con la empresa desconocida (5). Lo de archivar estaba en Sorpresas y aun así se perdió.</li>
+    <li><strong>Formulario frente a base de datos:</strong> «la empresa es obligatoria» es cierto en el formulario y falso en la base. Es el par confundible de este módulo, igual que vencida y completada en tasks.</li>
+    <li><strong>Lo que sigue difícil:</strong> qué calcula la base y qué el frontend (6). Falló en tasks y en deals: un resumen basado en reglas no lo deja a la vista. Conviene una tabla explícita «quién calcula qué».</li>
+    <li><strong>Calibración:</strong> mejoró. De 9 respuestas «bastante seguro», 5 fueron correctas (en tasks, 3 de 9).</li>
+  </ul>
+</main>
+</body>
+</html>

@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Cuestionario inicial · Atomic CRM</title>
+  <link rel="stylesheet" href="style.css">
+  <style>
+    ol.questions { padding-left: 1.4rem; }
+    ol.questions li { margin: 0 0 1.6rem; max-width: none; }
+    ol.questions label { display: block; font-weight: 600; margin-bottom: 0.4rem; }
+    ol.questions .hint { display: block; color: var(--muted); font-size: 0.88rem; font-weight: 400; margin-top: 0.15rem; }
+    textarea { width: 100%; min-height: 4.5rem; font: inherit; font-size: 0.95rem; padding: 0.6rem 0.7rem; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); color: var(--text); resize: vertical; }
+    textarea:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
+    .confidence { margin-top: 0.4rem; font-size: 0.88rem; color: var(--muted); display: flex; gap: 0.9rem; flex-wrap: wrap; }
+    .actions { display: flex; gap: 0.8rem; align-items: center; flex-wrap: wrap; position: sticky; bottom: 0; background: var(--background); padding: 1rem 0; border-top: 1px solid var(--border); }
+    button { font: inherit; padding: 0.6rem 1.1rem; border-radius: 8px; border: 1px solid var(--accent); background: var(--accent); color: #fff; cursor: pointer; }
+    button.secondary { background: transparent; color: var(--accent); }
+    #status { color: var(--muted); font-size: 0.9rem; }
+  </style>
+</head>
+<body>
+<header class="site">
+  <nav>
+    <a class="brand" href="index.html">Atomic CRM · onboarding</a>
+    <a href="questionnaire-before.html" aria-current="page">Cuestionario inicial</a>
+  </nav>
+</header>
+<main>
+  <h1>Cuestionario inicial</h1>
+  <p class="lede">Diez preguntas sobre Atomic CRM para medir cuánto entiendes del sistema <strong>antes</strong> del onboarding. Al final del onboarding responderás preguntas equivalentes y compararemos.</p>
+
+  <div class="note"><strong>Reglas.</strong> Responde <strong>sin mirar el código ni la documentación</strong> del sistema. Si no sabes, escribe lo que supondrías o "no sé": la línea base sirve justamente para eso. Marca también tu nivel de seguridad en cada respuesta.</div>
+
+  <ol class="questions" id="questions"></ol>
+
+  <div class="actions">
+    <button id="copy">Copiar respuestas</button>
+    <button id="clear" class="secondary">Borrar todo</button>
+    <span id="status">Las respuestas se guardan solas en este navegador.</span>
+  </div>
+  <p>Cuando termines, pulsa <strong>Copiar respuestas</strong> y pégalas en la conversación con Claude. Quedarán registradas con la fecha.</p>
+</main>
+<footer>spec-archaeologist · línea base de deuda cognitiva</footer>
+<script>
+  const QUESTIONS = [
+    ["Qué entidades principales maneja el sistema y cómo se relacionan entre sí?", "Por ejemplo: qué se relaciona con qué, y si es uno a uno, uno a muchos o muchos a muchos."],
+    ["Qué etapas recorre un negocio (deal)? Hay etapas finales?", "Nombra las que creas que existen y si hay alguna desde la que no se puede volver."],
+    ["Qué les pasa a los contactos de una empresa cuando se elimina esa empresa?", ""],
+    ["Quién puede ver o editar los registros de otro vendedor? Existen roles?", ""],
+    ["Qué ocurre cuando se \"elimina\" la cuenta de un vendedor (usuario del CRM)?", ""],
+    ["Cuándo se considera vencida una tarea y dónde se ve eso en la aplicación?", ""],
+    ["Qué significa el estado (status) de un contacto y qué valores puede tomar?", ""],
+    ["Dónde se definen las etapas, categorías y tipos del dominio: en el código, en la base de datos o en la configuración?", ""],
+    ["Qué pasa al importar un CSV de contactos que menciona una empresa que no existe?", ""],
+    ["Qué datos se calculan en la base de datos en lugar de en el frontend?", "Por ejemplo: conteos, resúmenes, fechas de última actividad."],
+  ];
+  const STORAGE_KEY = "sa-cuestionario-antes-atomic-crm";
+  const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || "{}");
+  const list = document.getElementById("questions");
+
+  QUESTIONS.forEach(([text, hint], i) => {
+    const n = i + 1;
+    const li = document.createElement("li");
+    const r = saved[n] || {};
+    li.innerHTML = `
+      <label for="p${n}">¿${text}${hint ? `<span class="hint">${hint}</span>` : ""}</label>
+      <textarea id="p${n}" data-n="${n}"></textarea>
+      <div class="confidence">Seguridad:
+        ${["no sé", "supongo", "bastante seguro"].map((s) => `<label style="font-weight:400;display:inline"><input type="radio" name="c${n}" value="${s}" ${r.confidence === s ? "checked" : ""}> ${s}</label>`).join("")}
+      </div>`;
+    list.appendChild(li);
+    li.querySelector("textarea").value = r.answer || "";
+  });
+
+  function collect() {
+    const data = {};
+    QUESTIONS.forEach((_, i) => {
+      const n = i + 1;
+      data[n] = {
+        answer: document.getElementById(`p${n}`).value.trim(),
+        confidence: (document.querySelector(`input[name=c${n}]:checked`) || {}).value || "",
+      };
+    });
+    return data;
+  }
+  const status = document.getElementById("status");
+  document.addEventListener("input", () => {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(collect()));
+    status.textContent = "Guardado en este navegador.";
+  });
+  document.getElementById("copy").addEventListener("click", async () => {
+    const data = collect();
+    const text = "CUESTIONARIO INICIAL · Atomic CRM · " + new Date().toISOString() + "\n\n" +
+      QUESTIONS.map(([p], i) => `${i + 1}. ¿${p}\n   Respuesta: ${data[i + 1].answer || "(sin respuesta)"}\n   Seguridad: ${data[i + 1].confidence || "(sin marcar)"}`).join("\n\n");
+    try {
+      await navigator.clipboard.writeText(text);
+      status.textContent = "Copiado. Pégalo en la conversación con Claude.";
+    } catch {
+      status.textContent = "No se pudo copiar automáticamente; selecciona y copia el texto a mano.";
+    }
+  });
+  document.getElementById("clear").addEventListener("click", () => {
+    if (!confirm("¿Borrar todas las respuestas?")) return;
+    localStorage.removeItem(STORAGE_KEY);
+    location.reload();
+  });
+</script>
+</body>
+</html>

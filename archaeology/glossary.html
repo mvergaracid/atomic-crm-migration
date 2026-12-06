@@ -1,0 +1,777 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Glosario del dominio - Atomic CRM</title>
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body>
+    <header class="site">
+      <nav>
+        <a href="index.html">Inicio</a>
+        <a href="glossary.html">Glosario</a>
+        <a href="questionnaire-tasks.html">Cuestionario tasks</a>
+        <a href="questionnaire-deals.html">Cuestionario deals</a>
+      </nav>
+    </header>
+    <main>
+      <h1>Glosario del dominio</h1>
+      <p class="lede">
+        Terminos del dominio y su significado tal como aparecen en el codigo.
+        Cada termino indica el archivo y la linea donde aparece. Rutas relativas
+        a la raiz del repositorio. Alcance: los modulos <strong>tasks</strong> y
+        <strong>deals</strong> con detalle completo; el resto de terminos, a
+        nivel de modulo.
+      </p>
+
+      <div class="note">
+        Este glosario describe que existe y donde esta. La interpretacion de
+        reglas de negocio pertenece a la fase de arqueologia de reglas, no a
+        este documento.
+      </div>
+
+      <h2>Tareas (modulo tasks)</h2>
+      <div class="table">
+        <table>
+          <thead>
+            <tr>
+              <th>Termino</th>
+              <th>Significado en el codigo</th>
+              <th>Donde aparece (archivo:linea)</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>Tarea (task)</td>
+              <td>
+                Seguimiento asociado a un contacto. Es el recurso REST
+                <code>tasks</code> y la tabla <code>public.tasks</code>.
+              </td>
+              <td>
+                src/components/atomic-crm/types.ts:150;
+                supabase/schemas/01_tables.sql:116;
+                src/components/atomic-crm/root/CRM.tsx:270
+              </td>
+            </tr>
+            <tr>
+              <td>Contacto asociado (contact_id)</td>
+              <td>
+                Clave foranea que liga la tarea a un contacto. Se borra en
+                cascada si se borra el contacto.
+              </td>
+              <td>
+                supabase/schemas/01_tables.sql:118, 176-177;
+                src/components/atomic-crm/types.ts:151
+              </td>
+            </tr>
+            <tr>
+              <td>Tipo de tarea (type)</td>
+              <td>
+                Categoria de la tarea (email, demo, reunion, seguimiento...). La
+                lista es configurable.
+              </td>
+              <td>
+                supabase/schemas/01_tables.sql:119;
+                src/components/atomic-crm/root/defaultConfiguration.ts:55;
+                src/components/atomic-crm/root/CRM.tsx:126
+              </td>
+            </tr>
+            <tr>
+              <td>Texto de la tarea (text)</td>
+              <td>Descripcion libre de la tarea. Indexada para busqueda.</td>
+              <td>
+                supabase/schemas/01_tables.sql:120;
+                supabase/schemas/08_search.sql:66
+              </td>
+            </tr>
+            <tr>
+              <td>Fecha de vencimiento (due_date)</td>
+              <td>
+                Fecha limite de la tarea. Base de las agrupaciones por
+                vencimiento.
+              </td>
+              <td>
+                supabase/schemas/01_tables.sql:121;
+                src/components/atomic-crm/tasks/TaskFormContent.tsx:43
+              </td>
+            </tr>
+            <tr>
+              <td>Fecha de realizacion (done_date)</td>
+              <td>
+                Fecha en la que la tarea se completo. Nula significa tarea
+                abierta.
+              </td>
+              <td>
+                supabase/schemas/01_tables.sql:122;
+                src/components/atomic-crm/tasks/tasksPredicate.ts:15
+              </td>
+            </tr>
+            <tr>
+              <td>Tarea abierta</td>
+              <td>
+                Tarea con done_date nulo. Es el criterio de los contadores, la
+                busqueda global y los indices parciales.
+              </td>
+              <td>
+                supabase/schemas/03_views.sql:124;
+                supabase/schemas/08_search.sql:82, 93, 168
+              </td>
+            </tr>
+            <tr>
+              <td>Responsable (sales_id)</td>
+              <td>
+                Usuario comercial que creo o posee la tarea. Se rellena al
+                insertar por trigger.
+              </td>
+              <td>
+                supabase/schemas/01_tables.sql:123;
+                supabase/schemas/04_triggers.sql:27-29;
+                supabase/schemas/02_functions.sql:483;
+                src/components/atomic-crm/tasks/AddTask.tsx:116
+              </td>
+            </tr>
+            <tr>
+              <td>Recientemente completada</td>
+              <td>
+                Tarea completada hace poco, usada para mostrarla en la lista.
+              </td>
+              <td>src/components/atomic-crm/tasks/tasksPredicate.ts:19</td>
+            </tr>
+            <tr>
+              <td>Vencida (overdue)</td>
+              <td>Fecha de vencimiento anterior a hoy.</td>
+              <td>src/components/atomic-crm/tasks/tasksPredicate.ts:23</td>
+            </tr>
+            <tr>
+              <td>Vence hoy / manana</td>
+              <td>Vencimiento en el dia actual o en el siguiente.</td>
+              <td>src/components/atomic-crm/tasks/tasksPredicate.ts:27, 32</td>
+            </tr>
+            <tr>
+              <td>Vence esta semana / mas adelante</td>
+              <td>
+                Agrupaciones de la lista por vencimiento. El viernes cambia el
+                corte de la semana.
+              </td>
+              <td>
+                src/components/atomic-crm/tasks/tasksPredicate.ts:8, 37, 45;
+                src/components/atomic-crm/tasks/TasksListByDueDate.tsx:106-132
+              </td>
+            </tr>
+            <tr>
+              <td>Posponer</td>
+              <td>
+                Accion que mueve la fecha de vencimiento a manana o a la semana
+                siguiente.
+              </td>
+              <td>src/components/atomic-crm/tasks/Task.tsx:180, 196</td>
+            </tr>
+            <tr>
+              <td>Crear tarea</td>
+              <td>
+                Alta desde la ficha de contacto, el dashboard o la navegacion
+                movil.
+              </td>
+              <td>
+                src/components/atomic-crm/tasks/AddTask.tsx:32;
+                src/components/atomic-crm/tasks/TaskCreateSheet.tsx:23;
+                src/components/atomic-crm/layout/MobileNavigation.tsx:135
+              </td>
+            </tr>
+            <tr>
+              <td>Contador de tareas abiertas (nb_tasks)</td>
+              <td>
+                Numero de tareas abiertas por contacto, calculado en la vista.
+                Lo muestran listas y fichas.
+              </td>
+              <td>
+                src/components/atomic-crm/types.ts:104;
+                supabase/schemas/03_views.sql:102, 124-126;
+                src/components/atomic-crm/contacts/ContactListContent.tsx:150
+              </td>
+            </tr>
+            <tr>
+              <td>Fusion de contactos</td>
+              <td>
+                Mueve las tareas del contacto perdedor al ganador antes de
+                borrarlo.
+              </td>
+              <td>
+                src/components/atomic-crm/providers/commons/mergeContacts.ts:31-48;
+                supabase/schemas/02_functions.sql:340-341
+              </td>
+            </tr>
+            <tr>
+              <td>Busqueda global de tareas</td>
+              <td>
+                Rama de la funcion global_search que devuelve tareas abiertas
+                que cumplen la consulta.
+              </td>
+              <td>
+                supabase/schemas/08_search.sql:116, 162-168;
+                src/components/atomic-crm/search/searchModel.ts:171
+              </td>
+            </tr>
+            <tr>
+              <td>Politicas RLS de tasks</td>
+              <td>
+                Lectura, alta, edicion y borrado para usuarios autenticados sin
+                condicion adicional (using true).
+              </td>
+              <td>supabase/schemas/05_policies.sql:14, 59-62</td>
+            </tr>
+            <tr>
+              <td>Tarea de la ruta movil</td>
+              <td>
+                Lista movil en /tasks, enlazada desde la navegacion inferior.
+              </td>
+              <td>
+                src/components/atomic-crm/root/CRM.tsx:349;
+                src/components/atomic-crm/layout/MobileNavigation.tsx:81
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h2>Oportunidades (modulo deals)</h2>
+      <div class="table">
+        <table>
+          <thead>
+            <tr>
+              <th>Termino</th>
+              <th>Significado en el codigo</th>
+              <th>Donde aparece (archivo:linea)</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>Oportunidad (deal)</td>
+              <td>
+                Oportunidad comercial con etapa en un pipeline. Es el recurso
+                REST <code>deals</code> y la tabla <code>public.deals</code>.
+              </td>
+              <td>
+                supabase/schemas/01_tables.sql:66-83;
+                src/components/atomic-crm/types.ts:117;
+                src/components/atomic-crm/root/CRM.tsx:265
+              </td>
+            </tr>
+            <tr>
+              <td>Etapa (stage)</td>
+              <td>
+                Valor de texto obligatorio que indica en que columna del
+                pipeline esta la oportunidad. Debe coincidir con una etapa
+                configurada; si no, se muestra en la primera.
+              </td>
+              <td>
+                supabase/schemas/01_tables.sql:72;
+                src/components/atomic-crm/deals/stages.ts:6-32;
+                src/components/atomic-crm/deals/DealListContent.tsx:124-143
+              </td>
+            </tr>
+            <tr>
+              <td>Etapas configurables (dealStages)</td>
+              <td>
+                Lista de etapas del pipeline, con valor y etiqueta. Valores por
+                defecto: opportunity, proposal-sent, in-negociation, won, lost,
+                delayed.
+              </td>
+              <td>
+                src/components/atomic-crm/root/defaultConfiguration.ts:29-36;
+                src/components/atomic-crm/root/CRM.tsx:122, 158;
+                src/components/atomic-crm/root/ConfigurationContext.tsx:14
+              </td>
+            </tr>
+            <tr>
+              <td>Estados del pipeline (dealPipelineStatuses)</td>
+              <td>
+                Etapas que cuentan como pipeline en el panel de inicio. Por
+                defecto solo "won". Se edita en ajustes.
+              </td>
+              <td>
+                src/components/atomic-crm/root/defaultConfiguration.ts:38;
+                src/components/atomic-crm/dashboard/DealsPipeline.tsx:20, 38;
+                src/components/atomic-crm/settings/SettingsPage.tsx:371-395
+              </td>
+            </tr>
+            <tr>
+              <td>Categorias de la oportunidad (categories)</td>
+              <td>
+                Lista de etiquetas de tipo de trabajo (copywriting, UI design,
+                etc.). Lista configurable y filtrable en la lista.
+              </td>
+              <td>
+                supabase/schemas/01_tables.sql:71;
+                src/components/atomic-crm/root/defaultConfiguration.ts:40-46;
+                src/components/atomic-crm/deals/DealList.tsx:50-69
+              </td>
+            </tr>
+            <tr>
+              <td>Empresa de la oportunidad (company_id)</td>
+              <td>
+                Empresa a la que pertenece la oportunidad. Si se borra la
+                empresa, se borran sus oportunidades en cascada.
+              </td>
+              <td>
+                supabase/schemas/01_tables.sql:69, 161-162;
+                src/components/atomic-crm/types.ts:119;
+                src/components/atomic-crm/deals/DealInputs.tsx:13
+              </td>
+            </tr>
+            <tr>
+              <td>Contactos de la oportunidad (contact_ids)</td>
+              <td>
+                Lista de contactos vinculados a la oportunidad. Se reemplaza el
+                contacto perdedor por el ganador al fusionar.
+              </td>
+              <td>
+                supabase/schemas/01_tables.sql:70;
+                src/components/atomic-crm/types.ts:120;
+                src/components/atomic-crm/providers/commons/mergeContacts.ts:73-96;
+                supabase/schemas/02_functions.sql:346-360;
+                supabase/functions/merge_contacts/index.ts:122-138
+              </td>
+            </tr>
+            <tr>
+              <td>Importe (amount)</td>
+              <td>
+                Valor economico de la oportunidad, en numero entero. Se muestra
+                con la moneda de la configuracion.
+              </td>
+              <td>
+                supabase/schemas/01_tables.sql:74;
+                src/components/atomic-crm/types.ts:124;
+                src/components/atomic-crm/deals/DealShow.tsx:57
+              </td>
+            </tr>
+            <tr>
+              <td>Descripcion de la oportunidad (description)</td>
+              <td>Texto libre de la oportunidad.</td>
+              <td>
+                supabase/schemas/01_tables.sql:73;
+                src/components/atomic-crm/types.ts:123
+              </td>
+            </tr>
+            <tr>
+              <td>Fecha de cierre prevista (expected_closing_date)</td>
+              <td>
+                Fecha estimada de cierre. La base de datos solo acepta fechas
+                entre 1900-01-01 y 2900-12-31; la interfaz valida el mismo
+                rango.
+              </td>
+              <td>
+                supabase/schemas/01_tables.sql:78, 82;
+                src/components/atomic-crm/deals/dealUtils.ts:56-63;
+                src/components/atomic-crm/deals/DealInputs.tsx:15
+              </td>
+            </tr>
+            <tr>
+              <td>Posicion en la columna (index)</td>
+              <td>
+                Orden de la oportunidad dentro de su etapa. Al moverla se
+                renumeran las posiciones de la columna.
+              </td>
+              <td>
+                supabase/schemas/01_tables.sql:80;
+                src/components/atomic-crm/deals/stages.ts:26-30;
+                src/components/atomic-crm/deals/DealListContent.tsx:142-143;
+                src/components/atomic-crm/providers/fakerest/dataGenerator/deals.ts:47-53
+              </td>
+            </tr>
+            <tr>
+              <td>Archivada (archived_at)</td>
+              <td>
+                Oportunidad retirada de la lista del pipeline. Nula significa
+                activa. Archivar cambia solo este campo; desarchivar tambien
+                renumera otras oportunidades.
+              </td>
+              <td>
+                supabase/schemas/01_tables.sql:77;
+                src/components/atomic-crm/deals/DealShow.tsx:208-232, 253-271;
+                src/components/atomic-crm/deals/DealList.tsx:84
+              </td>
+            </tr>
+            <tr>
+              <td>Desarchivar (unarchiveDeal)</td>
+              <td>
+                Operacion que quita archived_at, asigna index 0 a la oportunidad
+                y renumera index+1 las demas de su etapa.
+              </td>
+              <td>
+                src/components/atomic-crm/providers/supabase/dataProvider.ts:212-234;
+                src/components/atomic-crm/providers/fakerest/dataProvider.ts:206-226
+              </td>
+            </tr>
+            <tr>
+              <td>Responsable de la oportunidad (sales_id)</td>
+              <td>
+                Usuario comercial que gestiona la oportunidad. Se rellena al
+                insertar por trigger y se filtra con el selector de responsable.
+              </td>
+              <td>
+                supabase/schemas/01_tables.sql:79, 164-165;
+                supabase/schemas/04_triggers.sql:19-21;
+                src/components/atomic-crm/deals/DealList.tsx:74-76
+              </td>
+            </tr>
+            <tr>
+              <td>Solo mis oportunidades (OnlyMineInput)</td>
+              <td>
+                Filtro que limita la lista al usuario actual. Se usa cuando el
+                usuario no puede listar todos los comerciales.
+              </td>
+              <td>
+                src/components/atomic-crm/deals/OnlyMineInput.tsx:5;
+                src/components/atomic-crm/deals/DealList.tsx:35-38, 76;
+                src/components/atomic-crm/providers/commons/englishCrmMessages.ts:207
+              </td>
+            </tr>
+            <tr>
+              <td>Tablero Kanban (DealListContent)</td>
+              <td>
+                Vista por columnas de etapa con arrastre entre ellas. Cada
+                arrastre actualiza etapa e index.
+              </td>
+              <td>
+                src/components/atomic-crm/deals/DealListContent.tsx:12, 124-143;
+                src/components/atomic-crm/deals/DealColumn.tsx:8
+              </td>
+            </tr>
+            <tr>
+              <td>Tarjeta de oportunidad (DealCard)</td>
+              <td>
+                Elemento visual de una oportunidad en el tablero. Al pulsarla
+                abre la ficha.
+              </td>
+              <td>src/components/atomic-crm/deals/DealCard.tsx:12, 36</td>
+            </tr>
+            <tr>
+              <td>Ruta de creacion (/deals/create)</td>
+              <td>Dialogo de alta de una oportunidad sobre la lista.</td>
+              <td>
+                src/components/atomic-crm/deals/DealList.tsx:98, 120;
+                src/components/atomic-crm/deals/DealCreate.tsx:18, 78
+              </td>
+            </tr>
+            <tr>
+              <td>Ruta de ficha (/deals/:id/show)</td>
+              <td>
+                Ficha de la oportunidad con sus notas, abierta sobre la lista.
+              </td>
+              <td>
+                src/components/atomic-crm/deals/DealList.tsx:99, 122;
+                src/components/atomic-crm/deals/DealShow.tsx:36
+              </td>
+            </tr>
+            <tr>
+              <td>Ruta de edicion (/deals/:id)</td>
+              <td>Dialogo de edicion de la oportunidad.</td>
+              <td>
+                src/components/atomic-crm/deals/DealList.tsx:100, 121;
+                src/components/atomic-crm/deals/DealEdit.tsx:22
+              </td>
+            </tr>
+            <tr>
+              <td>Lista de archivadas (DealArchivedList)</td>
+              <td>
+                Oportunidades archivadas, agrupadas por fecha de archivado. No
+                tiene ruta propia; se muestra dentro de la lista de deals.
+              </td>
+              <td>
+                src/components/atomic-crm/deals/DealArchivedList.tsx:15, 25-26;
+                src/components/atomic-crm/deals/DealList.tsx:111, 119
+              </td>
+            </tr>
+            <tr>
+              <td>Notas de oportunidad (deal_notes)</td>
+              <td>
+                Notas ligadas a una oportunidad, con tipo, texto, fecha y
+                adjuntos. Recurso REST <code>deal_notes</code>.
+              </td>
+              <td>
+                supabase/schemas/01_tables.sql:85-91, 167-168;
+                supabase/schemas/05_policies.sql:43-47;
+                src/components/atomic-crm/root/CRM.tsx:269;
+                src/components/atomic-crm/deals/DealShow.tsx:186-188
+              </td>
+            </tr>
+            <tr>
+              <td>Adjuntos de notas de oportunidad (attachments)</td>
+              <td>
+                Archivos de una nota de oportunidad. Al cambiar o borrar la nota
+                se limpian los adjuntos del almacenamiento.
+              </td>
+              <td>
+                supabase/schemas/04_triggers.sql:63-71;
+                supabase/functions/delete_note_attachments/index.ts:87
+              </td>
+            </tr>
+            <tr>
+              <td>Pipeline del panel de inicio (DealsPipeline)</td>
+              <td>
+                Resumen de oportunidades por etapa del usuario. Excluye las
+                etapas marcadas como estados del pipeline.
+              </td>
+              <td>
+                src/components/atomic-crm/dashboard/DealsPipeline.tsx:20-38,
+                55-62
+              </td>
+            </tr>
+            <tr>
+              <td>Ingresos previstos (DealsChart)</td>
+              <td>
+                Grafico del panel de inicio con ingresos de oportunidades
+                futuras.
+              </td>
+              <td>
+                src/components/atomic-crm/dashboard/DealsChart.tsx:33;
+                src/components/atomic-crm/providers/commons/englishCrmMessages.ts:432
+              </td>
+            </tr>
+            <tr>
+              <td>Busqueda global de oportunidades</td>
+              <td>
+                Rama de la funcion global_search que devuelve oportunidades no
+                archivadas, y notas de oportunidad no archivadas.
+              </td>
+              <td>
+                supabase/schemas/08_search.sql:116, 153-158, 182-187;
+                src/components/atomic-crm/search/searchModel.ts:170, 217-218,
+                238
+              </td>
+            </tr>
+            <tr>
+              <td>Actividad de oportunidad (deal.created)</td>
+              <td>
+                Entrada del registro de actividad al crear una oportunidad o una
+                nota de oportunidad.
+              </td>
+              <td>
+                supabase/schemas/03_views.sql:6, 48-58, 61-71;
+                src/components/atomic-crm/providers/commons/activity.ts:136-183;
+                src/components/atomic-crm/activity/ActivityLogDealCreated.tsx:41
+              </td>
+            </tr>
+            <tr>
+              <td>Contador de oportunidades por empresa (nb_deals)</td>
+              <td>
+                Numero de oportunidades de una empresa, calculado en la vista de
+                empresas. Lo muestra la ficha de empresa en su pestana.
+              </td>
+              <td>
+                supabase/schemas/03_views.sql:74, 95, 98;
+                src/components/atomic-crm/types.ts:74;
+                src/components/atomic-crm/companies/CompanyShow.tsx:139-179
+              </td>
+            </tr>
+            <tr>
+              <td>Reasignacion de oportunidades en la fusion de contactos</td>
+              <td>
+                Al fusionar contactos, las oportunidades del perdedor pasan al
+                ganador dentro de contact_ids.
+              </td>
+              <td>
+                src/components/atomic-crm/providers/commons/mergeContacts.ts:73-96;
+                src/components/atomic-crm/contacts/ContactMergeButton.tsx:115;
+                supabase/functions/merge_contacts/index.ts:122-138
+              </td>
+            </tr>
+            <tr>
+              <td>Importacion de oportunidades</td>
+              <td>
+                Carga masiva de oportunidades desde CSV, con validacion de la
+                fecha de cierre.
+              </td>
+              <td>
+                src/components/atomic-crm/dataImport/useDealImport.ts:15, 69,
+                136;
+                src/components/atomic-crm/dataImport/useImportableResources.ts:13,
+                45;
+                src/components/atomic-crm/dataImport/DataImportProvider.tsx:55
+              </td>
+            </tr>
+            <tr>
+              <td>Datos de demo de oportunidades (FakeRest)</td>
+              <td>
+                Generador de 50 oportunidades y notas de demo en el navegador.
+              </td>
+              <td>
+                src/components/atomic-crm/providers/fakerest/dataGenerator/deals.ts:12-54;
+                src/components/atomic-crm/providers/fakerest/dataGenerator/dealNotes.ts:6-16;
+                src/components/atomic-crm/providers/fakerest/dataGenerator/index.ts:19-20
+              </td>
+            </tr>
+            <tr>
+              <td>Politicas RLS de deals y deal_notes</td>
+              <td>
+                Lectura, alta, edicion y borrado para usuarios autenticados sin
+                condicion adicional (using true). Ningun filtro por responsable.
+              </td>
+              <td>
+                supabase/schemas/05_policies.sql:10-11, 37-41, 43-47;
+                supabase/schemas/06_grants.sql:81-87
+              </td>
+            </tr>
+            <tr>
+              <td>
+                Restriccion de fecha de cierre
+                (deals_expected_closing_date_range)
+              </td>
+              <td>
+                Regla de la base de datos que rechaza fechas de cierre fuera del
+                rango 1900-2900.
+              </td>
+              <td>
+                supabase/schemas/01_tables.sql:82;
+                src/components/atomic-crm/deals/dealUtils.ts:56-57
+              </td>
+            </tr>
+            <tr>
+              <td>Ejemplo de etapa en la herramienta MCP</td>
+              <td>
+                Las instrucciones de la herramienta MCP usan el ejemplo
+                'won-deal' en un UPDATE de stage. El valor por defecto de la
+                etapa ganada es "won". Se anota sin interpretar.
+              </td>
+              <td>
+                supabase/functions/mcp/index.ts:370;
+                src/components/atomic-crm/root/defaultConfiguration.ts:33
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h2>Terminos de otros modulos</h2>
+      <div class="table">
+        <table>
+          <thead>
+            <tr>
+              <th>Termino</th>
+              <th>Significado en el codigo</th>
+              <th>Donde aparece (archivo:linea)</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>Contacto</td>
+              <td>
+                Persona de la que se hace seguimiento. Recurso
+                <code>contacts</code>.
+              </td>
+              <td>
+                src/components/atomic-crm/types.ts;
+                src/components/atomic-crm/root/CRM.tsx:266
+              </td>
+            </tr>
+            <tr>
+              <td>Empresa (company)</td>
+              <td>
+                Organizacion a la que pertenecen los contactos. Recurso
+                <code>companies</code>.
+              </td>
+              <td>src/components/atomic-crm/root/CRM.tsx:267</td>
+            </tr>
+            <tr>
+              <td>Deal (oportunidad)</td>
+              <td>
+                Oportunidad comercial con etapas en un pipeline Kanban. Recurso
+                <code>deals</code>.
+              </td>
+              <td>
+                src/components/atomic-crm/root/CRM.tsx:265;
+                src/components/atomic-crm/deals/
+              </td>
+            </tr>
+            <tr>
+              <td>Nota (note)</td>
+              <td>
+                Texto ligado a un contacto o deal. Recursos
+                <code>contact_notes</code> y <code>deal_notes</code>.
+              </td>
+              <td>
+                src/components/atomic-crm/root/CRM.tsx:268-269;
+                src/components/atomic-crm/notes/
+              </td>
+            </tr>
+            <tr>
+              <td>Vendedor (sales)</td>
+              <td>
+                Usuario comercial del CRM. Recurso <code>sales</code>,
+                sincronizado con auth por triggers.
+              </td>
+              <td>
+                src/components/atomic-crm/root/CRM.tsx:271; AGENTS.md (seccion
+                Database Triggers)
+              </td>
+            </tr>
+            <tr>
+              <td>Etiqueta (tag)</td>
+              <td>Marca asignable a contactos. Recurso <code>tags</code>.</td>
+              <td>
+                src/components/atomic-crm/root/CRM.tsx:272;
+                src/components/atomic-crm/tags/
+              </td>
+            </tr>
+            <tr>
+              <td>Vista contacts_summary</td>
+              <td>Vista que agrega datos del contacto, incluido nb_tasks.</td>
+              <td>supabase/schemas/03_views.sql:102</td>
+            </tr>
+            <tr>
+              <td>Vista companies_summary</td>
+              <td>Vista agregada de empresas.</td>
+              <td>supabase/schemas/03_views.sql:74</td>
+            </tr>
+            <tr>
+              <td>Configuracion del CRM</td>
+              <td>
+                Objeto de props que define tipos de tarea, etapas, sectores y
+                demas opciones.
+              </td>
+              <td>
+                src/components/atomic-crm/root/CRM.tsx:92-160;
+                src/components/atomic-crm/root/defaultConfiguration.ts
+              </td>
+            </tr>
+            <tr>
+              <td>Importacion</td>
+              <td>
+                Carga masiva de recursos desde CSV o JSON. Incluye tareas en el
+                JSON de ejemplo.
+              </td>
+              <td>
+                src/components/atomic-crm/misc/useImportFromJson.ts:559, 659;
+                src/components/atomic-crm/misc/import-sample.json:99
+              </td>
+            </tr>
+            <tr>
+              <td>Proveedor FakeRest</td>
+              <td>
+                Backend simulado en el navegador para demos. Replica la logica
+                de nb_tasks.
+              </td>
+              <td>
+                src/components/atomic-crm/providers/fakerest/dataProvider.ts:154,
+                527-592
+              </td>
+            </tr>
+            <tr>
+              <td>MCP (Model Context Protocol)</td>
+              <td>
+                Interfaz de herramientas para agentes externos sobre el CRM.
+                Incluye la UI de lista de tareas.
+              </td>
+              <td>
+                supabase/functions/mcp/index.ts:388-452;
+                supabase/functions/mcp/taskListUi.ts:6
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </main>
+  </body>
+</html>

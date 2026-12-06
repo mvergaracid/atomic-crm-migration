@@ -1,0 +1,10 @@
+{
+  "reference": [
+    "src",
+    "supabase"
+  ],
+  "output": "archaeology",
+  "target": "apps/angular",
+  "metrics": "metrics",
+  "language": "es"
+}

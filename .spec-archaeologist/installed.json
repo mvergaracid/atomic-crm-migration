@@ -1,0 +1,26 @@
+{
+  "version": "0.1.0",
+  "files": [
+    ".claude/agents/archaeologist.md",
+    ".claude/agents/cartographer.md",
+    ".claude/agents/diagrammer.md",
+    ".claude/agents/migration-implementer.md",
+    ".claude/agents/migration-planner.md",
+    ".claude/agents/rule-tester.md",
+    ".claude/agents/verifier.md",
+    ".claude/skills/extract-rules/SKILL.md",
+    ".claude/skills/extract-rules/rules.schema.json",
+    ".claude/skills/generate-uml/SKILL.md",
+    ".claude/skills/impact/SKILL.md",
+    ".claude/skills/migrate/SKILL.md",
+    ".claude/skills/onboarding/SKILL.md",
+    ".claude/skills/onboarding/review.html",
+    ".claude/skills/onboarding/style.css",
+    ".claude/skills/verify-migration/SKILL.md",
+    ".spec-archaeologist/hooks/lib.mjs",
+    ".spec-archaeologist/hooks/log-costs.mjs",
+    ".spec-archaeologist/hooks/protect-reference.mjs",
+    ".spec-archaeologist/hooks/require-evidence.mjs",
+    ".spec-archaeologist/hooks/validate-outputs.mjs"
+  ]
+}
