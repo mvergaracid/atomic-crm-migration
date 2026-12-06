@@ -1,0 +1,16 @@
+<main class="login">
+  <form class="login-form" novalidate (submit)="onSubmit($event, email.value, password.value)">
+    <div class="field">
+      <label for="email">Email</label>
+      <input id="email" #email type="email" autocomplete="username" required />
+    </div>
+    <div class="field">
+      <label for="password">Password</label>
+      <input id="password" #password type="password" autocomplete="current-password" required />
+    </div>
+    @if (failed()) {
+      <p class="error" role="alert">Authentication failed, please retry</p>
+    }
+    <button type="submit" [disabled]="signingIn()">Sign in</button>
+  </form>
+</main>

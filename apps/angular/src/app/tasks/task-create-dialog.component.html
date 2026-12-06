@@ -1,0 +1,8 @@
+<div class="task-dialog" [class.sheet]="viewport.isMobile()">
+  <h2 [id]="titleId">{{ title() }}</h2>
+  <app-task-form
+    [initial]="initial"
+    [selectContact]="data.contactId === null"
+    (submitted)="onSubmitted($event)"
+  />
+</div>

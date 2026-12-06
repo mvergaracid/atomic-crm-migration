@@ -1,0 +1,4 @@
+<div class="task-dialog" [class.sheet]="viewport.isMobile()">
+  <h2 [id]="titleId">Edit task</h2>
+  <app-task-form [initial]="initial" (submitted)="onSubmitted($event)" />
+</div>

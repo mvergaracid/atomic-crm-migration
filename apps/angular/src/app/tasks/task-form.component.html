@@ -1,0 +1,42 @@
+<form novalidate (submit)="onSubmit($event)">
+  <div class="field">
+    <label for="task-text">Description</label>
+    <textarea id="task-text" rows="3" [value]="text() ?? ''" (input)="onTextInput($event)"></textarea>
+    @if (submitAttempted() && textMissing()) {
+      <span class="error">Required</span>
+    }
+  </div>
+
+  @if (selectContact()) {
+    <div class="field">
+      <app-contact-picker (valueChange)="contactId.set($event)" />
+      @if (submitAttempted() && contactMissing()) {
+        <span class="error">Required</span>
+      }
+    </div>
+  }
+
+  <div class="field">
+    <label for="task-due">Due date</label>
+    <input
+      id="task-due"
+      type="datetime-local"
+      [value]="dueDateInput()"
+      (input)="onDueDateInput($event)"
+    />
+  </div>
+
+  <div class="field">
+    <app-select-combobox
+      label="Type"
+      [options]="typeOptions()"
+      [value]="type()"
+      (valueChange)="type.set($event)"
+    />
+    @if (submitAttempted() && typeMissing()) {
+      <span class="error">Required</span>
+    }
+  </div>
+
+  <button type="submit">Save</button>
+</form>

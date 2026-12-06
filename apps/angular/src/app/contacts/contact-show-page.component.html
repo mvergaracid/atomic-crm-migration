@@ -1,0 +1,19 @@
+@if (summary(); as contact) {
+  @if (viewport.isMobile()) {
+    <h1>{{ fullName(contact) }}</h1>
+    <div role="tablist">
+      <button type="button" role="tab" aria-selected="true">{{ tabLabel(contact.nb_tasks) }}</button>
+    </div>
+    <div role="tabpanel">
+      <app-tasks-by-due-date [contactId]="contactId()">
+        <div empty>
+          <p>No tasks yet</p>
+          <button type="button" (click)="openCreate(contact)">Add task</button>
+        </div>
+      </app-tasks-by-due-date>
+    </div>
+  } @else {
+    <h2>{{ fullName(contact) }}</h2>
+    <app-contact-tasks-aside [contactId]="contactId()" [contactName]="fullName(contact)" />
+  }
+}

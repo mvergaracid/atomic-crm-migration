@@ -1,0 +1,101 @@
+.task-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.5rem;
+  padding: 0.5rem 0;
+}
+
+.task-main {
+  display: flex;
+  flex: 1;
+  align-items: flex-start;
+  gap: 0.75rem;
+  min-width: 0;
+}
+
+.task-check {
+  width: 1.25rem;
+  height: 1.25rem;
+  flex-shrink: 0;
+  padding: 0;
+  border: 1px solid #6b7280;
+  border-radius: 0.25rem;
+  background: #ffffff;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.task-check[aria-checked='true'] {
+  background: #111827;
+  border-color: #111827;
+}
+
+.task-check-mark {
+  display: none;
+  width: 0.35rem;
+  height: 0.65rem;
+  border: solid #ffffff;
+  border-width: 0 2px 2px 0;
+  transform: rotate(45deg) translate(-1px, -1px);
+}
+
+.task-check[aria-checked='true'] .task-check-mark {
+  display: block;
+}
+
+.task-check:disabled {
+  opacity: 0.5;
+}
+
+.task-body {
+  min-width: 0;
+}
+
+.task-body.done .task-text {
+  text-decoration: line-through;
+}
+
+.task-type {
+  font-weight: 600;
+}
+
+.task-due {
+  margin-top: 0.125rem;
+  font-size: 0.8125rem;
+  color: #6b7280;
+}
+
+.task-actions {
+  flex-shrink: 0;
+  padding: 0.25rem;
+  border: none;
+  background: none;
+  color: #6b7280;
+  cursor: pointer;
+}
+
+.task-menu {
+  display: flex;
+  flex-direction: column;
+  min-width: 12rem;
+  padding: 0.25rem;
+  border-radius: 0.5rem;
+  background: #ffffff;
+  box-shadow: 0 4px 12px rgb(0 0 0 / 0.15);
+}
+
+.task-menu [cdkMenuItem] {
+  padding: 0.5rem 0.75rem;
+  border: none;
+  background: none;
+  text-align: left;
+  cursor: pointer;
+}
+
+.task-menu [cdkMenuItem]:hover,
+.task-menu [cdkMenuItem]:focus {
+  background: #f3f4f6;
+  outline: none;
+}

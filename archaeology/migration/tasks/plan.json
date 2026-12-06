@@ -1,0 +1,438 @@
+{
+  "module": "tasks",
+  "stack": "archaeology/migration/stack.json",
+  "reference": [
+    "src",
+    "supabase"
+  ],
+  "target": "apps/angular",
+  "summary": "apps/angular does not exist yet: steps 1-4 create the skeleton (project, Supabase data access, authentication, layouts and hash routing). Steps 5-14 port only what the tasks module and its rule tests need: the task predicates and data calls, the task row with its actions (complete, postpone, edit, delete with undo), the due-date sectioned list, the create/edit form, the desktop dashboard panel, the mobile /tasks page with its Create menu, and the contact page (desktop aside, mobile tasks tab). Step 15 runs the full rule suite. Nothing from other modules (deals, notes, companies, search, merge, settings) is ported.",
+  "global_constraints": [
+    "Never write inside src/ or supabase/ (reference, read-only). All new files go under apps/angular/.",
+    "Run every npm/ng command from apps/angular with Node ^22.22.3 or ^24.15.0 (see stack.json runtime_prerequisites); the machine default v22.12.0 is too old.",
+    "Visible texts and accessible names are copied EXACTLY (case included) from the 'contract' of each step. The Playwright rule tests (rule-tests/ui/*.spec.ts) find elements by role + name and by visible text, through rule-tests/ui/adapters/react.ts, which the Angular adapter reuses unchanged.",
+    "Do not render the task text, the section titles (Overdue, Today, Tomorrow, This week, Later) or the strings 'Upcoming Tasks', 'Task deleted successfully', 'Load more' anywhere else on the page (no duplicates in hidden labels, tooltips with text, breadcrumbs or titles): the tests use strict locators and read document.body.innerText line by line.",
+    "Icons are inline SVG or CSS, never text characters (a '⋮' or '✓' character would appear in innerText and break the line-exact checks of R-TASKS-15).",
+    "No database change of any kind. Never send the service role key. Never add client-side checks that refuse values the database accepts beyond what the React form refuses (R-TASKS-21).",
+    "Browser time: all 'now' values come from `new Date()` / `Date.now()` in the browser (the tests fake the browser clock). Never ask the server for the time."
+  ],
+  "open_items": [
+    {
+      "rule": "R-TASKS-01",
+      "item": "Due date clause. The rule says the due date is required, but the original form never refuses a cleared due date: clearing the input keeps the previous value and the task is saved with the default due date (test 'R-TASKS-01 a cleared due date is refused by the task form' is test.fixme). Planned for PARITY with the original observed behavior (the due date is always present, defaults to now, clearing the input keeps the last valid value, no 'Required' message for it). CONFIRMED BY THE USER on 2026-12-06: keep parity; R-TASKS-01 was adjusted in rules.json."
+    },
+    {
+      "rule": "R-TASKS-12",
+      "item": "Not listed in the impact table given to the planner, but it is a tasks rule in rules.json with a UI test (tests.json). Placed in step 8 so the module keeps full coverage."
+    }
+  ],
+  "steps": [
+    {
+      "id": 1,
+      "title": "Create the Angular project in apps/angular",
+      "files": [
+        "apps/angular/package.json",
+        "apps/angular/angular.json",
+        "apps/angular/tsconfig.json",
+        "apps/angular/.nvmrc",
+        "apps/angular/src/main.ts",
+        "apps/angular/src/index.html",
+        "apps/angular/src/styles.css",
+        "apps/angular/src/app/app.ts",
+        "apps/angular/src/app/app.config.ts",
+        "apps/angular/src/app/app.routes.ts"
+      ],
+      "rules": [],
+      "instructions": "Skeleton step (no rule yet). 1) Node 24 (v24.23.0, installed by the user with nvm) is already first on PATH: check `node -v` starts with v24 and do not call nvm; write apps/angular/.nvmrc containing `24`. 2) From the repo root run `npx -y @angular/cli@22.3.0 new angular --directory apps/angular --defaults --style=css --ssr=false --skip-git --package-manager=npm` (if it prompts for AI tooling, choose none). Do not create an npm workspace in the root package.json. 3) In apps/angular: `npm install @supabase/supabase-js@2.120.0 date-fns@4.4.0 @angular/cdk@22.3.2`. Make sure every @angular/* framework package is 22.3.2 and typescript is ~6.0.x; do not add zone.js (zoneless is the default). 4) In package.json set scripts: \"start\": \"ng serve --port 4200\", \"build\": \"ng build\", \"test\": \"ng test\". 5) Set the <title> in index.html to 'Atomic CRM'. 6) Replace the generated app template with a single <router-outlet /> and delete the generated welcome markup. 7) In apps/angular/src/styles.css add a base reset (box-sizing border-box, body margin 0, system font). 8) Leave app.routes.ts as an empty Routes array for now. Do not touch the root package.json, root eslint, root tsconfig or root vitest config.",
+      "check": "cd apps/angular && npm run build",
+      "status": "done"
+    },
+    {
+      "id": 2,
+      "title": "Add Supabase access, viewport and task type configuration services",
+      "files": [
+        "apps/angular/src/app/core/app-config.ts",
+        "apps/angular/src/app/core/supabase.service.ts",
+        "apps/angular/src/app/core/viewport.service.ts",
+        "apps/angular/src/app/core/task-types.service.ts",
+        "apps/angular/src/app/app.config.ts"
+      ],
+      "rules": [
+        "R-TASKS-15",
+        "R-TASKS-19"
+      ],
+      "instructions": "app-config.ts: export const APP_CONFIG = { supabaseUrl: 'http://127.0.0.1:54321', supabaseAnonKey: 'sb_publishable_ACJWlzQHlZjBrEguHvfOxg_3BJgxAaH' } as const. supabase.service.ts: @Injectable({providedIn:'root'}) class SupabaseService with a readonly `client = createClient(APP_CONFIG.supabaseUrl, APP_CONFIG.supabaseAnonKey)` (default auth options: session persisted in localStorage). This is the ONLY Supabase client in the app; it always uses the publishable key plus the user's session so RLS applies (R-TASKS-19: RLS lets any authenticated user read/update/delete any task; the app adds no owner restriction of its own except the general list filter of R-TASKS-11). viewport.service.ts: providedIn root, `isMobile = signal(window.innerWidth < 768)`; subscribe to window.matchMedia('(max-width: 767px)') 'change' and set isMobile to window.innerWidth < 768 (same breakpoint as src/hooks/use-mobile.ts). task-types.service.ts: export interface TaskType { value: string; label: string }; export const DEFAULT_TASK_TYPES: TaskType[] = [ {value:'none',label:'None'}, {value:'email',label:'Email'}, {value:'demo',label:'Demo'}, {value:'lunch',label:'Lunch'}, {value:'meeting',label:'Meeting'}, {value:'follow-up',label:'Follow-up'}, {value:'thank-you',label:'Thank you'}, {value:'ship',label:'Ship'}, {value:'call',label:'Call'} ] in exactly this order (src/components/atomic-crm/root/defaultConfiguration.ts:55-65). Service `TaskTypesService` (providedIn root) with `taskTypes = signal<TaskType[]>(DEFAULT_TASK_TYPES)` and `async load()` that reads supabase.from('configuration').select('config').eq('id', 1).maybeSingle() and, if data?.config?.taskTypes is a non-empty array, sets the signal to it (the React app merges the stored configuration over the defaults); on error keep the defaults. Also export `labelForType(type: string | null, types: TaskType[]): string | null`: returns null when type is null/undefined/'' or 'none'; the configured label when type matches a value; otherwise the raw type string (R-TASKS-15: 'mystery' is shown as 'mystery'). app.config.ts: providers = provideBrowserGlobalErrorListeners() if generated, provideRouter(routes, withHashLocation()). Hash routing is mandatory: URLs must be /#/..., like the React app.",
+      "check": "cd apps/angular && npm run build",
+      "status": "done"
+    },
+    {
+      "id": 3,
+      "title": "Add authentication: auth service, guard and login page",
+      "files": [
+        "apps/angular/src/app/core/auth.service.ts",
+        "apps/angular/src/app/core/auth.guard.ts",
+        "apps/angular/src/app/login/login-page.component.ts",
+        "apps/angular/src/app/login/login-page.component.html",
+        "apps/angular/src/app/login/login-page.component.css",
+        "apps/angular/src/app/app.routes.ts"
+      ],
+      "rules": [
+        "R-TASKS-02",
+        "R-TASKS-19"
+      ],
+      "instructions": "auth.service.ts: export interface Identity { id: number; first_name: string; last_name: string; administrator: boolean }. AuthService (providedIn root) holds `identity = signal<Identity | null>(null)`. Methods: `async signIn(email, password)`: supabase.auth.signInWithPassword; on error throw; then await loadIdentity() and await taskTypes.load(). `async loadIdentity()`: get session via supabase.auth.getSession(); if none set identity null and return null; else query supabase.from('sales').select('id, first_name, last_name, administrator').eq('user_id', session.user.id).single() and set identity (do not cache it in localStorage: each browser context logs a different test user). `async signOut()`: supabase.auth.signOut(), identity.set(null). identity.id is the sales id used as sales_id for new tasks (R-TASKS-02) and as the filter of the general list. auth.guard.ts: functional CanActivateFn `authGuard`: awaits auth.loadIdentity() when identity() is null (also calls taskTypes.load() once); returns true when an identity exists, else router.parseUrl('/login'). Also `loginGuard` that redirects to '/' when a session exists. Login page (standalone, route 'login', canActivate [loginGuard], NOT inside a layout): a <form> (novalidate) with <label for=\"email\">Email</label><input id=\"email\" type=\"email\" autocomplete=\"username\" required>, <label for=\"password\">Password</label><input id=\"password\" type=\"password\" autocomplete=\"current-password\" required>, and <button type=\"submit\">Sign in</button>. Contract (rule-tests/ui/adapters/react.ts login): getByLabel('Email'), getByLabel('Password'), getByRole('button', {name:'Sign in'}); no other label may contain the words 'Email' or 'Password'. On submit: call signIn, then router.navigateByUrl('/'). On failure show the text 'Authentication failed, please retry' in an element with role=\"alert\" and keep the form. Disable the button while signing in but keep its text 'Sign in'. The form must work when submitted before Angular finished loading only through Angular (use (ngSubmit) with FormsModule or (submit) with event.preventDefault()). Routes after this step: { path: 'login', component: LoginPage, canActivate:[loginGuard] }, { path: '', canActivate:[authGuard], children: [] , component: a temporary empty component }, { path: '**', redirectTo: '' }.",
+      "check": "cd apps/angular && npm run build",
+      "status": "done"
+    },
+    {
+      "id": 4,
+      "title": "Add the desktop and mobile layouts and the route table",
+      "files": [
+        "apps/angular/src/app/layout/app-shell.component.ts",
+        "apps/angular/src/app/layout/desktop-layout.component.ts",
+        "apps/angular/src/app/layout/mobile-layout.component.ts",
+        "apps/angular/src/app/layout/layout.css",
+        "apps/angular/src/app/dashboard/dashboard-page.component.ts",
+        "apps/angular/src/app/tasks/tasks-page.component.ts",
+        "apps/angular/src/app/contacts/contact-show-page.component.ts",
+        "apps/angular/src/app/app.routes.ts"
+      ],
+      "rules": [
+        "R-TASKS-20"
+      ],
+      "instructions": "AppShell (route '' with canActivate [authGuard] and children) renders DesktopLayout when viewport.isMobile() is false, else MobileLayout; both contain a <router-outlet />. DesktopLayout: <header> with the app title 'Atomic CRM' (a link to '#/', NOT a heading named Tasks) and <nav aria-label=\"CRM navigation\"> containing a link 'Dashboard' (routerLink '/') and a button 'Logout' (calls auth.signOut() then navigates to /login); then <main> with the outlet. The desktop layout must NOT contain a link or text 'Tasks' as a top-level page entry (on desktop there is no tasks page, R-TASKS-20). MobileLayout: <main> with the outlet (padding-bottom so content is not hidden) and a fixed bottom <nav aria-label=\"CRM navigation\"> with: link 'Dashboard' (routerLink '/'), a placeholder slot where step 11 adds the 'Create' button, and link 'Tasks' (routerLink '/tasks'). Child routes of the shell: '' -> DashboardPage, 'tasks' -> TasksPage, 'contacts/:id/show' -> ContactShowPage. For now DashboardPage renders nothing on desktop and <h1>Dashboard</h1> on mobile; TasksPage renders `@if (viewport.isMobile()) { <h1>Tasks</h1> }` and nothing on desktop; ContactShowPage renders an empty <section>. Route contract (R-TASKS-20, src/components/atomic-crm/root/CRM.tsx:270 and :349): on desktop /#/tasks keeps the layout (a visible role=navigation) but shows no level-1 heading 'Tasks' and no task; on mobile /#/tasks shows <h1>Tasks</h1> (level 1, exact text) and the user's tasks (added in step 11). Keep the whole route table in app.routes.ts.",
+      "check": "cd apps/angular && npm run build",
+      "status": "done"
+    },
+    {
+      "id": 5,
+      "title": "Port the task model, date predicates and data calls",
+      "files": [
+        "apps/angular/src/app/tasks/task.model.ts",
+        "apps/angular/src/app/tasks/task-predicates.ts",
+        "apps/angular/src/app/tasks/task-predicates.spec.ts",
+        "apps/angular/src/app/tasks/tasks-api.service.ts",
+        "apps/angular/src/app/tasks/task-refresh.service.ts"
+      ],
+      "rules": [
+        "R-TASKS-03",
+        "R-TASKS-05",
+        "R-TASKS-07",
+        "R-TASKS-08",
+        "R-TASKS-09",
+        "R-TASKS-11",
+        "R-TASKS-13",
+        "R-TASKS-21"
+      ],
+      "instructions": "task.model.ts: export interface Task { id: number; contact_id: number; type: string | null; text: string | null; due_date: string | null; done_date: string | null; sales_id: number | null; created_at: string; contact?: { id: number; first_name: string | null; last_name: string | null } | null }. Every field except id/contact_id/created_at may be null (R-TASKS-21: the columns type, text, due_date, sales_id accept null; the UI must render such rows without crashing). task-predicates.ts: port src/components/atomic-crm/tasks/tasksPredicate.ts line by line with date-fns (startOfToday, endOfToday, endOfTomorrow, endOfWeek with { weekStartsOn: 0 }, getDay, isAfter), all in browser LOCAL time: isBeforeFriday = () => getDay(new Date()) < 5; isDone = done_date != null (R-TASKS-07); isRecentlyDone = done_date != null && isAfter(new Date(done_date), new Date(Date.now() - 5*60*1000)); isOngoing = !isDone || isRecentlyDone (R-TASKS-08; evaluated when the list recomputes, no timer); dueDate(task) = new Date(task.due_date ?? 0) so a null due date is 1970 and falls in overdue (R-TASKS-09); isOverdue: d < startOfToday(); isDueToday: d >= startOfToday() && d < endOfToday(); isDueTomorrow: d >= endOfToday() && d < endOfTomorrow(); isDueThisWeek: d >= endOfTomorrow() && d < endOfWeek(new Date(), {weekStartsOn:0}) (empty on Friday and Saturday); isDueLater: d >= endOfWeek(new Date(), {weekStartsOn:0}). Keep the exact >= / < boundaries. Also export postponeDueDate(days: 1 | 7): string = new Date(Date.now() + days*24*60*60*1000).toISOString().slice(0, 10) (R-TASKS-13: counted from NOW, not from the previous due date; only the UTC date YYYY-MM-DD is stored, i.e. UTC midnight; do NOT use local date formatting). task-predicates.spec.ts: Vitest tests with vi.useFakeTimers/vi.setSystemTime for: Wednesday 2026-12-02T12:00Z grouping (yesterday overdue, +1h today, +1 day tomorrow, +2 days this week, +5 days later, null overdue), Saturday 2026-12-05T12:00Z has an empty this-week range, isRecentlyDone true at -1 min and false at -10 min, postponeDueDate(1) = '2026-12-03' and postponeDueDate(7) = '2026-12-09' at Wednesday 12:00Z. tasks-api.service.ts (providedIn root, uses SupabaseService.client; every method throws an Error with the PostgREST message on error): listForSales(salesId) = from('tasks').select('*, contact:contacts(id, first_name, last_name)').eq('sales_id', salesId).order('due_date', { ascending: true }).range(0, 999); listForContact(contactId) = same select with .eq('contact_id', contactId) instead (no sales filter) (R-TASKS-11: at most 1000 rows ordered by due_date ascending, completed tasks included, no done_date filter in the request); create(payload: { text, contact_id, due_date, type, sales_id }) = insert(payload).select('*').single() (always sends sales_id = identity.id; never relies on or bypasses the R-TASKS-03 trigger that fills a missing sales_id; never sends done_date; contact_id is required by the database and tasks cascade with their contact, R-TASKS-05, so never insert a task without contact_id); update(id, patch) = update(patch).eq('id', id).select('*, contact:contacts(id, first_name, last_name)').single(); remove(id) = delete().eq('id', id); touchContactLastSeen(contactId) = from('contacts').update({ last_seen: new Date().toISOString() }).eq('id', contactId). task-refresh.service.ts: providedIn root, `version = signal(0)` and `bump()` that increments it; every list re-fetches when it changes.",
+      "check": "cd apps/angular && npx ng test --watch=false && npm run build",
+      "status": "done"
+    },
+    {
+      "id": 6,
+      "title": "Add the toast service with undo support",
+      "files": [
+        "apps/angular/src/app/core/toast.service.ts",
+        "apps/angular/src/app/core/toast-outlet.component.ts",
+        "apps/angular/src/app/layout/app-shell.component.ts"
+      ],
+      "rules": [
+        "R-TASKS-14"
+      ],
+      "instructions": "ToastService (providedIn root): `toasts = signal<Toast[]>([])`, `show(message: string, options?: { actionLabel?: string; onAction?: () => void; onClose?: () => void; durationMs?: number })`. Default durationMs = 4000 (the React app uses the sonner default of 4 s; the undoable mutation runs when the toast closes). When the timer fires: remove the toast and call onClose. When the action button is clicked: clear the timer, remove the toast, call onAction and NOT onClose. Use setTimeout (the tests fake the browser clock but let it run, so timers fire). ToastOutletComponent renders, fixed at the TOP-center of the viewport (so it never covers the mobile bottom nav or the task actions button), a container with role=\"status\" aria-live=\"polite\"; each toast shows its message as plain text and, if actionLabel is set, a <button type=\"button\"> with that exact text. Mount <app-toast-outlet /> once in AppShell (both layouts). Contract (R-TASKS-14 test): page.getByText('Task deleted successfully') visible and page.getByRole('button', {name: 'Undo'}) clickable.",
+      "check": "cd apps/angular && npm run build",
+      "status": "done"
+    },
+    {
+      "id": 7,
+      "title": "Build the task row with complete, postpone, edit and delete actions",
+      "files": [
+        "apps/angular/src/app/tasks/task-item.component.ts",
+        "apps/angular/src/app/tasks/task-item.component.html",
+        "apps/angular/src/app/tasks/task-item.component.css",
+        "apps/angular/src/app/tasks/task-delete.service.ts"
+      ],
+      "rules": [
+        "R-TASKS-06",
+        "R-TASKS-07",
+        "R-TASKS-13",
+        "R-TASKS-14",
+        "R-TASKS-15"
+      ],
+      "instructions": "Port src/components/atomic-crm/tasks/Task.tsx. TaskItemComponent inputs: task: Task (required), showContact: boolean (default false). Outputs: updated(Task) (row returned after a done toggle), editRequested(Task). Markup, keep this structure (the desktop adapter finds the checkbox with XPath ancestor::div[.//*[@role='checkbox']][1] from the task text, so the row wrapper and the content wrapper MUST be <div> elements and the checkbox MUST carry an explicit role=\"checkbox\" ATTRIBUTE): <div class=\"task-row\"> <div class=\"task-main\" (click)=\"viewport.isMobile() && toggle()\"> <button type=\"button\" role=\"checkbox\" [attr.aria-checked]=\"!!task.done_date\" [disabled]=\"pending()\" aria-label=\"Mark as done\" (click)=\"$event.stopPropagation(); toggle()\"> (check mark drawn with CSS/SVG, no text) </button> <div class=\"task-body\" [class.done]=\"!!task.done_date\"> <div class=\"task-text\">@if (typeLabel()) {<span class=\"task-type\">{{ typeLabel() }}</span>&nbsp;}{{ task.text }}</div> <div class=\"task-due\">due&nbsp;{{ dueText() }}@if (showContact && task.contact) { (Re: {{ first_name }} {{ last_name }})}</div> </div> </div> <button type=\"button\" aria-label=\"task actions\" [cdkMenuTriggerFor]=\"menu\"> (SVG vertical dots, no text) </button> </div> plus an <ng-template #menu> with <div cdkMenu> holding four <button cdkMenuItem> (role=menuitem) with the exact texts 'Postpone to tomorrow', 'Postpone to next week', 'Edit', 'Delete'. Rules: (R-TASKS-07) .done { text-decoration: line-through } applied on the task-body element, which is an ancestor of the text; pending tasks have no line-through. (R-TASKS-15) typeLabel() = labelForType(task.type, taskTypes()); 'none', null or '' show nothing; a configured value shows its label ('follow-up' -> 'Follow-up'); an unknown value shows the raw value ('mystery'). The text line in body.innerText must be exactly '<Label> <text>' or '<text>' (no extra words on that line), so the type span and the text are inline inside the same .task-text block and the due info is in a separate block. dueText(): task.due_date ? new Date(task.due_date).toLocaleString() : ''. (R-TASKS-06) toggle(): if pending() return; pending.set(true); call tasksApi.update(task.id, { done_date: task.done_date ? null : new Date().toISOString() }); emit updated(row) with the returned row; pending.set(false) in finally. Do NOT bump the refresh service after a toggle (the React app does not refetch on done toggles, so the just-completed task stays visible as recently done). On mobile a tap anywhere on .task-main toggles (same as ticking); the checkbox click stops propagation so it toggles once. (R-TASKS-13) 'Postpone to tomorrow' -> tasksApi.update(task.id, { due_date: postponeDueDate(1) }); 'Postpone to next week' -> postponeDueDate(7); then refresh.bump(). 'Edit' -> emit editRequested(task) (dialog in step 10). (R-TASKS-14) 'Delete' -> taskDelete.deleteWithUndo(task). task-delete.service.ts (providedIn root): `hiddenIds = signal<ReadonlySet<number>>(new Set())`; deleteWithUndo(task): add task.id to hiddenIds (new Set copy, immutable update) so every list hides it immediately; toast.show('Task deleted successfully', { actionLabel: 'Undo', onAction: () => remove id from hiddenIds (the task reappears, nothing is sent), onClose: async () => { await tasksApi.remove(task.id); remove id from hiddenIds; refresh.bump(); } }). The delete request is sent only when the toast closes without undo (undoable, like react-admin).",
+      "check": "cd apps/angular && npm run build",
+      "status": "done"
+    },
+    {
+      "id": 8,
+      "title": "Build the due-date sectioned task list",
+      "files": [
+        "apps/angular/src/app/tasks/task-section.component.ts",
+        "apps/angular/src/app/tasks/tasks-by-due-date.component.ts",
+        "apps/angular/src/app/tasks/tasks-by-due-date.component.html"
+      ],
+      "rules": [
+        "R-TASKS-08",
+        "R-TASKS-09",
+        "R-TASKS-10",
+        "R-TASKS-11",
+        "R-TASKS-12"
+      ],
+      "instructions": "Port TasksListByDueDate.tsx + TasksListFilter.tsx. TasksByDueDateComponent inputs: contactId: number | null (default null), emptyHint: string | null (default null). Outputs: editRequested(Task), empty-state is handled by the parent through a content projection slot <ng-content select=\"[empty]\" /> shown when there is no ongoing task. Data: when contactId is null use tasksApi.listForSales(auth.identity()!.id) (only when identity is set) else tasksApi.listForContact(contactId) (R-TASKS-11: general list = my tasks only; contact list = everyone's tasks of that contact; both 1000 max, ordered by due_date ascending, completed included). Re-fetch in an effect whenever contactId, identity or refresh.version() changes. Keep `tasks = signal<Task[] | null>(null)` (null = loading: render nothing while loading). Handle the TaskItem `updated` output by replacing that row in the signal (immutable map). `ongoing = computed(() => (tasks() ?? []).filter(t => !hiddenIds().has(t.id) && (!isDone(t) || isRecentlyDone(t))))` (R-TASKS-08: pending + completed less than 5 min ago, client-side, no timer). Sections, in this order, each a computed filter of ongoing with the step 5 predicates: 'Overdue' (isOverdue), 'Today' (isDueToday), 'Tomorrow' (isDueTomorrow), 'This week' (isDueThisWeek), 'Later' (isDueLater) (R-TASKS-09; null due date -> Overdue). R-TASKS-10: render the 'This week' section for the general list always, and for a contact list only when isBeforeFriday() (getDay(new Date()) < 5); keep this condition even though it has no visible effect. If ongoing is empty after loading: show emptyHint as <p> when set, plus the projected [empty] content. General-list empty hint text (set by its parents): 'Tasks added to your contacts will appear here.' (R-TASKS-11 limit test expects exactly this text when the 1000 returned rows are old completed tasks). TaskSectionComponent inputs: title, tasks, showContact (true for the general list, false for a contact list). It renders NOTHING when tasks is empty (R-TASKS-12: empty sections are not shown). Otherwise: <p class=\"section-title\">{{ title }}</p> (the element's text is exactly the title; CSS text-transform uppercase is allowed), then the first `visible()` tasks as <app-task-item>, then, if tasks.length > visible(), <a href=\"#\" class=\"load-more\" (click)=\"$event.preventDefault(); visible.set(visible() + 10)\">Load more</a> (role link, exact text 'Load more'; preventDefault is mandatory or the hash router navigates). visible starts at 10 on mobile and 5 on desktop (viewport.isMobile()) (R-TASKS-12). Forward editRequested from each item.",
+      "check": "cd apps/angular && npm run build",
+      "status": "done"
+    },
+    {
+      "id": 9,
+      "title": "Build the task form with its defaults and validation",
+      "files": [
+        "apps/angular/src/app/tasks/task-form.component.ts",
+        "apps/angular/src/app/tasks/task-form.component.html",
+        "apps/angular/src/app/shared/select-combobox.component.ts",
+        "apps/angular/src/app/shared/contact-picker.component.ts"
+      ],
+      "rules": [
+        "R-TASKS-01",
+        "R-TASKS-02",
+        "R-TASKS-15",
+        "R-TASKS-21"
+      ],
+      "instructions": "Port TaskFormContent.tsx. TaskFormComponent inputs: initial: { text: string | null; due_date: string; type: string | null; contact_id: number | null }, selectContact: boolean. Output: submitted({ text, due_date, type, contact_id }). Use signals for the field values (or Reactive Forms; either is fine) and a `submitAttempted` signal. Fields, in this order, each with a <label for> whose text is EXACT: (1) 'Description': <textarea id=\"task-text\">, required. (2) Only when selectContact: 'Contact' via <app-contact-picker>, required. (3) 'Due date': <input id=\"task-due\" type=\"datetime-local\">. Its value is format(new Date(due_date), \"yyyy-MM-dd'T'HH:mm\") in LOCAL time (date-fns format); test R-TASKS-02 expects the value to start with '2026-12-02T12:0' when the browser clock is Wednesday 12:00 UTC in a UTC browser. On input, if the new string is non-empty, store new Date(value).toISOString(); if it is EMPTY, keep the previous ISO value (parity with the original's date-time-input which ignores empty values; on save the task gets the previous/default due date). No 'Required' message for the due date. DECIDED BY THE USER (2026-12-06): keep the original behavior (due date always present, defaults to now); R-TASKS-01 was adjusted accordingly. (4) 'Type': <app-select-combobox label=\"Type\" [options]=\"taskTypes()\"> with the configured types in config order (9 defaults: None, Email, Demo, Lunch, Meeting, Follow-up, Thank you, Ship, Call; R-TASKS-15), default 'none' when initial.type is undefined; required. Validation (R-TASKS-01): on Save, if text is null or '' (no trimming, like ra-core required), or selectContact and contact_id is null, or type is null/'', set submitAttempted and render <span class=\"error\">Required</span> (exact text 'Required') under each invalid field, and do NOT emit. These checks exist only in the form; the database accepts nulls (R-TASKS-21), so do not add other restrictions. A <button type=\"submit\">Save</button> (exact name 'Save') submits. SelectComboboxComponent (shared, reused by later modules): inputs label, options {value,label}[], value; output valueChange. Markup: <span [id]=\"labelId\">{{label}}</span> <button type=\"button\" role=\"combobox\" [attr.aria-labelledby]=\"labelId\" aria-haspopup=\"listbox\" [attr.aria-expanded]=\"open()\" [attr.aria-controls]=\"listId\" (click)=\"toggle\">{{ selected label }}</button> and, only while open, <div role=\"listbox\" [id]=\"listId\"> with one <div role=\"option\" [attr.aria-selected] tabindex=\"-1\" (click)=\"choose\"> per option, text = option label only. Close on choose, on Escape and on outside click. Contract (R-TASKS-02/15): getByRole('combobox', {name: 'Type'}) contains the text 'None' by default; after clicking it, getByRole('option') counts exactly 9 and their inner texts are the labels in order. No other role=option may exist on the page while the form is open with a preselected contact. ContactPickerComponent: <span id> 'Contact' label, an <input role=\"combobox\" aria-labelledby aria-autocomplete=\"list\" [attr.aria-expanded]> where typing (debounce 300 ms) queries supabase.from('contacts_summary').select('id, first_name, last_name').or(`first_name.ilike.*${q}*,last_name.ilike.*${q}*`).order('last_name').limit(25) (no query when q is empty: list the first 25 ordered by last_name), shows a role=listbox of role=option items 'First Last', and on choose sets the value (contact id) and the input text. Emits valueChange(number | null).",
+      "check": "cd apps/angular && npm run build",
+      "status": "done"
+    },
+    {
+      "id": 10,
+      "title": "Add the create and edit task dialogs",
+      "files": [
+        "apps/angular/src/app/tasks/task-create-dialog.component.ts",
+        "apps/angular/src/app/tasks/task-edit-dialog.component.ts",
+        "apps/angular/src/app/tasks/task-dialogs.service.ts",
+        "apps/angular/src/app/tasks/task-dialog.css"
+      ],
+      "rules": [
+        "R-TASKS-02",
+        "R-TASKS-04",
+        "R-TASKS-03",
+        "R-TASKS-21"
+      ],
+      "instructions": "Use @angular/cdk/dialog (role=dialog, aria-labelledby the title, Escape closes). On mobile add a panel class that makes it a full-width bottom sheet; same component. TaskDialogsService (providedIn root): openCreate({ contactId: number | null, contactName: string | null }) and openEdit(task: Task). TaskCreateDialog (port AddTask.tsx + TaskCreateSheet.tsx): when it opens, capture `openedAt = new Date().toISOString()` ONCE (not on every render, R-TASKS-02: due date = the moment the form is opened). Title <h2>: 'Create task for {contactName}' when a contact is preselected, else 'Create task'. Body: <app-task-form [initial]=\"{ text: null, due_date: openedAt, type: 'none', contact_id: contactId }\" [selectContact]=\"contactId == null\">. On submitted: (1) await tasksApi.create({ text, contact_id, due_date, type, sales_id: auth.identity()!.id }) (R-TASKS-02: sales_id = signed-in user, even when the contact belongs to someone else; the R-TASKS-03 trigger only fills a missing sales_id and must not be relied on or bypassed; null columns stay allowed, R-TASKS-21); (2) THEN, as a second request, await tasksApi.touchContactLastSeen(created.contact_id) with new Date().toISOString() taken from the browser clock (R-TASKS-04: the UI sets last_seen; there is no database trigger for it, so this call is mandatory and must come after the insert succeeded); (3) close the dialog, refresh.bump(); (4) desktop: toast.show('Task added'); mobile with a preselected contact: router.navigate(['/contacts', contactId, 'show'], { queryParams: { tab: 'tasks' } }). On an error show toast 'Something went wrong' and keep the dialog open. TaskEditDialog (port TaskEdit.tsx / TaskEditSheet.tsx): title 'Edit task'; form initialized from the task (type stays the stored value, null stays null and then fails 'Required' like the original SelectInput), selectContact false; on submitted await tasksApi.update(task.id, { text, due_date, type }), close, refresh.bump(), toast.show('Task updated'). Wire TaskItem editRequested (from the lists) to taskDialogs.openEdit. Do not add a delete button in the edit dialog (delete lives in the row menu).",
+      "check": "cd apps/angular && npm run build",
+      "status": "done"
+    },
+    {
+      "id": 11,
+      "title": "Build the desktop dashboard Upcoming Tasks panel",
+      "files": [
+        "apps/angular/src/app/dashboard/dashboard-page.component.ts",
+        "apps/angular/src/app/dashboard/tasks-panel.component.ts",
+        "apps/angular/src/app/dashboard/tasks-panel.component.css"
+      ],
+      "rules": [
+        "R-TASKS-11",
+        "R-TASKS-20",
+        "R-TASKS-01"
+      ],
+      "instructions": "Port src/components/atomic-crm/dashboard/TasksList.tsx. DashboardPage on desktop renders <app-tasks-panel> (the other dashboard widgets are out of scope; the React onboarding stepper, shown until a contact note exists, is not ported: the rule tests always create a note so the React app shows the panel). On mobile it keeps <h1>Dashboard</h1> only. TasksPanel: header row with <h2>Upcoming Tasks</h2> (exact text, appears once on the page) and an icon-only <button type=\"button\" aria-label=\"Create task\"> (SVG plus icon, no visible text) that calls taskDialogs.openCreate({ contactId: null, contactName: null }) (desktop no-contact create: the Contact field is shown and required, R-TASKS-01). Below, a card with <app-tasks-by-due-date [contactId]=\"null\" emptyHint=\"Tasks added to your contacts will appear here.\"> (general list: only the signed-in user's tasks, sections with contact '(Re: ...)', R-TASKS-11). Contracts: adapter.openOwnTasks on desktop goes to '/#/'; openNewTaskFormWithoutContact on desktop clicks getByRole('button', {name: 'Create task'}); R-TASKS-20 desktop expects getByText('Upcoming Tasks') visible and the task text visible on '/#/'.",
+      "check": "cd apps/angular && npm run build",
+      "status": "done"
+    },
+    {
+      "id": 12,
+      "title": "Build the mobile tasks page and the mobile Create menu",
+      "files": [
+        "apps/angular/src/app/tasks/tasks-page.component.ts",
+        "apps/angular/src/app/layout/mobile-create-menu.component.ts",
+        "apps/angular/src/app/layout/mobile-layout.component.ts"
+      ],
+      "rules": [
+        "R-TASKS-20",
+        "R-TASKS-11",
+        "R-TASKS-12",
+        "R-TASKS-01"
+      ],
+      "instructions": "Port MobileTasksList.tsx and the CreateButton of MobileNavigation.tsx. TasksPage: on mobile render a header with <h1>Tasks</h1> (level 1, exact) and <app-tasks-by-due-date [contactId]=\"null\" emptyHint=\"Tasks added to your contacts will appear here.\">; on desktop render nothing (R-TASKS-20: the tasks page exists on mobile only; src/components/atomic-crm/root/CRM.tsx:270 registers tasks without a list on desktop and :349 with MobileTasksList on mobile). MobileCreateMenu, placed in the middle of the mobile bottom nav (slot from step 4): <button type=\"button\" aria-label=\"Create\" [cdkMenuTriggerFor]=\"menu\"> (SVG plus, no text) and a cdkMenu with ONE <button cdkMenuItem>Task</button> (exact text 'Task'; contact and note creation belong to other modules and are not ported). Clicking 'Task' calls taskDialogs.openCreate with contactId = the :id of the current URL when it matches /contacts/:id/... (read it from the router state), else null (then the Contact field is required, R-TASKS-01). Contracts: adapter.openOwnTasks on mobile goes to '/#/tasks'; openNewTaskFormWithoutContact on mobile goes to '/#/tasks', clicks getByRole('button', {name: 'Create', exact: true}) then getByRole('menuitem', {name: 'Task'}). No other button on the mobile pages may be named exactly 'Create'.",
+      "check": "cd apps/angular && npm run build",
+      "status": "done"
+    },
+    {
+      "id": 13,
+      "title": "Build the contact page tasks views (desktop aside and mobile tab)",
+      "files": [
+        "apps/angular/src/app/contacts/contact-show-page.component.ts",
+        "apps/angular/src/app/contacts/contact-show-page.component.html",
+        "apps/angular/src/app/contacts/contact-tasks-aside.component.ts",
+        "apps/angular/src/app/contacts/contacts-api.service.ts"
+      ],
+      "rules": [
+        "R-TASKS-10",
+        "R-TASKS-11",
+        "R-TASKS-16",
+        "R-TASKS-02",
+        "R-TASKS-04",
+        "R-TASKS-05"
+      ],
+      "instructions": "Only the tasks part of the contact page is ported (notes, details, edit, merge and company belong to other modules). contacts-api.service.ts: getSummary(id) = supabase.from('contacts_summary').select('id, first_name, last_name, nb_tasks').eq('id', id).single(). Route param :id (number). Re-load the summary when the id or refresh.version() changes. DESKTOP (port ContactAside.tsx tasks section): show <h2>{{first_name}} {{last_name}}</h2> and an <aside> with a section title <h3>Tasks</h3>, then a FLAT list (no due-date sections, no 'Load more'): tasksApi.listForContact(id) (1000 max, due_date ascending, any owner, R-TASKS-11) filtered with hiddenIds and isOngoing, rendered as <app-task-item [showContact]=\"false\">, re-fetched on refresh.version(); handle `updated` by replacing the row; under the list a <button type=\"button\">Add task</button> (exact text) that calls taskDialogs.openCreate({ contactId: id, contactName: 'First Last' }). MOBILE (port ContactShow.tsx mobile + ContactTasksList.tsx): header with <h1>{{first_name}} {{last_name}}</h1>; a tab strip (role=tablist) with a single tab (role=tab, aria-selected=true) whose text is nb_tasks + ' task' when nb_tasks === 1 else nb_tasks + ' tasks' (contacts_summary.nb_tasks counts only pending tasks, computed by the database view, R-TASKS-16; never compute it in the client); the ?tab=tasks query parameter is accepted (other tabs are not ported, so the tasks tab is always shown). Tab panel: <app-tasks-by-due-date [contactId]=\"id\"> (sections, showContact false, 'This week' only when isBeforeFriday(), R-TASKS-10) with projected [empty] content: <p>No tasks yet</p> and <button type=\"button\">Add task</button> (exact) that opens taskDialogs.openCreate({ contactId: id, contactName }). After creation the dialog navigates to /contacts/:id/show?tab=tasks and bumps refresh (step 10), so the list and nb_tasks reload. The page never deletes contacts (R-TASKS-05 cascade stays a database rule). Contracts: adapter.openContactTasks goes to '/#/contacts/{id}/show?tab=tasks' on mobile and '/#/contacts/{id}/show' on desktop; openNewTaskForm then clicks getByRole('button', {name: 'Add task'}) (contact without tasks), which must be the only button with that name on the page. R-TASKS-10 navigates to the same URL then reloads the page: the page must load directly from a full reload of '/#/contacts/{id}/show?tab=tasks' with a stored session.",
+      "check": "cd apps/angular && npm run build",
+      "status": "done"
+    },
+    {
+      "id": 14,
+      "title": "Run the UI rule tests against the Angular app and fix mismatches",
+      "files": [
+        "apps/angular/src/app/**"
+      ],
+      "rules": [
+        "R-TASKS-01",
+        "R-TASKS-02",
+        "R-TASKS-04",
+        "R-TASKS-06",
+        "R-TASKS-07",
+        "R-TASKS-08",
+        "R-TASKS-09",
+        "R-TASKS-10",
+        "R-TASKS-11",
+        "R-TASKS-12",
+        "R-TASKS-13",
+        "R-TASKS-14",
+        "R-TASKS-15",
+        "R-TASKS-20"
+      ],
+      "instructions": "Start the app (`cd apps/angular && npm start`, port 4200, run in the background) with the local Supabase running. From the repo root run `npx playwright test -c rule-tests/playwright.angular.config.ts --project=ui-desktop` then `--project=ui-mobile`. Never write logs or results inside the repository (the config already writes to /tmp/rule-tests-results; redirect any extra output to /tmp). Expected: every UI test passes except the two R-TASKS-01 'cleared due date' instances (the rule-tester turns them into parity tests: a cleared due date keeps the default and the task is saved) and R-TASKS-10 on desktop (skipped by design). Fix failures in the Angular code, not in the tests: typical causes are a duplicated text (strict-mode locator errors), a missing role=\"checkbox\" attribute, a text character inside an icon, a 'Load more' anchor without preventDefault, or a toast covering a button. Only if an element genuinely cannot be reached the React way, override that single function in rule-tests/ui/adapters/angular.ts and write the reason in a comment; never edit the spec files.",
+      "check": "npx playwright test -c rule-tests/playwright.angular.config.ts --project=ui-desktop --project=ui-mobile",
+      "status": "done",
+      "result": "ui-desktop 19 passed, 1 skipped (R-TASKS-10 desktop, by design); ui-mobile 20 passed. No code fix needed. 2026-12-06"
+    },
+    {
+      "id": 15,
+      "title": "Confirm the database rules are untouched and run the full suite",
+      "files": [],
+      "rules": [
+        "R-TASKS-03",
+        "R-TASKS-04",
+        "R-TASKS-05",
+        "R-TASKS-16",
+        "R-TASKS-17",
+        "R-TASKS-18",
+        "R-TASKS-19",
+        "R-TASKS-21"
+      ],
+      "instructions": "No code. These rules live in the shared Supabase backend (triggers, view contacts_summary, RLS policies, cascade, merge_contacts edge/SQL function, global_search), which the migration keeps unchanged: verify `git status --porcelain supabase/ src/` shows no change made by the migration. The Angular app must not reimplement or bypass them: it always sends sales_id from the identity (R-TASKS-03 trigger untouched), sets last_seen only from the create dialog (R-TASKS-04, a task created outside the UI must not touch last_seen, so no trigger is added), never inserts without contact_id (R-TASKS-05), reads nb_tasks from the view (R-TASKS-16), uses only the publishable key with the user session (R-TASKS-19) and adds no NOT NULL or check on tasks (R-TASKS-21). Contact merge (R-TASKS-17) and global search (R-TASKS-18) are not part of the Angular screens of this module; they stay served by the backend and are judged by the db tests. Run `npx playwright test -c rule-tests/playwright.angular.config.ts` (db + ui-desktop + ui-mobile) with the Angular app on 4200 and compare with tests.json last_run_original (44 passed, 3 skipped, 0 failed; one retry allowed for local auth timeouts).",
+      "check": "npx playwright test -c rule-tests/playwright.angular.config.ts",
+      "status": "done",
+      "result": "git status src/ supabase/ clean; full suite 47 passed, 1 skipped, 0 failed, 0 flaky (original: 44 passed + 3 skipped, of which 2 R-TASKS-01 fixme became parity tests). 2026-12-06"
+    }
+  ],
+  "coverage": {
+    "R-TASKS-01": [
+      9,
+      11,
+      12,
+      14
+    ],
+    "R-TASKS-02": [
+      3,
+      9,
+      10,
+      13,
+      14
+    ],
+    "R-TASKS-03": [
+      5,
+      10,
+      15
+    ],
+    "R-TASKS-04": [
+      10,
+      13,
+      14,
+      15
+    ],
+    "R-TASKS-05": [
+      5,
+      13,
+      15
+    ],
+    "R-TASKS-06": [
+      7,
+      14
+    ],
+    "R-TASKS-07": [
+      5,
+      7,
+      14
+    ],
+    "R-TASKS-08": [
+      5,
+      8,
+      14
+    ],
+    "R-TASKS-09": [
+      5,
+      8,
+      14
+    ],
+    "R-TASKS-10": [
+      8,
+      13,
+      14
+    ],
+    "R-TASKS-11": [
+      5,
+      8,
+      11,
+      12,
+      13,
+      14
+    ],
+    "R-TASKS-12": [
+      8,
+      12,
+      14
+    ],
+    "R-TASKS-13": [
+      5,
+      7,
+      14
+    ],
+    "R-TASKS-14": [
+      6,
+      7,
+      14
+    ],
+    "R-TASKS-15": [
+      2,
+      7,
+      9,
+      14
+    ],
+    "R-TASKS-16": [
+      13,
+      15
+    ],
+    "R-TASKS-17": [
+      15
+    ],
+    "R-TASKS-18": [
+      15
+    ],
+    "R-TASKS-19": [
+      2,
+      3,
+      15
+    ],
+    "R-TASKS-20": [
+      4,
+      11,
+      12,
+      14
+    ],
+    "R-TASKS-21": [
+      5,
+      9,
+      10,
+      15
+    ]
+  },
+  "unplaced_rules": []
+}

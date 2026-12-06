@@ -1,0 +1,35 @@
+<div class="task-row">
+  <div class="task-main" (click)="viewport.isMobile() && toggle()">
+    <button
+      type="button"
+      role="checkbox"
+      class="task-check"
+      [attr.aria-checked]="!!task().done_date"
+      [disabled]="pending()"
+      aria-label="Mark as done"
+      (click)="$event.stopPropagation(); toggle()"
+    >
+      <span class="task-check-mark" aria-hidden="true"></span>
+    </button>
+    <div class="task-body" [class.done]="!!task().done_date">
+      <div class="task-text">@if (typeLabel()) {<span class="task-type">{{ typeLabel() }}</span>&nbsp;}{{ task().text }}</div>
+      <div class="task-due">due&nbsp;{{ dueText() }}@if (showContact() && task().contact) { (Re: {{ task().contact?.first_name }} {{ task().contact?.last_name }})}</div>
+    </div>
+  </div>
+  <button type="button" class="task-actions" aria-label="task actions" [cdkMenuTriggerFor]="menu">
+    <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
+      <circle cx="8" cy="3" r="1.5" fill="currentColor" />
+      <circle cx="8" cy="8" r="1.5" fill="currentColor" />
+      <circle cx="8" cy="13" r="1.5" fill="currentColor" />
+    </svg>
+  </button>
+</div>
+
+<ng-template #menu>
+  <div cdkMenu class="task-menu">
+    <button type="button" cdkMenuItem (cdkMenuItemTriggered)="postpone(1)">Postpone to tomorrow</button>
+    <button type="button" cdkMenuItem (cdkMenuItemTriggered)="postpone(7)">Postpone to next week</button>
+    <button type="button" cdkMenuItem (cdkMenuItemTriggered)="edit()">Edit</button>
+    <button type="button" cdkMenuItem (cdkMenuItemTriggered)="deleteTask()">Delete</button>
+  </div>
+</ng-template>

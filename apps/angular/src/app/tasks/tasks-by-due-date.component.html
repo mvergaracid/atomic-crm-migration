@@ -1,0 +1,45 @@
+@if (tasks() !== null) {
+  @if (ongoing().length === 0) {
+    @if (emptyHint()) {
+      <p>{{ emptyHint() }}</p>
+    }
+    <ng-content select="[empty]" />
+  }
+  <app-task-section
+    title="Overdue"
+    [tasks]="overdue()"
+    [showContact]="contactId() === null"
+    (updated)="replaceTask($event)"
+    (editRequested)="openEdit($event)"
+  />
+  <app-task-section
+    title="Today"
+    [tasks]="today()"
+    [showContact]="contactId() === null"
+    (updated)="replaceTask($event)"
+    (editRequested)="openEdit($event)"
+  />
+  <app-task-section
+    title="Tomorrow"
+    [tasks]="tomorrow()"
+    [showContact]="contactId() === null"
+    (updated)="replaceTask($event)"
+    (editRequested)="openEdit($event)"
+  />
+  @if (showThisWeek()) {
+    <app-task-section
+      title="This week"
+      [tasks]="thisWeek()"
+      [showContact]="contactId() === null"
+      (updated)="replaceTask($event)"
+      (editRequested)="openEdit($event)"
+    />
+  }
+  <app-task-section
+    title="Later"
+    [tasks]="later()"
+    [showContact]="contactId() === null"
+    (updated)="replaceTask($event)"
+    (editRequested)="openEdit($event)"
+  />
+}
