@@ -1,0 +1,23 @@
+%%{init: {"flowchart": {"curve": "linear"}}}%%
+%% rules: R-DEALS-01, R-DEALS-02, R-DEALS-03, R-DEALS-08, R-DEALS-09, R-DEALS-35, R-DEALS-36, R-DEALS-38, R-DEALS-40, R-DEALS-41, R-DEALS-49, R-DEALS-53, R-DEALS-54, R-DEALS-57, R-DEALS-66
+sequenceDiagram
+    actor U as Usuario
+    participant UI as DealCreate / DealInputs
+    participant DP as Data provider
+    participant DB as Supabase (deals, activity_log)
+    U->>UI: Abre el formulario de nuevo deal
+    UI-->>U: stage opportunity, amount 0 (R-DEALS-02, R-DEALS-38)
+    U->>UI: Envia nombre, empresa, contactos, etapa, importe, fecha de cierre
+    UI->>UI: Valida nombre (R-DEALS-35), empresa (R-DEALS-36), importe (R-DEALS-38), etapa (R-DEALS-01)
+    UI->>UI: Valida fecha de cierre opcional YYYY-MM-DD (R-DEALS-40)
+    Note over UI: Contactos opcionales, lista vacia por defecto (R-DEALS-49)
+    UI->>DP: create deals con index 0 y sales_id del usuario (R-DEALS-08, R-DEALS-53)
+    DP->>DB: INSERT deals (R-DEALS-57)
+    Note over DB: stage NOT NULL sin validar el valor (R-DEALS-03)
+    Note over DB: Rechaza fechas fuera de 1900 a 2900 (R-DEALS-41)
+    Note over DB: Trigger asigna sales_id si falta, por ejemplo via MCP (R-DEALS-54)
+    DB-->>DP: deal creado
+    UI->>DP: update de los deals de la misma etapa con index + 1 (R-DEALS-08)
+    DP->>DB: UPDATE deals
+    Note over UI,DB: Solo se desplazan los deals de la lista cargada, los filtrados pueden repetir index (R-DEALS-09)
+    Note over DB: La vista activity_log expone la entrada deal.created (R-DEALS-66)

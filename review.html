@@ -1,0 +1,157 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Revisión · Atomic CRM</title>
+    <link rel="stylesheet" href="style.css" />
+    <style>
+      html,
+      body {
+        height: 100%;
+        margin: 0;
+        overflow: hidden;
+      }
+      .review {
+        display: grid;
+        grid-template-rows: auto 1fr;
+        height: 100vh;
+      }
+      .review header {
+        display: flex;
+        gap: 1rem;
+        align-items: center;
+        padding: 0.5rem 1rem;
+        border-bottom: 1px solid var(--border);
+        background: var(--surface);
+        font-size: 0.9rem;
+      }
+      .review header strong {
+        margin-right: auto;
+      }
+      .review header button {
+        font: inherit;
+        padding: 0.25rem 0.7rem;
+        border: 1px solid var(--border);
+        border-radius: 6px;
+        background: transparent;
+        color: var(--muted);
+        cursor: pointer;
+      }
+      .review header button[aria-pressed="true"] {
+        border-color: var(--accent);
+        color: var(--accent);
+      }
+      .panes {
+        display: grid;
+        grid-template-columns: var(--left, 55%) 6px 1fr;
+        min-height: 0;
+      }
+      .panes iframe {
+        width: 100%;
+        height: 100%;
+        border: 0;
+        background: var(--background);
+      }
+      .divider {
+        background: var(--border);
+        cursor: col-resize;
+      }
+      .divider:hover,
+      .divider.dragging {
+        background: var(--accent);
+      }
+      @media (max-width: 800px) {
+        .panes {
+          grid-template-columns: 1fr;
+          grid-template-rows: 1fr 1fr;
+        }
+        .divider {
+          display: none;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <!-- Split view: the onboarding documents on the left, the questionnaire on the right, each scrolling on its own.
+     The onboarding skill copies this file to OUT/review.html and translates the four labels marked data-label. -->
+    <div class="review">
+      <header>
+        <strong data-label="title">Revisión · deals</strong>
+        <button data-doc="index.html" aria-pressed="true" data-label="summary">
+          Resumen
+        </button>
+        <button
+          data-doc="glossary.html"
+          aria-pressed="false"
+          data-label="glossary"
+        >
+          Glosario
+        </button>
+        <span data-label="right">Cuestionario →</span>
+      </header>
+      <div class="panes" id="panes">
+        <iframe
+          id="left"
+          src="index.html"
+          title="Onboarding documents"
+        ></iframe>
+        <div
+          class="divider"
+          id="divider"
+          role="separator"
+          aria-orientation="vertical"
+        ></div>
+        <iframe
+          id="right"
+          src="questionnaire-deals.html"
+          title="Questionnaire"
+        ></iframe>
+      </div>
+    </div>
+    <script>
+      const left = document.getElementById("left");
+      const buttons = document.querySelectorAll("button[data-doc]");
+      for (const button of buttons) {
+        button.addEventListener("click", () => {
+          left.src = button.dataset.doc;
+          for (const b of buttons)
+            b.setAttribute("aria-pressed", String(b === button));
+        });
+      }
+
+      // Draggable divider; the split is remembered in this browser.
+      const panes = document.getElementById("panes");
+      const divider = document.getElementById("divider");
+      const saved = localStorage.getItem("sa-review-split");
+      if (saved) panes.style.setProperty("--left", saved);
+      divider.addEventListener("pointerdown", (start) => {
+        divider.classList.add("dragging");
+        divider.setPointerCapture(start.pointerId);
+        for (const frame of document.querySelectorAll("iframe"))
+          frame.style.pointerEvents = "none";
+        const move = (e) => {
+          const rect = panes.getBoundingClientRect();
+          const percent = Math.min(
+            80,
+            Math.max(20, ((e.clientX - rect.left) / rect.width) * 100),
+          );
+          panes.style.setProperty("--left", `${percent}%`);
+        };
+        const stop = () => {
+          divider.classList.remove("dragging");
+          for (const frame of document.querySelectorAll("iframe"))
+            frame.style.pointerEvents = "";
+          localStorage.setItem(
+            "sa-review-split",
+            panes.style.getPropertyValue("--left"),
+          );
+          divider.removeEventListener("pointermove", move);
+          divider.removeEventListener("pointerup", stop);
+        };
+        divider.addEventListener("pointermove", move);
+        divider.addEventListener("pointerup", stop);
+      });
+    </script>
+  </body>
+</html>

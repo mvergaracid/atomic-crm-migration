@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Comprensión antes y después · tasks</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="site">
+  <nav>
+    <a class="brand" href="index.html">Atomic CRM · onboarding</a>
+    <a href="index.html">Resumen</a>
+    <a href="glossary.html">Glosario</a>
+    <a href="review.html">Revisión</a>
+    <a href="understanding-tasks.html" aria-current="page">Comprensión</a>
+  </nav>
+</header>
+<main>
+  <h1>Comprensión antes y después · tasks</h1>
+  <p class="lede">Cuestionario inicial (sin mirar nada) frente al cuestionario final (con el resumen y el glosario del onboarding abiertos, sin leer el código). Corregido contra las reglas verificadas.</p>
+
+  <div class="cards">
+    <div class="card"><div class="figure">3 · 5 · 2</div><p>correctas · parciales · incorrectas en el cuestionario final</p></div>
+    <div class="card"><div class="figure">9 / 10</div><p>respuestas marcadas «bastante seguro»; solo 3 de ellas fueron del todo correctas</p></div>
+    <div class="card"><div class="figure">3 → 0</div><p>preguntas sin respuesta: tres antes, ninguna después</p></div>
+  </div>
+
+  <h2>Preguntas equivalentes</h2>
+  <div class="table"><table>
+    <thead><tr><th class="num">Inicial</th><th class="num">Final</th><th>Qué cambió</th><th>Resultado</th></tr></thead>
+    <tbody>
+<tr><td class="num">4</td><td class="num">1</td><td>Antes: «solo un rol superior» (bastante seguro) → incorrecta. Después: «cualquier usuario, no hay roles» → correcta.</td><td>mejora</td></tr>
+<tr><td class="num">6</td><td class="num">2</td><td>Antes: «transcurrido el tiempo planificado» → correcta en lo esencial. Después: confundió vencida (due_date) con completada (done_date) → incorrecta.</td><td>retroceso</td></tr>
+<tr><td class="num">8</td><td class="num">3</td><td>Antes: «en la base de datos» (bastante seguro). Después: la misma ubicación, ahora con los nueve tipos y el valor por defecto → parcial en ambos casos, con más detalle.</td><td>igual, con más detalle</td></tr>
+<tr><td class="num">10</td><td class="num">4</td><td>Antes: respuesta normativa («el backend debería calcular»). Después: un dato concreto del sistema (sales_id por trigger) y un error (posponer).</td><td>mejora parcial</td></tr>
+<tr><td class="num">3</td><td class="num">5</td><td>No es la misma pregunta (antes: empresas → contactos; ahora: contactos → tareas). Antes suponía borrado en cascada; ahora lo sabe para tareas, pero le faltó la fusión.</td><td>no comparable</td></tr>
+    </tbody>
+  </table></div>
+
+  <h2>Cuestionario final, corregido</h2>
+  <div class="table"><table>
+    <thead><tr><th class="num">#</th><th>Respuesta</th><th>Seguridad</th><th>Nota</th><th>Corrección</th></tr></thead>
+    <tbody>
+<tr><td class="num">1</td><td>cualquier usuario, no existen roles</td><td>bastante seguro</td><td class="ok">correcta</td><td>Correcto. Faltó un matiz: la lista general solo muestra las tareas propias (R-TASKS-11), aunque se puede editar cualquiera. <code>R-TASKS-19</code></td></tr>
+<tr><td class="num">2</td><td>done_date cuando no es nulo, el panel muestra las tareas del usuario</td><td>bastante seguro</td><td class="error">incorrecta</td><td>Confundió vencida con completada. Vencida = due_date antes del inicio de hoy (hora local); se ve en la sección &#x27;vencidas&#x27; del panel (escritorio) y en /tasks (solo móvil). done_date indica completada. <code>R-TASKS-09, R-TASKS-20</code></td></tr>
+<tr><td class="num">3</td><td>en la db: none por defecto, email, demo, lunch, meeting, follow-up, thank-you, ship, call</td><td>bastante seguro</td><td class="warning">parcial</td><td>Los nueve tipos y &#x27;none&#x27; por defecto, correctos. Se definen en la configuración de la aplicación (taskTypes, con valores por defecto en el código); esa configuración se guarda en la tabla configuration, así que &#x27;en la db&#x27; es solo parcialmente cierto. <code>R-TASKS-15</code></td></tr>
+<tr><td class="num">4</td><td>asignar vendedor si no cuenta con sales_id al insertarla, posponer</td><td>bastante seguro</td><td class="warning">parcial</td><td>Asignar sales_id: correcto. Posponer se calcula en el frontend, no en la base. Faltó nb_tasks (vista contacts_summary). Trampa: last_seen del contacto lo actualiza el frontend, no un trigger. <code>R-TASKS-03, R-TASKS-16, R-TASKS-04</code></td></tr>
+<tr><td class="num">5</td><td>se borran en cascada</td><td>bastante seguro</td><td class="warning">parcial</td><td>Cascada al eliminar: correcto. Faltó la fusión: las tareas del contacto perdedor pasan al ganador. <code>R-TASKS-05, R-TASKS-17</code></td></tr>
+<tr><td class="num">6</td><td>done_date no nulo, tachada, 5 minutos visible</td><td>bastante seguro</td><td class="ok">correcta</td><td>Correcto. <code>R-TASKS-07, R-TASKS-08</code></td></tr>
+<tr><td class="num">7</td><td>texto, vencimiento y tipo (y contacto si no viene preseleccionado); solo en el front</td><td>bastante seguro</td><td class="ok">correcta</td><td>Correcto, incluido el detalle de que la base no lo exige. <code>R-TASKS-01, R-TASKS-21</code></td></tr>
+<tr><td class="num">8</td><td>+1 día o +7 días, se incrementa el due_date</td><td>bastante seguro</td><td class="warning">parcial</td><td>Los plazos, correctos. Lo clave es que se calcula desde el momento actual, no desde el vencimiento previo, y se guarda solo la fecha UTC. <code>R-TASKS-13</code></td></tr>
+<tr><td class="num">9</td><td>sales_id (responsable)</td><td>bastante seguro</td><td class="warning">parcial</td><td>Responsable = usuario autenticado, correcto. Faltaron tipo &#x27;none&#x27; y vencimiento = momento en que se abre el formulario. <code>R-TASKS-02</code></td></tr>
+<tr><td class="num">10</td><td>las tareas asignadas al usuario</td><td>supongo</td><td class="error">incorrecta</td><td>Devuelve solo tareas pendientes cuyo texto o tipo coincide, de cualquier responsable (máx. 50 por defecto). <code>R-TASKS-18</code></td></tr>
+    </tbody>
+  </table></div>
+
+  <h2>Lectura</h2>
+  <ul>
+    <li><strong>Lo que el onboarding corrigió:</strong> la suposición de que existen roles que restringen las tareas. Antes era una respuesta segura e incorrecta; es justo el tipo de error que rompe una migración.</li>
+    <li><strong>Lo que confundió:</strong> «vencida» y «completada». Las dos reglas estaban en el resumen, pero ambas hablan de fechas (<code>due_date</code>, <code>done_date</code>) y se mezclaron.</li>
+    <li><strong>Lo que se pasa por alto:</strong> los matices que contradicen la intuición (posponer cuenta desde ahora, la búsqueda no filtra por responsable, la fusión mueve tareas). Estaban en las reglas, pero no destacados como sorpresas.</li>
+    <li><strong>Calibración:</strong> la seguridad subió mucho más que el acierto. Leer un resumen da sensación de dominio; las sorpresas deben quedar a la vista.</li>
+  </ul>
+</main>
+</body>
+</html>

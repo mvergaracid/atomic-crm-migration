@@ -1,0 +1,29 @@
+%%{init: {"flowchart": {"curve": "linear"}}}%%
+%% rules: R-DEALS-76, R-DEALS-77, R-DEALS-78, R-DEALS-79, R-DEALS-80, R-DEALS-81, R-DEALS-82, R-DEALS-83
+sequenceDiagram
+    actor U as Usuario
+    participant UI as DataImportButton / useDealImport
+    participant DP as Data provider
+    participant DB as Supabase (deals, companies)
+    U->>UI: Sube un CSV de deals
+    loop Cada fila en el orden del CSV
+        UI->>UI: Etapa por valor o etiqueta, si no coincide la primera etapa (R-DEALS-77)
+        UI->>UI: Categorias separadas por coma o punto y coma, las desconocidas se descartan (R-DEALS-78)
+        UI->>UI: Importe redondeado, vacio si no es numerico (R-DEALS-80)
+        UI->>UI: Fecha de cierre valida o se descarta, el deal se crea igual (R-DEALS-81)
+        UI->>DP: busca empresa por nombre exacto recortado (R-DEALS-79)
+        DP->>DB: SELECT companies, menor id si hay varias
+        DB-->>UI: empresa existente o ninguna
+        opt Empresa desconocida
+            UI->>DP: create companies una sola vez (R-DEALS-79)
+        end
+        UI->>DP: consulta el mayor index de la etapa, archivados incluidos (R-DEALS-82)
+        UI->>DP: create deals con sales_id del usuario, contact_ids vacio y fechas de importacion (R-DEALS-83)
+        DP->>DB: INSERT deals con index consecutivo (R-DEALS-82)
+        alt Nombre vacio
+            DB-->>UI: Rechazo por name NOT NULL, fila fallida sin detener el resto (R-DEALS-76)
+        else Correcta
+            DB-->>UI: deal creado
+        end
+    end
+    Note over DB: Si algun deal de la etapa tiene index NULL la numeracion arranca en 0 (R-DEALS-82)

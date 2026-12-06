@@ -1,0 +1,22 @@
+%%{init: {"flowchart": {"curve": "linear"}}}%%
+%% rules: R-TASKS-06, R-TASKS-07, R-TASKS-08, R-TASKS-13, R-TASKS-14, R-TASKS-16
+sequenceDiagram
+    actor U as Usuario
+    participant UI as Task
+    participant DP as Data provider
+    participant DB as Supabase (tasks)
+    U->>UI: Marca la casilla (en movil, pulsa la fila)
+    UI->>DP: update tasks done_date = ahora (R-TASKS-06)
+    DP->>DB: UPDATE tasks
+    DB-->>UI: datos refrescados
+    UI-->>U: Tarea tachada (R-TASKS-07), visible 5 min hasta recalculo (R-TASKS-08)
+    U->>UI: Desmarca la casilla
+    UI->>DP: update tasks done_date = null (R-TASKS-06)
+    DP->>DB: UPDATE tasks
+    U->>UI: Pospone a manana o proxima semana
+    UI->>DP: update tasks due_date = fecha UTC de ahora + 24 h o + 7 dias (R-TASKS-13)
+    DP->>DB: UPDATE tasks
+    U->>UI: Elimina la tarea
+    UI->>DP: delete tasks, deshacible (R-TASKS-14)
+    DP->>DB: DELETE tasks tras notificacion
+    Note over DB: nb_tasks cuenta solo tareas pendientes (R-TASKS-16)

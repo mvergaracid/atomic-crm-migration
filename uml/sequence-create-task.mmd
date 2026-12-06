@@ -1,0 +1,18 @@
+%%{init: {"flowchart": {"curve": "linear"}}}%%
+%% rules: R-TASKS-01, R-TASKS-02, R-TASKS-03, R-TASKS-04, R-TASKS-19
+sequenceDiagram
+    actor U as Usuario
+    participant UI as AddTask / TaskCreateSheet
+    participant DP as Data provider
+    participant DB as Supabase (tasks, contacts)
+    U->>UI: Abre el formulario
+    UI-->>U: type none, due_date ahora, sales_id del usuario (R-TASKS-02)
+    U->>UI: Envia texto, vencimiento, tipo y contacto
+    UI->>UI: Valida campos obligatorios (R-TASKS-01)
+    UI->>DP: create tasks
+    DP->>DB: INSERT tasks (R-TASKS-19)
+    Note over DB: Trigger set_task_sales_id_trigger asigna sales_id si falta (R-TASKS-03)
+    DB-->>DP: tarea creada
+    UI->>DP: update contacts last_seen = ahora del cliente (R-TASKS-04)
+    DP->>DB: UPDATE contacts
+    Note over UI,DB: Sin trigger en BD: la via MCP no actualiza last_seen (R-TASKS-04)

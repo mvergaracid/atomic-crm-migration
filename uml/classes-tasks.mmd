@@ -1,0 +1,31 @@
+%%{init: {"flowchart": {"curve": "linear"}}}%%
+%% rules: R-TASKS-01, R-TASKS-02, R-TASKS-03, R-TASKS-05, R-TASKS-07, R-TASKS-15, R-TASKS-16, R-TASKS-19, R-TASKS-21
+classDiagram
+    class Task {
+        +id
+        +contact_id : obligatorio (R-TASKS-05)
+        +type : nullable en BD, obligatorio en formulario (R-TASKS-01, R-TASKS-21)
+        +text : nullable en BD, obligatorio en formulario (R-TASKS-01, R-TASKS-21)
+        +due_date : nullable en BD, obligatorio en formulario (R-TASKS-01, R-TASKS-21)
+        +done_date : nulo = pendiente (R-TASKS-07)
+        +sales_id : por defecto usuario autenticado (R-TASKS-02, R-TASKS-03)
+        +created_at
+    }
+    class Contact {
+        +id
+        +last_seen
+        +nb_tasks : solo pendientes, vista contacts_summary (R-TASKS-16)
+    }
+    class Sales {
+        +id
+        responsable de la tarea
+    }
+    class TaskType {
+        +value
+        +label
+        defecto none, email, demo, lunch, meeting, follow-up, thank-you, ship, call (R-TASKS-15)
+    }
+    Contact "1" --> "0..*" Task : tiene, borrado en cascada (R-TASKS-05)
+    Sales "0..1" --> "0..*" Task : responsable (R-TASKS-03)
+    Task "0..*" --> "0..1" TaskType : type configurado en taskTypes (R-TASKS-15)
+    note for Task "RLS: cualquier usuario autenticado lee, crea, modifica y elimina (R-TASKS-19)"

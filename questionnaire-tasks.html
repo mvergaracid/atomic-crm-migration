@@ -1,0 +1,251 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Cuestionario final · Atomic CRM · módulo tasks</title>
+    <link rel="stylesheet" href="style.css" />
+    <style>
+      ol.questions {
+        padding-left: 1.4rem;
+      }
+      ol.questions li {
+        margin: 0 0 1.6rem;
+        max-width: none;
+      }
+      ol.questions label {
+        display: block;
+        font-weight: 600;
+        margin-bottom: 0.4rem;
+      }
+      ol.questions .hint {
+        display: block;
+        color: var(--muted);
+        font-size: 0.88rem;
+        font-weight: 400;
+        margin-top: 0.15rem;
+      }
+      textarea {
+        width: 100%;
+        min-height: 4.5rem;
+        font: inherit;
+        font-size: 0.95rem;
+        padding: 0.6rem 0.7rem;
+        border: 1px solid var(--border);
+        border-radius: 8px;
+        background: var(--surface);
+        color: var(--text);
+        resize: vertical;
+      }
+      textarea:focus {
+        outline: 2px solid var(--accent);
+        outline-offset: 1px;
+      }
+      .confidence {
+        margin-top: 0.4rem;
+        font-size: 0.88rem;
+        color: var(--muted);
+        display: flex;
+        gap: 0.9rem;
+        flex-wrap: wrap;
+      }
+      .actions {
+        display: flex;
+        gap: 0.8rem;
+        align-items: center;
+        flex-wrap: wrap;
+        position: sticky;
+        bottom: 0;
+        background: var(--background);
+        padding: 1rem 0;
+        border-top: 1px solid var(--border);
+      }
+      button {
+        font: inherit;
+        padding: 0.6rem 1.1rem;
+        border-radius: 8px;
+        border: 1px solid var(--accent);
+        background: var(--accent);
+        color: #fff;
+        cursor: pointer;
+      }
+      button.secondary {
+        background: transparent;
+        color: var(--accent);
+      }
+      #status {
+        color: var(--muted);
+        font-size: 0.9rem;
+      }
+    </style>
+  </head>
+  <body>
+    <header class="site">
+      <nav>
+        <a href="index.html">Inicio</a>
+        <a href="glossary.html">Glosario</a>
+        <a href="questionnaire-tasks.html" aria-current="page"
+          >Cuestionario tasks</a
+        >
+        <a href="questionnaire-deals.html">Cuestionario deals</a>
+      </nav>
+    </header>
+    <main>
+      <h1>Cuestionario final · módulo tasks</h1>
+      <p class="lede">
+        Diez preguntas sobre las tareas de Atomic CRM. Cada respuesta correcta
+        está en una regla verificada del catálogo; la comparación con el
+        cuestionario inicial se publicará en
+        <code>understanding-tasks.html</code>.
+      </p>
+
+      <div class="note">
+        <strong>Alcance.</strong> El onboarding analizó solo el módulo
+        <strong>tasks</strong>. Las preguntas iniciales 4, 6, 8 y 10 tienen aquí
+        su equivalente directo (preguntas 1, 2, 3 y 4); la 3 inicial tiene un
+        análogo (pregunta 5). Las preguntas iniciales 1, 2, 5, 7 y 9 tratan de
+        otros módulos y no se pueden calificar todavía. Responde sin mirar el
+        código; puedes haber leído el resumen y el glosario.
+      </div>
+
+      <ol class="questions" id="questions"></ol>
+
+      <div class="actions">
+        <button id="copy">Copiar respuestas</button>
+        <button id="clear" class="secondary">Borrar todo</button>
+        <span id="status"
+          >Las respuestas se guardan solas en este navegador.</span
+        >
+      </div>
+      <p>
+        Cuando termines, pulsa <strong>Copiar respuestas</strong> y pégalas en
+        la conversación con Claude.
+      </p>
+    </main>
+    <footer>spec-archaeologist · cuestionario final</footer>
+    <script>
+      // [question, hint, answer-key rule IDs, equivalent initial question]
+      const QUESTIONS = [
+        [
+          "Quién puede ver, editar o eliminar las tareas de otro vendedor? Existen roles?",
+          "",
+          ["R-TASKS-19", "R-TASKS-11"],
+          4,
+        ],
+        [
+          "Cuándo se considera vencida una tarea y dónde se ve eso en la aplicación (escritorio y móvil)?",
+          "",
+          ["R-TASKS-09", "R-TASKS-20"],
+          6,
+        ],
+        [
+          "Dónde se definen los tipos de tarea: en el código, en la base de datos o en la configuración? Cuáles hay por defecto?",
+          "",
+          ["R-TASKS-15"],
+          8,
+        ],
+        [
+          "Qué datos de las tareas se calculan o asignan en la base de datos en lugar de en el frontend?",
+          "Por ejemplo: contadores, responsable, última interacción del contacto.",
+          ["R-TASKS-16", "R-TASKS-03", "R-TASKS-04"],
+          10,
+        ],
+        [
+          "Qué les pasa a las tareas de un contacto cuando se elimina ese contacto? Y cuando se fusiona con otro?",
+          "",
+          ["R-TASKS-05", "R-TASKS-17"],
+          3,
+        ],
+        [
+          "Cómo sabe el sistema que una tarea está completada, y cuánto tiempo sigue visible en la lista después de completarla?",
+          "",
+          ["R-TASKS-07", "R-TASKS-08"],
+          null,
+        ],
+        [
+          "Qué campos son obligatorios al crear una tarea, y dónde se aplica esa obligatoriedad?",
+          "",
+          ["R-TASKS-01", "R-TASKS-21"],
+          null,
+        ],
+        [
+          "Qué hace la acción de posponer una tarea y desde qué fecha calcula el nuevo vencimiento?",
+          "",
+          ["R-TASKS-13"],
+          null,
+        ],
+        [
+          "Qué valores toma una tarea nueva por defecto (tipo, vencimiento, responsable)?",
+          "",
+          ["R-TASKS-02"],
+          null,
+        ],
+        [
+          "Qué tareas aparecen en la búsqueda global?",
+          "",
+          ["R-TASKS-18"],
+          null,
+        ],
+      ];
+      const STORAGE_KEY = "sa-cuestionario-final-atomic-crm-tasks";
+      const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || "{}");
+      const list = document.getElementById("questions");
+
+      QUESTIONS.forEach(([text, hint], i) => {
+        const n = i + 1;
+        const li = document.createElement("li");
+        const r = saved[n] || {};
+        li.innerHTML = `
+      <label for="p${n}">¿${text}${hint ? `<span class="hint">${hint}</span>` : ""}</label>
+      <textarea id="p${n}" data-n="${n}"></textarea>
+      <div class="confidence">Seguridad:
+        ${["no sé", "supongo", "bastante seguro"].map((s) => `<label style="font-weight:400;display:inline"><input type="radio" name="c${n}" value="${s}" ${r.confidence === s ? "checked" : ""}> ${s}</label>`).join("")}
+      </div>`;
+        list.appendChild(li);
+        li.querySelector("textarea").value = r.answer || "";
+      });
+
+      function collect() {
+        const data = {};
+        QUESTIONS.forEach((_, i) => {
+          const n = i + 1;
+          data[n] = {
+            answer: document.getElementById(`p${n}`).value.trim(),
+            confidence:
+              (document.querySelector(`input[name=c${n}]:checked`) || {})
+                .value || "",
+          };
+        });
+        return data;
+      }
+      const status = document.getElementById("status");
+      document.addEventListener("input", () => {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(collect()));
+        status.textContent = "Guardado en este navegador.";
+      });
+      document.getElementById("copy").addEventListener("click", async () => {
+        const data = collect();
+        const text =
+          "CUESTIONARIO FINAL · Atomic CRM · tasks · " +
+          new Date().toISOString() +
+          "\n\n" +
+          QUESTIONS.map(
+            ([p, , rules, eq], i) =>
+              `${i + 1}. ¿${p} [${rules.join(", ")}${eq ? ` · equivale a la inicial ${eq}` : ""}]\n   Respuesta: ${data[i + 1].answer || "(sin respuesta)"}\n   Seguridad: ${data[i + 1].confidence || "(sin marcar)"}`,
+          ).join("\n\n");
+        try {
+          await navigator.clipboard.writeText(text);
+          status.textContent = "Copiado. Pégalo en la conversación con Claude.";
+        } catch {
+          status.textContent =
+            "No se pudo copiar automáticamente; selecciona y copia el texto a mano.";
+        }
+      });
+      document.getElementById("clear").addEventListener("click", () => {
+        if (!confirm("¿Borrar todas las respuestas?")) return;
+        localStorage.removeItem(STORAGE_KEY);
+        location.reload();
+      });
+    </script>
+  </body>
+</html>

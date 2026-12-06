@@ -1,0 +1,14 @@
+%%{init: {"flowchart": {"curve": "linear"}}}%%
+%% rules: R-TASKS-08, R-TASKS-09, R-TASKS-11, R-TASKS-12, R-TASKS-20
+sequenceDiagram
+    actor U as Usuario
+    participant UI as TasksListByDueDate
+    participant DP as Data provider
+    participant DB as Supabase (tasks)
+    U->>UI: Abre panel, ficha de contacto o /tasks movil (R-TASKS-20)
+    UI->>DP: getList tasks, max 1000, due_date asc, filtro sales_id o contact_id (R-TASKS-11)
+    DP->>DB: SELECT tasks
+    DB-->>UI: tareas, incluidas completadas
+    UI->>UI: Filtra pendientes y completadas hace menos de 5 min (R-TASKS-08)
+    UI->>UI: Agrupa en vencidas, hoy, manana, esta semana, mas adelante (R-TASKS-09)
+    UI-->>U: 5 por seccion en escritorio, 10 en movil, cargar mas +10, sin secciones vacias (R-TASKS-12)
