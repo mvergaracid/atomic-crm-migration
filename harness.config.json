@@ -45,7 +45,7 @@
         "condition": { "pathExists": "supabase/functions" }
       }
     ],
-    "extraForbidden": ["build", "e2e"]
+    "extraForbidden": ["build"]
   },
   "worktree": {
     "provision": "npm-link"
