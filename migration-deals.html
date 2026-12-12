@@ -1,0 +1,381 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Migración del módulo deals a Angular</title>
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body>
+    <header class="site">
+      <nav>
+        <a class="brand" href="index.html">Atomic CRM · migración</a>
+        <a href="index.html">Inicio</a>
+        <a href="migration-tasks.html">Migración tasks</a>
+        <a href="migration-deals.html" aria-current="page">Migración deals</a>
+      </nav>
+    </header>
+    <main>
+      <h1>Migración del módulo deals · React → Angular 22</h1>
+      <p class="lede">
+        El módulo de deals (tablero Kanban, formularios, ficha, notas con
+        adjuntos, exportación e importación CSV, sección Deals de Ajustes,
+        gráfico del panel y pestaña de deals de la empresa) se migró a
+        <code>apps/angular</code> sobre el mismo backend Supabase. Las mismas
+        pruebas de reglas de Playwright se ejecutaron contra la versión original
+        y la migrada.
+      </p>
+
+      <div class="cards">
+        <div class="card">
+          <div class="figure">83 / 88</div>
+          <p>
+            reglas preservadas · 0 rotas · 5 fuera de alcance por decisión
+            del usuario (solo modo demo de React)
+          </p>
+        </div>
+        <div class="card">
+          <div class="figure">109 · 83 · 0</div>
+          <p>
+            pruebas aprobadas · omitidas · fallidas en Angular (deals: db +
+            escritorio + móvil); idéntico en React
+          </p>
+        </div>
+        <div class="card">
+          <div class="figure">22 / 22</div>
+          <p>
+            pasos del plan completados; ninguno bloqueado ni devuelto al
+            planificador
+          </p>
+        </div>
+      </div>
+
+      <h2>Veredicto</h2>
+      <p>
+        <strong
+          >83/83 reglas en alcance preservadas, 0 rotas. Módulo cerrado.</strong
+        >
+        5 reglas (R-DEALS-58, 65, 69, 71 y 73) solo describen el proveedor de
+        demo FakeRest de React, que no forma parte del stack destino
+        (<code>stack.json</code> fija Supabase). El 2026-12-11 el usuario
+        decidió sacarlas del alcance de la migración: en
+        <code>traceability.json</code> tienen estado <em>fuera de alcance</em>,
+        con el motivo y la decisión registrados (el validador del plugin no
+        acepta ese estado sin una decisión del usuario). Su prueba
+        (<code>rule-tests/unit/deals.fakerest.test.ts</code>, 10/10 sobre el
+        original) se conserva como documentación del modo demo. Dos de ellas
+        tienen una parte que sí toca Supabase: la sintaxis de filtros de
+        R-DEALS-73 está implementada en Angular y la ejercitan las pruebas de
+        R-DEALS-26, 27 y 74; la vista <code>activity_log</code> sin límite de
+        R-DEALS-69 vive en el backend compartido y no tiene prueba propia.
+      </p>
+      <p>
+        Las 83 reglas restantes tienen al menos una prueba que aprueba en ambas
+        versiones. Las omisiones son todas la guarda <code>isMobile</code> del
+        proyecto <code>ui-mobile</code>: las páginas de deals solo existen en
+        escritorio, como en React. La regresión de tasks quedó limpia (deals +
+        tasks en Angular: 156 aprobadas, 84 omitidas, 0 fallidas).
+        <code>git status</code> sobre <code>src/</code> y
+        <code>supabase/</code> está vacío. Integridad de las pruebas: después de
+        escribirse, solo el <code>rule-tester</code> las modificó (paridad en
+        <code>deals.db.spec.ts</code> y <code>deals.import.spec.ts</code>, y
+        R-DEALS-27 acotada a sus datos antes de la migración, revalidada en
+        React). El implementador solo añadió comentarios a
+        <code>rule-tests/ui/adapters/angular.ts</code>, como permite el paso 20.
+      </p>
+
+      <h2>Trazabilidad</h2>
+      <div class="table">
+        <table>
+          <thead>
+            <tr>
+              <th>Regla</th>
+              <th>Enunciado</th>
+              <th>Evidencia original</th>
+              <th>Migrado</th>
+              <th>Prueba</th>
+              <th>Estado</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr><td><strong>R-DEALS-01</strong></td><td>La etapa (stage) de un deal es obligatoria en el formulario y solo puede elegirse entre las etapas configuradas en dealStages.</td><td><code>src/components/atomic-crm/deals/DealInputs.tsx:90-98</code></td><td><code>apps/angular/src/app/deals/deal-form.component.ts:54</code><br><code>apps/angular/src/app/deals/deal-form.component.ts:120-122</code><br><code>apps/angular/src/app/deals/deal-form.component.html:73-84</code></td><td>rule-tests/ui/deals.form.spec.ts › R-DEALS-01 the stage is required and can only be chosen among the configured stages</td><td>preservada</td></tr>
+<tr><td><strong>R-DEALS-02</strong></td><td>Un deal nuevo se propone con la etapa 'opportunity' fija en el formulario, aunque la configuración personalizada de etapas no incluya ese valor.</td><td><code>src/components/atomic-crm/deals/DealInputs.tsx:95</code></td><td><code>apps/angular/src/app/deals/deal-create-dialog.component.ts:32-42</code></td><td>rule-tests/ui/deals.form.spec.ts › R-DEALS-02 a new deal proposes the stage 'opportunity' even when the configured stages do not include it</td><td>preservada</td></tr>
+<tr><td><strong>R-DEALS-03</strong></td><td>La base de datos exige que stage no sea nulo, pero no valida que el valor pertenezca a las etapas configuradas (no hay check ni enum): cualquier texto es aceptado por la base de datos.</td><td><code>supabase/schemas/01_tables.sql:72</code></td><td><em>backend compartido sin cambios</em></td><td>rule-tests/db/deals.db.spec.ts › R-DEALS-03 the database requires a stage but accepts any text as a stage</td><td>preservada</td></tr>
+<tr><td><strong>R-DEALS-04</strong></td><td>Las etapas por defecto, en orden, son: opportunity, proposal-sent, in-negociation, won, lost y delayed (el valor 'in-negociation' se escribe así en el código).</td><td><code>src/components/atomic-crm/root/defaultConfiguration.ts:29-36</code></td><td><code>apps/angular/src/app/core/default-configuration.ts:25-32</code></td><td>rule-tests/ui/deals.board.spec.ts › R-DEALS-04 the default stages, in order, are opportunity, proposal-sent, in-negociation, won, lost and delayed</td><td>preservada</td></tr>
+<tr><td><strong>R-DEALS-05</strong></td><td>El tablero Kanban muestra una columna por cada etapa configurada, en el orden de la configuración, y dentro de cada columna ordena los deals por index ascendente.</td><td><code>src/components/atomic-crm/deals/DealListContent.tsx:76-82</code><br><code>src/components/atomic-crm/deals/stages.ts:20-30</code></td><td><code>apps/angular/src/app/deals/deal-board.component.ts:17-23</code><br><code>apps/angular/src/app/deals/deal-utils.ts:42-64</code></td><td>rule-tests/ui/deals.board.spec.ts › R-DEALS-05 the board has one column per configured stage, in configuration order, and each column lists its deals by ascending index</td><td>preservada</td></tr>
+<tr><td><strong>R-DEALS-06</strong></td><td>Un deal cuya etapa no existe en la configuración se muestra en la primera columna del tablero (sin modificar su etapa almacenada).</td><td><code>src/components/atomic-crm/deals/stages.ts:13-16</code></td><td><code>apps/angular/src/app/deals/deal-utils.ts:52-57</code></td><td>rule-tests/ui/deals.board.spec.ts › R-DEALS-06 a deal whose stage is not configured is shown in the first column and keeps its stored stage</td><td>preservada</td></tr>
+<tr><td><strong>R-DEALS-07</strong></td><td>El orden pedido a la lista (index descendente) no determina el orden visible: el tablero reordena cada columna por index ascendente, de modo que index 0 queda arriba.</td><td><code>src/components/atomic-crm/deals/DealList.tsx:86</code><br><code>src/components/atomic-crm/deals/stages.ts:26-30</code></td><td><code>apps/angular/src/app/deals/deals-api.service.ts:76-80</code><br><code>apps/angular/src/app/deals/deal-utils.ts:60-62</code></td><td>rule-tests/ui/deals.board.spec.ts › R-DEALS-07 the visible order of a column is ascending by index, so index 0 is on top</td><td>preservada</td></tr>
+<tr><td><strong>R-DEALS-08</strong></td><td>Un deal nuevo se crea con index 0 (arriba de su columna) y, tras guardarlo, se incrementa en 1 el index de los demás deals de la misma etapa.</td><td><code>src/components/atomic-crm/deals/DealCreate.tsx:81-85</code><br><code>src/components/atomic-crm/deals/DealCreate.tsx:34-48</code></td><td><code>apps/angular/src/app/deals/deal-create-dialog.component.ts:53-70</code><br><code>apps/angular/src/app/deals/deal-reorder.ts:106-110</code></td><td>rule-tests/ui/deals.form.spec.ts › R-DEALS-08 a new deal is created at index 0 and the deals of the same stage move down one</td><td>preservada</td></tr>
+<tr><td><strong>R-DEALS-09</strong></td><td>El desplazamiento de index al crear un deal solo alcanza a los deals presentes en la lista cargada (no archivados y que cumplan los filtros activos); los deals filtrados u ocultos de la misma etapa conservan su index y pueden quedar con index repetido.</td><td><code>src/components/atomic-crm/deals/DealCreate.tsx:21</code><br><code>src/components/atomic-crm/deals/DealCreate.tsx:36-38</code></td><td><code>apps/angular/src/app/deals/deal-create-dialog.component.ts:66-70</code><br><code>apps/angular/src/app/deals/deal-reorder.ts:106-110</code></td><td>rule-tests/ui/deals.form.spec.ts › R-DEALS-09 a new deal only shifts the deals loaded in the filtered list; hidden deals keep their index</td><td>preservada</td></tr>
+<tr><td><strong>R-DEALS-10</strong></td><td>Al arrastrar un deal dentro de la misma columna, el deal toma el index del deal que ocupa la posición de destino y los deals intermedios se desplazan una posición: si sube, los que tienen index entre destino y origen suman 1; si baja, los que están entre origen y destino restan 1.</td><td><code>src/components/atomic-crm/deals/DealListContent.tsx:132-194</code></td><td><code>apps/angular/src/app/deals/deal-reorder.ts:33-52</code><br><code>apps/angular/src/app/deals/deal-drop.service.ts:92-141</code></td><td>rule-tests/ui/deals.board.spec.ts › R-DEALS-10 dragging inside a column gives the deal the index of its destination and shifts the deals in between</td><td>preservada</td></tr>
+<tr><td><strong>R-DEALS-11</strong></td><td>Al arrastrar un deal a otra columna, su etapa cambia a la de destino y toma el index de destino en la misma operación; los deals de la columna origen con index mayor restan 1 y los de la columna destino con index igual o mayor suman 1.</td><td><code>src/components/atomic-crm/deals/DealListContent.tsx:195-243</code></td><td><code>apps/angular/src/app/deals/deal-reorder.ts:54-74</code><br><code>apps/angular/src/app/deals/deal-drop.service.ts:136-140</code></td><td>rule-tests/ui/deals.board.spec.ts › R-DEALS-11 dragging to another column changes the stage and takes the destination index, closing the gap in the source column and opening one in the destination</td><td>preservada</td></tr>
+<tr><td><strong>R-DEALS-12</strong></td><td>Soltar un deal fuera de una columna, o en la misma posición de origen, no genera ningún cambio.</td><td><code>src/components/atomic-crm/deals/DealListContent.tsx:36-45</code></td><td><code>apps/angular/src/app/deals/deal-drop.service.ts:97</code><br><code>apps/angular/src/app/deals/deal-reorder.ts:77-80</code><br><code>apps/angular/src/app/deals/deal-column.component.ts:68-74</code></td><td>rule-tests/ui/deals.board.spec.ts › R-DEALS-12 dropping a deal outside every column, or back where it was, changes nothing</td><td>preservada</td></tr>
+<tr><td><strong>R-DEALS-13</strong></td><td>Al soltar un deal en otra columna después de su último deal visible (o en una columna vacía), su nuevo index es el número de deals de esa etapa devuelto por la consulta sin filtros (incluye archivados y filtrados, máximo 100) más 1, no el último index más 1, lo que puede dejar huecos en la numeración. Dentro de la misma columna este caso no ocurre: soltar al final toma el index del último deal visible.</td><td><code>src/components/atomic-crm/deals/DealListContent.tsx:50-55</code><br><code>src/components/atomic-crm/deals/DealListContent.tsx:140</code><br><code>src/components/atomic-crm/deals/DealListContent.tsx:211</code></td><td><code>apps/angular/src/app/deals/deal-reorder.ts:38</code><br><code>apps/angular/src/app/deals/deal-reorder.ts:60</code><br><code>apps/angular/src/app/deals/deal-drop.service.ts:101-107</code></td><td>rule-tests/ui/deals.board.spec.ts › R-DEALS-13 dropping after the last visible deal of another column, or in an empty one, uses the number of deals of that stage (archived included) plus one; R-DEALS-13 dropping at the end of the same column takes the index of the last visible deal</td><td>preservada</td></tr>
+<tr><td><strong>R-DEALS-14</strong></td><td>Para reordenar, el arrastre consulta todos los deals de la etapa sin aplicar los filtros de la lista ni excluir archivados (con un máximo de 100 por etapa), de modo que una etapa con más de 100 deals no se reindexa por completo.</td><td><code>src/components/atomic-crm/deals/DealListContent.tsx:135-139</code><br><code>src/components/atomic-crm/deals/DealListContent.tsx:198-210</code></td><td><code>apps/angular/src/app/deals/deal-drop.service.ts:128-141</code><br><code>apps/angular/src/app/deals/deals-api.service.ts:119-126</code></td><td>rule-tests/ui/deals.board.spec.ts › R-DEALS-14 reordering also updates the deals of the stage that the active filter hides; R-DEALS-14 a stage holding more than 100 deals is not fully reindexed by a drag</td><td>preservada</td></tr>
+<tr><td><strong>R-DEALS-15</strong></td><td>Cambiar la etapa desde el formulario de edición solo guarda el nuevo valor de stage: no se recalcula el index ni se reordenan los deals de ninguna columna (solo el arrastre y la creación reindexan).</td><td><code>src/components/atomic-crm/deals/DealEdit.tsx:36-52</code><br><code>src/components/atomic-crm/deals/DealInputs.tsx:90-98</code></td><td><code>apps/angular/src/app/deals/deal-edit-dialog.component.ts:81-92</code></td><td>rule-tests/ui/deals.form.spec.ts › R-DEALS-15 changing the stage in the edit form saves only the stage: no index is recalculated</td><td>preservada</td></tr>
+<tr><td><strong>R-DEALS-16</strong></td><td>Cada columna del tablero muestra como total la suma del amount de los deals visibles en ella, formateada en la moneda configurada.</td><td><code>src/components/atomic-crm/deals/DealColumn.tsx:15</code><br><code>src/components/atomic-crm/deals/DealColumn.tsx:24-30</code></td><td><code>apps/angular/src/app/deals/deal-column.component.ts:59-61</code><br><code>apps/angular/src/app/deals/deal-utils.ts:34-36</code></td><td>rule-tests/ui/deals.board.spec.ts › R-DEALS-16 each column shows the sum of the amounts of its visible deals in the configured currency</td><td>preservada</td></tr>
+<tr><td><strong>R-DEALS-17</strong></td><td>Los estados de pipeline (dealPipelineStatuses) son una lista de etapas configurable en Ajustes cuyo valor por defecto es ['won'].</td><td><code>src/components/atomic-crm/root/defaultConfiguration.ts:38</code><br><code>src/components/atomic-crm/settings/SettingsPage.tsx:370-404</code></td><td><code>apps/angular/src/app/core/default-configuration.ts:42</code><br><code>apps/angular/src/app/settings/settings-page.component.ts:86-95</code><br><code>apps/angular/src/app/settings/settings-page.component.ts:118</code></td><td>rule-tests/ui/deals.settings.spec.ts › R-DEALS-17 pipeline statuses default to won and the selection chosen in settings is saved</td><td>preservada</td></tr>
+<tr><td><strong>R-DEALS-18</strong></td><td>El widget DealsPipeline excluye de su lista las etapas marcadas como estados de pipeline (p. ej. 'won'), excluye los deals en etapa 'lost' y muestra solo los del usuario actual; el widget no está montado en el panel actual.</td><td><code>src/components/atomic-crm/dashboard/DealsPipeline.tsx:13-15</code><br><code>src/components/atomic-crm/dashboard/DealsPipeline.tsx:22-30</code><br><code>src/components/atomic-crm/dashboard/DealsPipeline.tsx:36-44</code><br><code>src/components/atomic-crm/dashboard/DealsPipeline.tsx:13-16</code><br><code>src/components/atomic-crm/dashboard/Dashboard.tsx:47-65</code></td><td><code>apps/angular/src/app/dashboard/dashboard-page.component.ts:10-22</code></td><td>rule-tests/ui/deals.dashboard.spec.ts › R-DEALS-18 the dashboard does not show a deals pipeline widget</td><td>preservada</td></tr>
+<tr><td><strong>R-DEALS-19</strong></td><td>DealsPipeline pide ordenar por 'last_seen', columna que no existe en deals; si se montara el widget el orden dependería del backend o fallaría.</td><td><code>src/components/atomic-crm/dashboard/DealsPipeline.tsx:26</code><br><code>supabase/schemas/01_tables.sql:66-83</code></td><td><em>backend compartido sin cambios</em></td><td>rule-tests/db/deals.db.spec.ts › R-DEALS-19 deals have no last_seen column, so ordering them by it fails</td><td>preservada</td></tr>
+<tr><td><strong>R-DEALS-20</strong></td><td>El gráfico de ingresos del panel trata las etapas con valor literal 'won' como ganadas (suma positiva) y 'lost' como perdidas (resta); no usa dealPipelineStatuses ni lo configurado como ganada o perdida.</td><td><code>src/components/atomic-crm/dashboard/DealsChart.tsx:57-75</code><br><code>src/components/atomic-crm/dashboard/DealsChart.tsx:30-31</code></td><td><code>apps/angular/src/app/dashboard/deals-chart-data.ts:43-51</code></td><td>rule-tests/ui/deals.dashboard.spec.ts › R-DEALS-20 won deals add up and lost deals subtract, by the literal stage values won and lost; R-DEALS-20 the configured pipeline statuses do not change what counts as won or pending</td><td>preservada</td></tr>
+<tr><td><strong>R-DEALS-21</strong></td><td>En el gráfico del panel los deals no ganados ni perdidos cuentan como 'pendientes' ponderados por etapa: opportunity 0.2, proposal-sent 0.5, in-negociation 0.8 y delayed 0.3.</td><td><code>src/components/atomic-crm/dashboard/DealsChart.tsx:11-16</code><br><code>src/components/atomic-crm/dashboard/DealsChart.tsx:63-69</code></td><td><code>apps/angular/src/app/dashboard/deals-chart-data.ts:11-16</code><br><code>apps/angular/src/app/dashboard/deals-chart-data.ts:49</code></td><td>rule-tests/ui/deals.dashboard.spec.ts › R-DEALS-21 pending deals are weighted by stage: 0.2, 0.5, 0.8 and 0.3</td><td>preservada</td></tr>
+<tr><td><strong>R-DEALS-22</strong></td><td>Un deal en una etapa personalizada distinta de las cuatro ponderadas, ni 'won' ni 'lost', produce un importe pendiente no numérico (NaN) en el gráfico, porque no hay multiplicador definido.</td><td><code>src/components/atomic-crm/dashboard/DealsChart.tsx:64-69</code></td><td><code>apps/angular/src/app/dashboard/deals-chart-data.ts:49</code><br><code>apps/angular/src/app/dashboard/deals-chart.component.ts:127-128</code></td><td>rule-tests/ui/deals.dashboard.spec.ts › R-DEALS-22 a deal in a custom stage, neither won nor lost, breaks the pending amount (not a number)</td><td>preservada</td></tr>
+<tr><td><strong>R-DEALS-23</strong></td><td>El gráfico del panel solo considera deals creados en los últimos 6 meses (aunque la variable se llama threeMonthsAgo; la fecha de corte se calcula una sola vez al cargar el módulo), ordenados por created_at ascendente y limitados a 100: si hay más de 100, se descartan los más recientes.</td><td><code>src/components/atomic-crm/dashboard/DealsChart.tsx:18-20</code><br><code>src/components/atomic-crm/dashboard/DealsChart.tsx:33-42</code></td><td><code>apps/angular/src/app/dashboard/deals-chart-data.ts:8</code><br><code>apps/angular/src/app/dashboard/deals-chart.component.ts:204-208</code></td><td>rule-tests/ui/deals.dashboard.spec.ts › R-DEALS-23 only the first 100 deals of the last six months, oldest first, are charted; R-DEALS-23 deals created more than six months ago are not charted</td><td>preservada</td></tr>
+<tr><td><strong>R-DEALS-24</strong></td><td>El gráfico del panel no filtra los deals archivados: un deal archivado sigue sumando en ganado, pendiente o perdido.</td><td><code>src/components/atomic-crm/dashboard/DealsChart.tsx:33-42</code></td><td><code>apps/angular/src/app/dashboard/deals-chart.component.ts:204-208</code></td><td>rule-tests/ui/deals.dashboard.spec.ts › R-DEALS-24 archived deals still count in the chart</td><td>preservada</td></tr>
+<tr><td><strong>R-DEALS-25</strong></td><td>Archivar un deal guarda en archived_at la fecha y hora actuales del cliente, sin cambiar su etapa ni su index; si falla se avisa con un error y, si tiene éxito, se vuelve a la lista.</td><td><code>src/components/atomic-crm/deals/DealShow.tsx:208-238</code></td><td><code>apps/angular/src/app/deals/deal-show-dialog.component.ts:115-121</code><br><code>apps/angular/src/app/deals/deal-show-dialog.component.ts:140-158</code></td><td>rule-tests/ui/deals.show.spec.ts › R-DEALS-25 archiving a deal stores the current date in archived_at without changing stage or index, then returns to the board; R-DEALS-25 when archiving fails an error is shown and the deal stays open and active</td><td>preservada</td></tr>
+<tr><td><strong>R-DEALS-26</strong></td><td>El tablero Kanban solo lista deals no archivados (archived_at nulo).</td><td><code>src/components/atomic-crm/deals/DealList.tsx:84</code></td><td><code>apps/angular/src/app/deals/deals-api.service.ts:248</code></td><td>rule-tests/ui/deals.board.spec.ts › R-DEALS-26 the board lists only deals that are not archived</td><td>preservada</td></tr>
+<tr><td><strong>R-DEALS-27</strong></td><td>Los deals archivados se consultan aparte (hasta 1000), ordenados por archived_at descendente y agrupados por día de archivado; el botón de verlos solo aparece si hay al menos uno.</td><td><code>src/components/atomic-crm/deals/DealArchivedList.tsx:23-27</code><br><code>src/components/atomic-crm/deals/DealArchivedList.tsx:40-53</code></td><td><code>apps/angular/src/app/deals/deals-api.service.ts:92-99</code><br><code>apps/angular/src/app/deals/deal-archived-list.component.ts:24-26</code><br><code>apps/angular/src/app/deals/deal-archived-list.component.ts:55-67</code></td><td>rule-tests/ui/deals.show.spec.ts › R-DEALS-27 archived deals are listed apart, newest archive first, grouped by day, and the button only exists when there is one; R-DEALS-27 without archived deals there is no button to view them</td><td>preservada</td></tr>
+<tr><td><strong>R-DEALS-28</strong></td><td>Desarchivar un deal limpia archived_at y le asigna index 0 (arriba de su columna); el resto de los deals de esa etapa (hasta 1000, archivados incluidos) recibe como index su posición+1 en el orden actual por index ascendente, de modo que queda un hueco en la posición que ocupaba el deal desarchivado (la numeración no es estrictamente 1, 2, 3...).</td><td><code>src/components/atomic-crm/providers/supabase/dataProvider.ts:212-236</code><br><code>src/components/atomic-crm/providers/fakerest/dataProvider.ts:206-230</code></td><td><code>apps/angular/src/app/deals/deal-reorder.ts:116-122</code><br><code>apps/angular/src/app/deals/deal-show-dialog.component.ts:123-133</code></td><td>rule-tests/ui/deals.show.spec.ts › R-DEALS-28 unarchiving puts the deal at index 0 and renumbers the other deals of the stage (archived included) from their position + 1</td><td>preservada</td></tr>
+<tr><td><strong>R-DEALS-29</strong></td><td>El comentario de unarchiveDeal dice que el deal desarchivado queda 'en el último' lugar, pero el código le asigna index 0, que el tablero muestra primero; el comportamiento real es quedar arriba.</td><td><code>src/components/atomic-crm/providers/supabase/dataProvider.ts:220-223</code><br><code>src/components/atomic-crm/providers/fakerest/dataProvider.ts:214-217</code><br><code>src/components/atomic-crm/deals/stages.ts:26-30</code></td><td><code>apps/angular/src/app/deals/deal-reorder.ts:116-122</code><br><code>apps/angular/src/app/deals/deal-utils.ts:60-62</code></td><td>rule-tests/ui/deals.show.spec.ts › R-DEALS-29 an unarchived deal ends up at the top of its column, although a code comment says it goes last</td><td>preservada</td></tr>
+<tr><td><strong>R-DEALS-30</strong></td><td>En la ficha, un deal activo ofrece los botones Archivar y Editar; un deal archivado muestra un aviso de archivado y ofrece Desarchivar y Eliminar, sin Editar.</td><td><code>src/components/atomic-crm/deals/DealShow.tsx:65</code><br><code>src/components/atomic-crm/deals/DealShow.tsx:78-90</code></td><td><code>apps/angular/src/app/deals/deal-show-dialog.component.html:3-17</code></td><td>rule-tests/ui/deals.show.spec.ts › R-DEALS-30 an active deal offers Archive and Edit; an archived one shows a notice and offers Send back and Delete, without Edit</td><td>preservada</td></tr>
+<tr><td><strong>R-DEALS-31</strong></td><td>La búsqueda global no devuelve deals archivados ni las notas de deals archivados, tanto en Supabase (índice parcial y función global_search) como en la emulación FakeRest.</td><td><code>supabase/schemas/08_search.sql:81</code><br><code>supabase/schemas/08_search.sql:158</code><br><code>supabase/schemas/08_search.sql:187</code><br><code>src/components/atomic-crm/providers/fakerest/search.ts:103</code><br><code>src/components/atomic-crm/providers/fakerest/search.ts:212-217</code></td><td><em>backend compartido sin cambios</em></td><td>rule-tests/db/deals.db.spec.ts › R-DEALS-31 global search returns no archived deal and no note of an archived deal</td><td>preservada</td></tr>
+<tr><td><strong>R-DEALS-32</strong></td><td>El contador nb_deals de companies_summary cuenta todos los deals de la empresa, incluidos los archivados.</td><td><code>supabase/schemas/03_views.sql:95-98</code></td><td><em>backend compartido sin cambios</em></td><td>rule-tests/db/deals.db.spec.ts › R-DEALS-32 nb_deals in companies_summary counts every deal of the company, archived ones included</td><td>preservada</td></tr>
+<tr><td><strong>R-DEALS-33</strong></td><td>El registro de actividad no filtra por archived_at: las entradas 'deal.created' incluyen también los deals archivados (en Supabase vía la vista activity_log; en FakeRest sobre los 250 deals más recientes y con un tope global de 250 actividades).</td><td><code>supabase/schemas/03_views.sql:47-58</code><br><code>src/components/atomic-crm/providers/commons/activity.ts:140-144</code></td><td><em>backend compartido sin cambios</em></td><td>rule-tests/db/deals.db.spec.ts › R-DEALS-33 the activity log still lists the creation of an archived deal</td><td>preservada</td></tr>
+<tr><td><strong>R-DEALS-34</strong></td><td>Al validar los ajustes, se comparan etapas y categorías con todos los deals (hasta 1000), archivados incluidos: no se puede quitar una etapa o categoría usada solo por un deal archivado.</td><td><code>src/components/atomic-crm/settings/SettingsPage.tsx:207-209</code></td><td><code>apps/angular/src/app/settings/settings-page.component.ts:144</code><br><code>apps/angular/src/app/deals/deals-api.service.ts:226-233</code><br><code>apps/angular/src/app/settings/settings-validation.ts:50-56</code></td><td>rule-tests/ui/deals.settings.spec.ts › R-DEALS-34 a stage used only by an archived deal cannot be removed; R-DEALS-34 a category used only by an archived deal cannot be removed</td><td>preservada</td></tr>
+<tr><td><strong>R-DEALS-35</strong></td><td>El nombre del deal es obligatorio en el formulario y no nulo en la base de datos.</td><td><code>src/components/atomic-crm/deals/DealInputs.tsx:35</code><br><code>supabase/schemas/01_tables.sql:68</code></td><td><code>apps/angular/src/app/deals/deal-form.component.ts:51</code></td><td>rule-tests/db/deals.db.spec.ts + rule-tests/ui/deals.form.spec.ts › R-DEALS-35 the database requires a deal name; R-DEALS-35 the deal name is required in the form</td><td>preservada</td></tr>
+<tr><td><strong>R-DEALS-36</strong></td><td>La empresa (company_id) es obligatoria en el formulario de deal.</td><td><code>src/components/atomic-crm/deals/DealInputs.tsx:48-54</code></td><td><code>apps/angular/src/app/deals/deal-form.component.ts:52</code></td><td>rule-tests/ui/deals.form.spec.ts › R-DEALS-36 the company is required in the form</td><td>preservada</td></tr>
+<tr><td><strong>R-DEALS-37</strong></td><td>company_id admite nulo en la base de datos: la obligatoriedad de la empresa solo existe en el formulario, la importación puede crear deals sin empresa y la tarjeta del tablero omite el guion si no hay empresa.</td><td><code>supabase/schemas/01_tables.sql:69</code><br><code>src/components/atomic-crm/dataImport/useDealImport.ts:72-74</code><br><code>src/components/atomic-crm/deals/DealCard.tsx:65</code></td><td><code>apps/angular/src/app/deals/deal-card.component.ts:26</code><br><code>apps/angular/src/app/deals/import/deal-import.service.ts:60</code></td><td>rule-tests/db/deals.db.spec.ts + rule-tests/ui/deals.show.spec.ts › R-DEALS-37 company_id accepts null in the database; R-DEALS-37 a deal without company is shown on the board with only its name</td><td>preservada</td></tr>
+<tr><td><strong>R-DEALS-38</strong></td><td>El importe (amount) es obligatorio en el formulario de deal y vale 0 por defecto.</td><td><code>src/components/atomic-crm/deals/DealInputs.tsx:79-84</code></td><td><code>apps/angular/src/app/deals/deal-create-dialog.component.ts:39</code><br><code>apps/angular/src/app/deals/deal-form.component.ts:53</code><br><code>apps/angular/src/app/deals/deal-form.component.ts:148-154</code></td><td>rule-tests/ui/deals.form.spec.ts › R-DEALS-38 the amount starts at 0 in the form and a deal is never saved without one</td><td>preservada</td></tr>
+<tr><td><strong>R-DEALS-39</strong></td><td>amount es un bigint que admite nulo en la base de datos (solo enteros); la obligatoriedad solo se aplica en el formulario y las pantallas toleran importes nulos.</td><td><code>supabase/schemas/01_tables.sql:74</code><br><code>src/components/atomic-crm/dataImport/useDealImport.ts:79-80</code><br><code>src/components/atomic-crm/deals/DealShow.tsx:114</code></td><td><code>apps/angular/src/app/deals/deal-card.component.ts:47-48</code><br><code>apps/angular/src/app/deals/deal-show-dialog.component.html:30-35</code><br><code>apps/angular/src/app/deals/deal-utils.ts:35</code></td><td>rule-tests/db/deals.db.spec.ts + rule-tests/ui/deals.show.spec.ts › R-DEALS-39 amount is a nullable integer column; R-DEALS-39 a deal without amount is shown on the board and on its page without an amount</td><td>preservada</td></tr>
+<tr><td><strong>R-DEALS-40</strong></td><td>La fecha de cierre esperada es opcional; si se informa debe tener formato YYYY-MM-DD y estar entre 1900-01-01 y 2900-12-31, y en otro caso el formulario muestra 'fecha no válida'.</td><td><code>src/components/atomic-crm/deals/dealUtils.ts:55-69</code><br><code>src/components/atomic-crm/deals/DealInputs.tsx:85-89</code><br><code>src/components/atomic-crm/deals/dealUtils.test.ts:9-22</code><br><code>src/components/atomic-crm/deals/DealInputs.test.tsx:46-53</code></td><td><code>apps/angular/src/app/deals/deal-utils.ts:93-99</code><br><code>apps/angular/src/app/deals/deal-form.component.ts:55-56</code></td><td>rule-tests/ui/deals.form.spec.ts › R-DEALS-40 the expected closing date is optional and must lie between 1900-01-01 and 2900-12-31; R-DEALS-40 a deal can be saved without an expected closing date and with the upper bound</td><td>preservada</td></tr>
+<tr><td><strong>R-DEALS-41</strong></td><td>La base de datos rechaza fechas de cierre esperadas fuera del rango 1900-01-01 a 2900-12-31 (constraint deals_expected_closing_date_range); el nulo sigue permitido.</td><td><code>supabase/schemas/01_tables.sql:81-82</code></td><td><em>backend compartido sin cambios</em></td><td>rule-tests/db/deals.db.spec.ts › R-DEALS-41 the database rejects expected closing dates outside 1900-01-01 to 2900-12-31 and accepts null</td><td>preservada</td></tr>
+<tr><td><strong>R-DEALS-42</strong></td><td>En la ficha del deal, una fecha de cierre esperada anterior al momento actual se marca con una insignia 'Pasada'.</td><td><code>src/components/atomic-crm/deals/DealShow.tsx:105-110</code><br><code>src/components/atomic-crm/deals/DealShow.test.tsx:6-15</code></td><td><code>apps/angular/src/app/deals/deal-utils.ts:112-114</code><br><code>apps/angular/src/app/deals/deal-show-dialog.component.html:24-26</code></td><td>rule-tests/ui/deals.show.spec.ts › R-DEALS-42 a closing date before now is marked 'Past'; a later one is not</td><td>preservada</td></tr>
+<tr><td><strong>R-DEALS-43</strong></td><td>La insignia 'Pasada' compara new Date(fecha), es decir la medianoche UTC de esa fecha, con el momento actual y no con el día local: un deal cuyo cierre es hoy aparece como 'Pasada' desde las 00:00 UTC, lo que al oeste de UTC ocurre ya durante el día anterior en hora local y al este de UTC unas horas después de la medianoche local.</td><td><code>src/components/atomic-crm/deals/DealShow.tsx:105-106</code></td><td><code>apps/angular/src/app/deals/deal-utils.ts:112-114</code></td><td>rule-tests/ui/deals.show.spec.ts › R-DEALS-43 a closing date of today is already 'Past' because it is compared as UTC midnight; R-DEALS-43 west of UTC the badge appears while it is still the day before locally; R-DEALS-43 east of UTC the badge appears only hours after the local midnight</td><td>preservada</td></tr>
+<tr><td><strong>R-DEALS-44</strong></td><td>La ficha muestra 'sin fecha de cierre' si la fecha es nula y 'fecha no válida' (sin fallar) si el valor almacenado no es YYYY-MM-DD.</td><td><code>src/components/atomic-crm/deals/DealShow.tsx:100-103</code><br><code>src/components/atomic-crm/deals/DealShow.test.tsx:16-33</code></td><td><code>apps/angular/src/app/deals/deal-show-dialog.component.ts:102-105</code><br><code>apps/angular/src/app/deals/deal-utils.ts:102-106</code></td><td>rule-tests/ui/deals.show.spec.ts › R-DEALS-44 the page says there is no closing date when it is null; R-DEALS-44 a stored closing date that is not YYYY-MM-DD is shown as invalid without failing</td><td>preservada</td></tr>
+<tr><td><strong>R-DEALS-45</strong></td><td>Las categorías de un deal son opcionales, de selección múltiple y se eligen entre dealCategories; por defecto son other, copywriting, print-project, ui-design y website-design.</td><td><code>src/components/atomic-crm/deals/DealInputs.tsx:72-78</code><br><code>src/components/atomic-crm/root/defaultConfiguration.ts:40-46</code></td><td><code>apps/angular/src/app/deals/deal-form.component.html:45-50</code><br><code>apps/angular/src/app/core/default-configuration.ts:34-41</code></td><td>rule-tests/ui/deals.form.spec.ts › R-DEALS-45 categories are optional, multiple choice and offered from the configured list; R-DEALS-45 a deal can be saved without any category</td><td>preservada</td></tr>
+<tr><td><strong>R-DEALS-46</strong></td><td>La base de datos no valida las categorías contra la configuración (text[] libre); una categoría no configurada se muestra con su valor crudo.</td><td><code>supabase/schemas/01_tables.sql:71</code><br><code>src/components/atomic-crm/deals/dealUtils.ts:10-18</code></td><td><code>apps/angular/src/app/deals/deal-utils.ts:15-22</code></td><td>rule-tests/db/deals.db.spec.ts + rule-tests/ui/deals.show.spec.ts › R-DEALS-46 the database accepts categories that are not configured; R-DEALS-46 a category that is not configured is shown with its raw value</td><td>preservada</td></tr>
+<tr><td><strong>R-DEALS-47</strong></td><td>En Ajustes no se puede eliminar (ni cambiar el valor de) una etapa o categoría que use alguno de los deals cargados (hasta 1000, sin orden, archivados incluidos); el mensaje lista los valores bloqueados. Mientras los deals no han cargado, la validación devuelve 'Validando…'.</td><td><code>src/components/atomic-crm/settings/SettingsPage.tsx:87-102</code><br><code>src/components/atomic-crm/settings/SettingsPage.tsx:211-245</code><br><code>src/components/atomic-crm/settings/SettingsPage.test.ts:5-90</code></td><td><code>apps/angular/src/app/settings/settings-validation.ts:30-61</code><br><code>apps/angular/src/app/settings/settings-page.component.ts:99-110</code></td><td>rule-tests/ui/deals.settings.spec.ts › R-DEALS-47 removing a stage that a deal uses is rejected with the list of blocked values and nothing is saved; R-DEALS-47 removing a category that a deal uses is rejected with the list of blocked values and nothing is saved; R-DEALS-47 removing a stage that no deal uses is accepted</td><td>preservada</td></tr>
+<tr><td><strong>R-DEALS-48</strong></td><td>En Ajustes se rechazan etapas o categorías con valor (slug) duplicado.</td><td><code>src/components/atomic-crm/settings/SettingsPage.tsx:72-86</code></td><td><code>apps/angular/src/app/settings/settings-validation.ts:36-46</code></td><td>rule-tests/ui/deals.settings.spec.ts › R-DEALS-48 a stage whose value duplicates another one is rejected and nothing is saved; R-DEALS-48 a category whose value duplicates another one is rejected and nothing is saved</td><td>preservada</td></tr>
+<tr><td><strong>R-DEALS-49</strong></td><td>Los contactos de un deal son opcionales (por defecto una lista vacía) y se eligen desde la vista contacts_summary.</td><td><code>src/components/atomic-crm/deals/DealInputs.tsx:56-58</code><br><code>src/components/atomic-crm/deals/DealCreate.tsx:83</code></td><td><code>apps/angular/src/app/deals/deal-form.component.html:34-42</code><br><code>apps/angular/src/app/deals/deals-api.service.ts:179-189</code><br><code>apps/angular/src/app/deals/deal-create-dialog.component.ts:37</code></td><td>rule-tests/ui/deals.form.spec.ts › R-DEALS-49 the contacts of a deal are optional, default to an empty list and are chosen among the contacts</td><td>preservada</td></tr>
+<tr><td><strong>R-DEALS-50</strong></td><td>contact_ids es un arreglo de identificadores sin clave foránea: la base de datos no garantiza que los contactos existan ni los retira del deal si el contacto se elimina.</td><td><code>supabase/schemas/01_tables.sql:70</code><br><code>supabase/schemas/01_tables.sql:161-171</code></td><td><em>backend compartido sin cambios</em></td><td>rule-tests/db/deals.db.spec.ts › R-DEALS-50 contact_ids has no foreign key: unknown contacts are accepted and deleted contacts stay in the array</td><td>preservada</td></tr>
+<tr><td><strong>R-DEALS-51</strong></td><td>Al eliminar una empresa se eliminan en cascada sus deals, y al eliminar un deal se eliminan en cascada sus notas.</td><td><code>supabase/schemas/01_tables.sql:161-162</code><br><code>supabase/schemas/01_tables.sql:167-168</code></td><td><em>backend compartido sin cambios</em></td><td>rule-tests/db/deals.db.spec.ts › R-DEALS-51 deleting a company deletes its deals and deleting a deal deletes its notes</td><td>preservada</td></tr>
+<tr><td><strong>R-DEALS-52</strong></td><td>Al fusionar dos contactos desde la app (Edge Function merge_contacts), en los deals que contenían al contacto perdedor este NO se elimina de contact_ids: el ganador se añade al final, y si el deal ya contenía al ganador queda duplicado (p. ej. [loser, other] -&gt; [loser, other, winner]; [winner, loser] -&gt; [winner, loser, winner]). La función SQL merge_contacts, en cambio, sí sustituye al perdedor por el ganador sin duplicados.</td><td><code>supabase/functions/merge_contacts/index.ts:122-139</code><br><code>supabase/schemas/02_functions.sql:346-361</code><br><code>src/components/atomic-crm/providers/commons/mergeContacts.ts:73-95</code></td><td><em>backend compartido sin cambios</em></td><td>rule-tests/db/deals.db.spec.ts › R-DEALS-52 merging two contacts with the merge_contacts SQL function replaces the loser by the winner in deals, without duplicates; R-DEALS-52 parity: merging two contacts through the merge_contacts Edge Function keeps the loser id in deals and appends the winner, duplicating it when already present</td><td>preservada</td></tr>
+<tr><td><strong>R-DEALS-53</strong></td><td>Un deal nuevo creado desde el formulario tiene como responsable (sales_id) al usuario autenticado.</td><td><code>src/components/atomic-crm/deals/DealCreate.tsx:73-85</code></td><td><code>apps/angular/src/app/deals/deal-create-dialog.component.ts:50-62</code></td><td>rule-tests/ui/deals.form.spec.ts › R-DEALS-53 a deal created from the form is owned by the signed-in user</td><td>preservada</td></tr>
+<tr><td><strong>R-DEALS-54</strong></td><td>Si un deal se inserta en la base de datos sin sales_id (p. ej. mediante SQL de la herramienta MCP), un trigger lo asigna al vendedor del usuario autenticado.</td><td><code>supabase/schemas/04_triggers.sql:19-21</code><br><code>supabase/schemas/02_functions.sql:483-493</code><br><code>supabase/functions/mcp/index.ts:362</code></td><td><em>backend compartido sin cambios</em></td><td>rule-tests/db/deals.db.spec.ts › R-DEALS-54 a deal inserted without sales_id is assigned to the authenticated user's salesperson</td><td>preservada</td></tr>
+<tr><td><strong>R-DEALS-55</strong></td><td>El formulario de deal no incluye un campo de responsable: al editar un deal desde la interfaz no se puede reasignar su sales_id.</td><td><code>src/components/atomic-crm/deals/DealInputs.tsx:32-101</code><br><code>src/components/atomic-crm/deals/DealEdit.tsx:49-52</code></td><td><code>apps/angular/src/app/deals/deal-edit-dialog.component.ts:83-92</code><br><code>apps/angular/src/app/deals/deal-form.component.html:1-91</code></td><td>rule-tests/ui/deals.form.spec.ts › R-DEALS-55 the deal form has no owner field and editing a deal does not reassign it</td><td>preservada</td></tr>
+<tr><td><strong>R-DEALS-56</strong></td><td>En la lista de deals, un administrador filtra por responsable con un selector de vendedores activos; un usuario no administrador solo dispone del interruptor 'solo mis deals' (sales_id = usuario actual), porque no puede acceder al recurso sales.</td><td><code>src/components/atomic-crm/deals/DealList.tsx:35-38</code><br><code>src/components/atomic-crm/deals/DealList.tsx:70-78</code><br><code>src/components/atomic-crm/deals/OnlyMineInput.tsx:10-18</code><br><code>src/components/atomic-crm/providers/commons/canAccess.ts:16-23</code><br><code>src/components/atomic-crm/sales/AccountManagerInput.tsx:28-33</code><br><code>src/components/atomic-crm/deals/DealList.test.tsx:15-47</code></td><td><code>apps/angular/src/app/deals/deals-toolbar.component.ts:43</code><br><code>apps/angular/src/app/deals/deals-toolbar.component.ts:136-156</code><br><code>apps/angular/src/app/deals/deals-toolbar.component.html:32-52</code></td><td>rule-tests/ui/deals.list.spec.ts › R-DEALS-56 a non-administrator can only switch 'only my deals' on and off; R-DEALS-56 an administrator filters by account manager with a selector of salespeople instead</td><td>preservada</td></tr>
+<tr><td><strong>R-DEALS-57</strong></td><td>Las políticas RLS de deals y deal_notes permiten a cualquier usuario autenticado leer, crear, modificar y eliminar cualquier registro, sin restringir por responsable.</td><td><code>supabase/schemas/05_policies.sql:38-41</code><br><code>supabase/schemas/05_policies.sql:44-47</code></td><td><em>backend compartido sin cambios</em></td><td>rule-tests/db/deals.db.spec.ts › R-DEALS-57 any authenticated user can read, update and delete deals and deal notes of someone else</td><td>preservada</td></tr>
+<tr><td><strong>R-DEALS-58</strong></td><td>En la emulación FakeRest, al eliminar un vendedor (beforeDelete exige meta.identity) sus deals, empresas, contactos y notas de contacto pasan al usuario indicado en meta.identity; las notas de deal (deal_notes) no se reasignan. Ninguna pantalla de la app invoca hoy ese borrado.</td><td><code>src/components/atomic-crm/providers/fakerest/dataProvider.ts:388-458</code></td><td><em>sin equivalente: Angular no tiene proveedor de demo</em></td><td>rule-tests/unit/deals.fakerest.test.ts › R-DEALS-58 deleting a salesperson hands deals, companies, contacts and contact notes to the chosen user but not deal notes; R-DEALS-58 deleting a salesperson without saying who receives their records is refused</td><td>fuera de alcance (decisión del usuario, 2026-12-11)</td></tr>
+<tr><td><strong>R-DEALS-59</strong></td><td>Las notas de un deal se listan en su ficha por fecha descendente, de 25 en 25 con carga progresiva, y se crean con el deal_id del deal, el responsable igual al usuario actual y la fecha indicada (o la actual).</td><td><code>src/components/atomic-crm/deals/DealShow.tsx:179-189</code><br><code>src/components/atomic-crm/notes/NoteCreate.tsx:112-117</code><br><code>src/components/atomic-crm/notes/foreignKeyMapping.ts:3</code></td><td><code>apps/angular/src/app/deals/deal-notes-api.service.ts:44-45</code><br><code>apps/angular/src/app/deals/deal-notes.component.ts:131-151</code><br><code>apps/angular/src/app/deals/deal-note-create.component.ts:120-131</code></td><td>rule-tests/ui/deals.show.spec.ts › R-DEALS-59 the notes of a deal are listed newest first, 25 at a time with progressive loading; R-DEALS-59 a new note is stored with the deal, the signed-in user and the current date, or the chosen date</td><td>preservada</td></tr>
+<tr><td><strong>R-DEALS-60</strong></td><td>Añadir una nota a un deal no cambia campos de negocio del deal (last_seen solo se actualiza para contactos), pero NoteCreate lanza igualmente un update('deals') con last_seen y status a undefined; en FakeRest ese update renueva el updated_at del deal.</td><td><code>src/components/atomic-crm/notes/NoteCreate.tsx:91-99</code><br><code>src/components/atomic-crm/providers/fakerest/dataProvider.ts:650-658</code></td><td><code>apps/angular/src/app/deals/deal-note-create.component.ts:124-131</code></td><td>rule-tests/ui/deals.show.spec.ts › R-DEALS-60 adding a note to a deal does not change the deal's business fields</td><td>preservada</td></tr>
+<tr><td><strong>R-DEALS-61</strong></td><td>Al modificar los adjuntos de una nota de deal o al eliminarla (incluida la eliminación en cascada al borrar el deal), un trigger invoca la limpieza de adjuntos del almacenamiento.</td><td><code>supabase/schemas/04_triggers.sql:63-71</code><br><code>supabase/schemas/01_tables.sql:167-168</code></td><td><em>backend compartido sin cambios</em></td><td>rule-tests/db/deals.attachments.db.spec.ts › R-DEALS-61 changing the attachments of a deal note, deleting the note, or deleting its deal removes the stored files</td><td>preservada</td></tr>
+<tr><td><strong>R-DEALS-62</strong></td><td>La limpieza de adjuntos solo se lanza si la petición que modificó la nota trae cabecera de autorización; sin ella (p. ej. SQL directo sin sesión) los archivos no se borran.</td><td><code>supabase/schemas/02_functions.sql:15-27</code></td><td><em>backend compartido sin cambios</em></td><td>rule-tests/db/deals.attachments.db.spec.ts › R-DEALS-62 a note deleted without an authorization header (direct SQL) keeps its files in storage</td><td>preservada</td></tr>
+<tr><td><strong>R-DEALS-63</strong></td><td>La función de borrado de adjuntos solo elimina un archivo si ningún registro lo sigue referenciando (notas de contacto, notas de deal, logos de empresas, avatares, configuración); un archivo compartido se conserva.</td><td><code>supabase/functions/delete_note_attachments/index.ts:66-101</code><br><code>supabase/functions/delete_note_attachments/index.ts:86-91</code></td><td><em>backend compartido sin cambios</em></td><td>rule-tests/db/deals.attachments.db.spec.ts › R-DEALS-63 a stored file is deleted only when no record references it any more</td><td>preservada</td></tr>
+<tr><td><strong>R-DEALS-64</strong></td><td>Antes de guardar una nota de deal con Supabase, sus adjuntos se suben al almacenamiento y se sustituyen por la referencia subida.</td><td><code>src/components/atomic-crm/providers/supabase/dataProvider.ts:327-337</code></td><td><code>apps/angular/src/app/deals/deal-notes-api.service.ts:56-64</code><br><code>apps/angular/src/app/deals/deal-note-create.component.ts:124</code></td><td>rule-tests/ui/deals.show.spec.ts › R-DEALS-64 files attached to a deal note are uploaded to storage and the note keeps the uploaded reference</td><td>preservada</td></tr>
+<tr><td><strong>R-DEALS-65</strong></td><td>En la emulación FakeRest, el único tratamiento de los adjuntos de deal_notes al guardar es completar el campo type (tipo MIME) a partir del archivo y convertir attachments ausente en []; no se suben a ningún almacenamiento y no se emula la limpieza de adjuntos al editar o borrar notas.</td><td><code>src/components/atomic-crm/providers/fakerest/dataProvider.ts:135-145</code><br><code>src/components/atomic-crm/providers/fakerest/dataProvider.ts:696-699</code></td><td><em>sin equivalente: Angular no tiene proveedor de demo</em></td><td>rule-tests/unit/deals.fakerest.test.ts › R-DEALS-65 a deal note attachment gets its MIME type from the file and no attachment becomes an empty list; R-DEALS-65 deleting a deal note does not touch any attachment storage</td><td>fuera de alcance (decisión del usuario, 2026-12-11)</td></tr>
+<tr><td><strong>R-DEALS-66</strong></td><td>La creación de un deal genera en el registro de actividad una entrada 'deal.created' (id 'deal.&lt;id&gt;.created') con la fecha created_at del deal, su empresa y su responsable.</td><td><code>supabase/schemas/03_views.sql:47-58</code><br><code>src/components/atomic-crm/providers/commons/activity.ts:166-173</code></td><td><em>backend compartido sin cambios</em></td><td>rule-tests/db/deals.db.spec.ts › R-DEALS-66 creating a deal adds a deal.created entry to the activity log with its date, company and owner</td><td>preservada</td></tr>
+<tr><td><strong>R-DEALS-67</strong></td><td>Cada nota de deal genera una entrada 'dealNote.created' (id 'dealNote.&lt;id&gt;.created') con la fecha de la nota y el responsable de la nota. En la vista SQL de Supabase la entrada lleva el company_id del deal; en FakeRest la entrada no lleva company_id (el filtro por empresa se hace a través de los deal_id).</td><td><code>supabase/schemas/03_views.sql:59-72</code><br><code>src/components/atomic-crm/providers/commons/activity.ts:150-155</code><br><code>src/components/atomic-crm/providers/commons/activity.ts:175-181</code></td><td><em>backend compartido sin cambios</em></td><td>rule-tests/db/deals.db.spec.ts › R-DEALS-67 every deal note adds a dealNote.created entry with the note date, the note's owner and the deal's company</td><td>preservada</td></tr>
+<tr><td><strong>R-DEALS-68</strong></td><td>El registro de actividad de deals solo contiene eventos de creación (deal y nota): los cambios de etapa, ediciones y archivados no generan entradas.</td><td><code>supabase/schemas/03_views.sql:47-72</code><br><code>src/components/atomic-crm/providers/commons/activity.ts:136-184</code></td><td><em>backend compartido sin cambios</em></td><td>rule-tests/db/deals.db.spec.ts › R-DEALS-68 stage changes, edits and archiving of a deal add no entry to the activity log</td><td>preservada</td></tr>
+<tr><td><strong>R-DEALS-69</strong></td><td>En FakeRest, el registro de actividad toma como máximo los 250 deals más recientes y las 250 notas de deal más recientes, filtra las notas por empresa solo mediante deal_id de esos deals, y recorta el registro total a 250 entradas antes de paginar; la vista SQL activity_log de Supabase no tiene esos límites (se pagina directamente).</td><td><code>src/components/atomic-crm/providers/commons/activity.ts:55-56</code><br><code>src/components/atomic-crm/providers/commons/activity.ts:140-164</code><br><code>src/components/atomic-crm/providers/fakerest/dataProvider.ts:193-203</code><br><code>src/components/atomic-crm/providers/supabase/dataProvider.ts:64-79</code></td><td><em>sin equivalente: Angular no tiene proveedor de demo</em></td><td>rule-tests/unit/deals.fakerest.test.ts › R-DEALS-69 the activity log keeps at most the 250 most recent entries; R-DEALS-69 filtered by company, deal notes are found only through the 250 most recent deals of that company</td><td>fuera de alcance (decisión del usuario, 2026-12-11)</td></tr>
+<tr><td><strong>R-DEALS-70</strong></td><td>nb_deals de companies_summary es el número de deals distintos de la empresa, calculado dinámicamente por la vista; la ficha de empresa solo muestra la pestaña de deals si nb_deals es mayor que 0.</td><td><code>supabase/schemas/03_views.sql:95-98</code><br><code>src/components/atomic-crm/companies/CompanyShow.tsx:138-141</code><br><code>src/components/atomic-crm/companies/CompanyShow.tsx:176-179</code></td><td><code>apps/angular/src/app/companies/company-show-page.component.ts:34</code></td><td>rule-tests/db/deals.db.spec.ts + rule-tests/ui/deals.show.spec.ts › R-DEALS-70 nb_deals in companies_summary is calculated by the view and follows a deal that changes company; R-DEALS-70 the company page offers the deals tab only when the company has deals</td><td>preservada</td></tr>
+<tr><td><strong>R-DEALS-71</strong></td><td>En FakeRest nb_deals es un campo almacenado que se incrementa al crear un deal y se decrementa al eliminarlo; no se recalcula si un deal cambia de empresa, a diferencia de la vista de Supabase.</td><td><code>src/components/atomic-crm/providers/fakerest/dataProvider.ts:643-649</code><br><code>src/components/atomic-crm/providers/fakerest/dataProvider.ts:659-665</code><br><code>src/components/atomic-crm/providers/fakerest/dataProvider.ts:650-658</code></td><td><em>sin equivalente: Angular no tiene proveedor de demo</em></td><td>rule-tests/unit/deals.fakerest.test.ts › R-DEALS-71 nb_deals goes up when a deal is created and down when it is deleted, but is not recalculated when the deal changes company</td><td>fuera de alcance (decisión del usuario, 2026-12-11)</td></tr>
+<tr><td><strong>R-DEALS-72</strong></td><td>En FakeRest created_at y updated_at de un deal los fija el cliente al crear y updated_at se renueva en cada actualización; en Supabase created_at y updated_at tienen valor por defecto now() pero no hay trigger que renueve updated_at al editar.</td><td><code>src/components/atomic-crm/providers/fakerest/dataProvider.ts:632-658</code><br><code>supabase/schemas/01_tables.sql:75-76</code><br><code>supabase/schemas/04_triggers.sql:6-85</code></td><td><em>backend compartido sin cambios</em></td><td>rule-tests/db/deals.db.spec.ts › R-DEALS-72 created_at and updated_at default to now and updated_at is not renewed when a deal is edited</td><td>preservada</td></tr>
+<tr><td><strong>R-DEALS-73</strong></td><td>Los filtros de deals usan la sintaxis de ra-data-postgrest (archived_at@is, archived_at@not.is, categories@ov) y FakeRest los traduce a eq, neq e inc_any respectivamente.</td><td><code>src/components/atomic-crm/providers/fakerest/internal/transformFilter.ts:26-34</code><br><code>src/components/atomic-crm/providers/fakerest/internal/transformFilter.ts:48-52</code><br><code>src/components/atomic-crm/deals/DealList.tsx:51-64</code><br><code>src/components/atomic-crm/deals/DealList.tsx:84</code><br><code>src/components/atomic-crm/deals/DealArchivedList.tsx:26</code></td><td><em>sin equivalente: Angular no tiene proveedor de demo</em></td><td>rule-tests/unit/deals.fakerest.test.ts › FakeRest data provider, deal rules R-DEALS-73 deal filters use the PostgREST syntax archived_at@is null lists the active deals; FakeRest data provider, deal rules R-DEALS-73 deal filters use the PostgREST syntax archived_at@not.is null lists the archived deals; FakeRest data provider, deal rules R-DEALS-73 deal filters use the PostgREST syntax categories@ov lists the deals having any of the given categories</td><td>fuera de alcance (decisión del usuario, 2026-12-11)</td></tr>
+<tr><td><strong>R-DEALS-74</strong></td><td>El filtro de categorías de la lista muestra los deals que tienen cualquiera de las categorías seleccionadas (solapamiento), no todas.</td><td><code>src/components/atomic-crm/deals/DealList.tsx:54-68</code></td><td><code>apps/angular/src/app/deals/deals-api.service.ts:255-258</code></td><td>rule-tests/ui/deals.list.spec.ts › R-DEALS-74 the category filter lists the deals that have any of the selected categories</td><td>preservada</td></tr>
+<tr><td><strong>R-DEALS-75</strong></td><td>En Supabase, la búsqueda de texto de deals divide el texto en palabras y busca cada palabra por separado con ilike en nombre y descripción (OR de todas las palabras), y además incluye los deals con alguna categoría cuyo valor o etiqueta configurada (o las categorías por defecto si no hay configuración) contiene, sin distinguir mayúsculas, alguna de las palabras buscadas.</td><td><code>src/components/atomic-crm/providers/supabase/dataProvider.ts:397-405</code><br><code>src/components/atomic-crm/providers/supabase/searchDealCategories.ts:6-37</code><br><code>src/components/atomic-crm/providers/supabase/dataProvider.ts:431-459</code></td><td><code>apps/angular/src/app/deals/deal-search.ts:20-45</code></td><td>rule-tests/ui/deals.list.spec.ts › R-DEALS-75 the text search matches name and description, and also categories by value or label, ignoring case</td><td>preservada</td></tr>
+<tr><td><strong>R-DEALS-76</strong></td><td>La importación de deals no valida el nombre en el cliente: una fila sin nombre la rechaza la base de datos (name NOT NULL) y se cuenta como fallida sin impedir el resto de filas (en FakeRest se crearía sin nombre). Las columnas desconocidas se ignoran y las ausentes quedan vacías, salvo stage (primera etapa), contact_ids ([]), index, sales_id y fechas de creación, que se rellenan.</td><td><code>src/components/atomic-crm/dataImport/useDealImport.ts:35-39</code><br><code>src/components/atomic-crm/dataImport/useDealImport.ts:71</code><br><code>src/components/atomic-crm/dataImport/createEachRow.ts:10-21</code><br><code>supabase/schemas/01_tables.sql:68</code></td><td><code>apps/angular/src/app/deals/import/deal-import.service.ts:56-74</code></td><td>rule-tests/ui/deals.import.spec.ts › R-DEALS-76 a row without a name fails alone, unknown columns are ignored and missing ones get their defaults</td><td>preservada</td></tr>
+<tr><td><strong>R-DEALS-77</strong></td><td>En la importación la etapa puede darse por valor o por etiqueta (sin distinguir mayúsculas); si falta o no coincide con ninguna etapa configurada se usa la primera etapa configurada.</td><td><code>src/components/atomic-crm/dataImport/useDealImport.ts:52-54</code><br><code>src/components/atomic-crm/dataImport/parseCell.ts:53-69</code><br><code>src/components/atomic-crm/dataImport/DataImportButton.test.tsx:196-230</code></td><td><code>apps/angular/src/app/deals/import/deal-import.service.ts:45</code><br><code>apps/angular/src/app/deals/import/parse-cell.ts:63-72</code></td><td>rule-tests/ui/deals.import.spec.ts › R-DEALS-77 the stage is taken by value or by label ignoring case, and defaults to the first stage</td><td>preservada</td></tr>
+<tr><td><strong>R-DEALS-78</strong></td><td>En la importación las categorías se separan por ',' o ';', se aceptan por valor o etiqueta y las desconocidas se descartan.</td><td><code>src/components/atomic-crm/dataImport/parseCell.ts:71-81</code><br><code>src/components/atomic-crm/dataImport/useDealImport.ts:76</code></td><td><code>apps/angular/src/app/deals/import/parse-cell.ts:75-82</code></td><td>rule-tests/ui/deals.import.spec.ts › R-DEALS-78 categories are split on commas and semicolons, accepted by value or label, and unknown ones are dropped</td><td>preservada</td></tr>
+<tr><td><strong>R-DEALS-79</strong></td><td>En la importación la empresa se identifica por nombre exacto (recortado, distinguiendo mayúsculas): se reutiliza la existente (si hay varias con ese nombre, la de menor id) y las desconocidas se crean una sola vez aunque aparezcan en varias filas.</td><td><code>src/components/atomic-crm/dataImport/useDealImport.ts:35-39</code><br><code>src/components/atomic-crm/dataImport/useDealImport.ts:57-61</code><br><code>src/components/atomic-crm/dataImport/fetchRecordsWithCache.ts:15-56</code><br><code>src/components/atomic-crm/dataImport/DataImportButton.test.tsx:196-230</code></td><td><code>apps/angular/src/app/deals/import/company-resolver.service.ts:33-80</code></td><td>rule-tests/ui/deals.import.spec.ts › R-DEALS-79 companies are matched by trimmed exact name, the lowest id wins and unknown ones are created once</td><td>preservada</td></tr>
+<tr><td><strong>R-DEALS-80</strong></td><td>En la importación el importe se redondea al entero más cercano y un valor vacío o no numérico se deja vacío.</td><td><code>src/components/atomic-crm/dataImport/parseCell.ts:11-27</code><br><code>src/components/atomic-crm/dataImport/useDealImport.ts:79-80</code></td><td><code>apps/angular/src/app/deals/import/parse-cell.ts:31-34</code></td><td>rule-tests/ui/deals.import.spec.ts › R-DEALS-80 the amount is rounded to the nearest integer and an empty or non numeric one is left empty</td><td>preservada</td></tr>
+<tr><td><strong>R-DEALS-81</strong></td><td>En la importación la fecha de cierre solo se acepta si es YYYY-MM-DD, existe en el calendario y está dentro del rango permitido; en caso contrario se descarta la fecha pero el deal se crea.</td><td><code>src/components/atomic-crm/dataImport/useDealImport.ts:17-26</code><br><code>src/components/atomic-crm/dataImport/parseCell.ts:29-51</code><br><code>src/components/atomic-crm/dataImport/DataImportButton.test.tsx:232-243</code></td><td><code>apps/angular/src/app/deals/import/parse-cell.ts:41-57</code></td><td>rule-tests/ui/deals.import.spec.ts › R-DEALS-81 the closing date is kept only when it is a real YYYY-MM-DD date in the allowed range, and the deal is created anyway</td><td>preservada</td></tr>
+<tr><td><strong>R-DEALS-82</strong></td><td>Los deals importados se añaden al final de su etapa: reciben index consecutivos a partir del mayor index existente en esa etapa (incluidos los archivados) más 1, o 0 si está vacía, respetando el orden de las filas del CSV. Los deals con index NULL se ignoran al calcular el mayor index: con un deal en NULL y otro en 9, los importados reciben 10 y 11; si todos los deals de la etapa tienen index NULL, la numeración arranca en 0.</td><td><code>src/components/atomic-crm/dataImport/useDealImport.ts:95-142</code><br><code>src/components/atomic-crm/providers/supabase/dataProvider.ts:33</code><br><code>src/components/atomic-crm/dataImport/DataImportButton.test.tsx:246-276</code><br><code>supabase/schemas/01_tables.sql:80</code></td><td><code>apps/angular/src/app/deals/import/deal-import.service.ts:82-100</code><br><code>apps/angular/src/app/deals/deals-api.service.ts:129-138</code></td><td>rule-tests/ui/deals.import.spec.ts › R-DEALS-82 imported deals are appended at the end of their stage, in CSV order, counting archived deals; R-DEALS-82 parity: when a deal of the stage has a NULL index, numbering still continues after the highest non-null index</td><td>preservada</td></tr>
+<tr><td><strong>R-DEALS-83</strong></td><td>Los deals importados se asignan al usuario que importa, sin contactos vinculados (contact_ids vacío) y con created_at y updated_at iguales al momento de la importación.</td><td><code>src/components/atomic-crm/dataImport/useDealImport.ts:66-86</code></td><td><code>apps/angular/src/app/deals/import/deal-import.service.ts:55-71</code></td><td>rule-tests/ui/deals.import.spec.ts › R-DEALS-83 imported deals belong to the importing user, have no contacts and share one creation and update time</td><td>preservada</td></tr>
+<tr><td><strong>R-DEALS-84</strong></td><td>La exportación de deals usa el exportador por defecto del framework, sin exportador propio de deals ni enriquecimiento de empresa, contactos o responsable; exporta los registros de la lista según los filtros activos, por lo que excluye los archivados.</td><td><code>src/components/atomic-crm/deals/DealList.tsx:84</code><br><code>src/components/atomic-crm/deals/DealList.tsx:131</code><br><code>src/components/admin/export-button.tsx:65</code></td><td><code>apps/angular/src/app/deals/deals-export.ts:22-29</code><br><code>apps/angular/src/app/deals/deals-board.store.ts:42-44</code></td><td>rule-tests/ui/deals.list.spec.ts › R-DEALS-84 the export is the framework's default CSV of the listed deals: raw columns, archived deals excluded</td><td>preservada</td></tr>
+<tr><td><strong>R-DEALS-85</strong></td><td>El tablero de deals no pagina: carga como máximo 100 deals no archivados, y los que superen ese límite no aparecen en el tablero.</td><td><code>src/components/atomic-crm/deals/DealList.tsx:83</code><br><code>src/components/atomic-crm/deals/DealList.tsx:89</code></td><td><code>apps/angular/src/app/deals/deals-api.service.ts:34</code><br><code>apps/angular/src/app/deals/deals-api.service.ts:76-80</code></td><td>rule-tests/ui/deals.board.spec.ts › R-DEALS-85 the board does not paginate: it shows at most 100 non-archived deals</td><td>preservada</td></tr>
+<tr><td><strong>R-DEALS-86</strong></td><td>Si no hay deals no archivados y no hay filtros activos se muestra el estado vacío en lugar del tablero (manteniendo la lista de archivados). Ese estado ofrece crear o importar deals solo si existe al menos un contacto; sin contactos solo invita a crear el primer contacto.</td><td><code>src/components/atomic-crm/deals/DealList.tsx:102-114</code><br><code>src/components/atomic-crm/deals/DealEmpty.tsx:19-70</code></td><td><code>apps/angular/src/app/deals/deals-page.component.ts:29-36</code><br><code>apps/angular/src/app/deals/deals-page.component.ts:48-51</code><br><code>apps/angular/src/app/deals/deal-empty.component.ts:17-39</code></td><td>rule-tests/ui/deals.list.spec.ts › R-DEALS-86 with no deals and no filters the board is replaced by an empty state that offers to create or import deals when contacts exist; R-DEALS-86 without contacts the empty state only invites to create the first contact; R-DEALS-86 the empty state keeps the list of archived deals reachable</td><td>preservada</td></tr>
+<tr><td><strong>R-DEALS-87</strong></td><td>El ejemplo de la herramienta MCP 'mutate' usa la etapa 'won-deal', que no existe en la configuración por defecto (la etapa ganada es 'won'); ejecutarlo guardaría una etapa no configurada, que la base de datos acepta y el tablero mostraría en la primera columna.</td><td><code>supabase/functions/mcp/index.ts:370</code><br><code>src/components/atomic-crm/root/defaultConfiguration.ts:33</code><br><code>supabase/schemas/01_tables.sql:72</code><br><code>src/components/atomic-crm/deals/stages.ts:13-16</code></td><td><em>backend compartido sin cambios</em></td><td>rule-tests/db/deals.db.spec.ts › R-DEALS-87 the database accepts a stage that is not configured, such as the MCP example 'won-deal'</td><td>preservada</td></tr>
+<tr><td><strong>R-DEALS-88</strong></td><td>Eliminar un deal no renumera el index de los demás deals de su etapa, por lo que la numeración puede tener huecos.</td><td><code>src/components/atomic-crm/deals/DealEdit.tsx:78</code><br><code>src/components/atomic-crm/deals/DealShow.tsx:82</code></td><td><em>backend compartido sin cambios</em></td><td>rule-tests/db/deals.db.spec.ts › R-DEALS-88 deleting a deal does not renumber the index of the other deals of its stage</td><td>preservada</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h2>Defectos encontrados en el original</h2>
+      <ul>
+        <li>
+          <strong>R-DEALS-52</strong>
+          (<code>supabase/functions/merge_contacts/index.ts:132</code>): al
+          fusionar contactos, node-postgres devuelve los elementos
+          <code>bigint[]</code> de <code>contact_ids</code> como texto, así que
+          <code>id !== loserId</code> nunca coincide: el perdedor no se elimina
+          de los deals y el ganador puede quedar duplicado (<code
+            >[winner, loser]</code
+          >
+          → <code>[winner, loser, winner]</code>). La función SQL
+          <code>merge_contacts</code> sí lo hace bien, pero el frontend no la
+          usa. Se conserva por paridad, como eligió el usuario: Angular llamará
+          a la misma Edge Function cuando se migre la fusión de contactos.
+        </li>
+      </ul>
+
+      <h2>Reglas difíciles de preservar y por qué</h2>
+      <ul>
+        <li>
+          <strong>R-DEALS-58, 65, 69, 71, 73</strong>: describen la emulación
+          FakeRest de React (reasignación al borrar un vendedor, adjuntos sin
+          subir, límites del registro de actividad,
+          <code>nb_deals</code> almacenado, traducción de filtros). Angular no
+          tiene modo demo, así que no hay nada que probar en la versión migrada.
+          La parte Supabase de R-DEALS-73 (<code>archived_at@is</code>,
+          <code>categories@ov</code>) está en
+          <code>deals-api.service.ts</code> y las pruebas del tablero y de
+          archivados la ejercitan de forma indirecta. La parte Supabase de
+          R-DEALS-69 no tiene prueba.
+        </li>
+        <li>
+          <strong>R-DEALS-04 a 07, 10 a 14, 28, 29</strong>: la reordenación de
+          posiciones (arrastrar, crear y desarchivar) tenía que reproducir
+          exactamente los índices de React, incluido que un deal desarchivado
+          queda arriba aunque un comentario de React diga lo contrario. Se
+          portaron como planificadores puros con pruebas unitarias, y el
+          arrastre por teclado imita <code>@hello-pangea/dnd</code>.
+        </li>
+        <li>
+          <strong>R-DEALS-42 / 43</strong>: la marca 'Past' compara la fecha de
+          cierre como medianoche UTC. Las pruebas fijan zonas horarias al oeste
+          y al este de UTC.
+        </li>
+        <li>
+          <strong>R-DEALS-76 a 83</strong>: la importación CSV depende del
+          tipado de papaparse, por eso se fijó la misma versión que React
+          (5.7.0). La plantilla de ejemplo es idéntica byte a byte.
+        </li>
+        <li>
+          <strong
+            >R-DEALS-03, 19, 31-33, 41, 50-52, 54, 57, 61-63, 66-68, 72, 87,
+            88</strong
+          >: viven en el backend compartido (triggers, vistas, RLS,
+          almacenamiento, Edge Functions). Se preservan porque Angular usa la
+          misma base con la clave publicable y la sesión del usuario. Las juzgan
+          las pruebas <code>db</code> (26/26).
+        </li>
+      </ul>
+
+      <h2>Divergencias que ninguna prueba detecta</h2>
+      <ul>
+        <li>
+          <strong>R-DEALS-18</strong>: la prueba solo comprueba que el panel no
+          muestra el widget <code>DealsPipeline</code>. En React su lógica es
+          código muerto, así que no se porta ni se prueba.
+        </li>
+        <li>
+          <strong>R-DEALS-60</strong>: Angular no repite el
+          <code>update("deals")</code> sobrante que React lanza al crear una
+          nota. En ninguna de las dos versiones cambian campos de negocio.
+        </li>
+        <li>
+          Gestión de errores añadida donde el plan no decía nada: si falla una
+          reordenación, un borrado o una recarga, Angular muestra un toast y
+          recarga, o vuelve a mostrar el deal. El gráfico del panel se oculta si
+          su consulta falla. La ficha de empresa queda vacía si falla su
+          resumen. Ajustes no valida los valores en uso si no pudo cargar los
+          deals.
+        </li>
+        <li>
+          La caché de empresas de la importación se vacía al cambiar de usuario,
+          no al cerrar sesión.
+        </li>
+        <li>
+          El panel pasa a dos columnas en escritorio (gráfico a la izquierda,
+          tareas a la derecha). Las pruebas de tasks siguen aprobando.
+        </li>
+      </ul>
+
+      <h2>Pasos que necesitaron reintento</h2>
+      <ul>
+        <li>
+          Ningún paso quedó <code>blocked</code> ni volvió al planificador, y
+          ninguna prueba necesitó rondas de corrección: la ejecución completa
+          contra Angular aprobó a la primera.
+        </li>
+        <li>
+          Paso 13: el cargador progresivo de notas pedía la segunda página al
+          instante, porque el observador disparaba antes de pintarse la primera.
+          Se corrigió dentro del mismo paso.
+        </li>
+        <li>
+          Paso 20: el control del plan (<code
+            >tsc -p rule-tests/tsconfig.json</code
+          >) no se pudo ejecutar porque ese fichero no existe. En su lugar,
+          <code>playwright --list</code> cargó el adaptador sin errores (192
+          pruebas).
+        </li>
+        <li>
+          El paquete inicial supera el presupuesto de <code>ng build</code> (756
+          kB frente a 500 kB). Es un aviso, no un error, y no se tocó.
+        </li>
+      </ul>
+
+      <h2>Coste</h2>
+      <p>
+        <code>npx spec-archaeologist costs</code> no está disponible (404 en
+        npm), así que los datos salen de <code>metrics/costs.jsonl</code>. Son
+        los tokens por agente y modelo de la migración de deals desde el
+        7-12-2026 (6 sesiones). La sesión principal de cierre todavía no estaba
+        registrada al escribir esto.
+      </p>
+      <div class="table">
+        <table>
+          <thead>
+            <tr>
+              <th>Agente</th>
+              <th>Modelo</th>
+              <th class="num">Ejecuciones</th>
+              <th class="num">Entrada</th>
+              <th class="num">Salida</th>
+              <th class="num">Escritura de caché</th>
+              <th class="num">Lectura de caché</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>rule-tester</td>
+              <td>claude-sonnet-5-5</td>
+              <td class="num">5</td>
+              <td class="num">356</td>
+              <td class="num">212.444</td>
+              <td class="num">1.094.972</td>
+              <td class="num">24.470.296</td>
+            </tr>
+            <tr>
+              <td>migration-planner</td>
+              <td>claude-opus-5-5</td>
+              <td class="num">1</td>
+              <td class="num">136</td>
+              <td class="num">126.530</td>
+              <td class="num">397.144</td>
+              <td class="num">12.501.478</td>
+            </tr>
+            <tr>
+              <td>migration-implementer</td>
+              <td>claude-haiku-5-5</td>
+              <td class="num">6</td>
+              <td class="num">406</td>
+              <td class="num">262.069</td>
+              <td class="num">789.847</td>
+              <td class="num">21.356.100</td>
+            </tr>
+            <tr>
+              <td>verifier</td>
+              <td>claude-opus-5-5</td>
+              <td class="num">1</td>
+              <td class="num">120</td>
+              <td class="num">26.734</td>
+              <td class="num">328.862</td>
+              <td class="num">5.297.617</td>
+            </tr>
+            <tr>
+              <td>main</td>
+              <td>claude-opus-5-5</td>
+              <td class="num">4</td>
+              <td class="num">178</td>
+              <td class="num">32.311</td>
+              <td class="num">274.587</td>
+              <td class="num">5.236.295</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </main>
+  </body>
+</html>

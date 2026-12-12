@@ -4,8 +4,20 @@
       "id": "R-TASKS-01",
       "module": "tasks",
       "statement": "El texto y el tipo son obligatorios en el formulario de tarea; si la tarea se crea sin contacto preseleccionado, también es obligatorio elegir un contacto. La fecha de vencimiento siempre tiene valor: por defecto es el momento en que se abre el formulario y, si se borra el campo, se conserva el último valor válido.",
-      "original": ["src/components/atomic-crm/tasks/TaskFormContent.tsx:19-28", "src/components/atomic-crm/tasks/TaskFormContent.tsx:29-39", "src/components/atomic-crm/tasks/TaskFormContent.tsx:42-55"],
-      "migrated": ["apps/angular/src/app/tasks/task-form.component.ts:57-61", "apps/angular/src/app/tasks/task-form.component.ts:75-79", "apps/angular/src/app/tasks/task-form.component.ts:81-91", "apps/angular/src/app/tasks/task-form.component.html:5-7", "apps/angular/src/app/tasks/task-form.component.html:10-17", "apps/angular/src/app/tasks/task-form.component.html:36-38", "apps/angular/src/app/dashboard/tasks-panel.component.ts:35-37"],
+      "original": [
+        "src/components/atomic-crm/tasks/TaskFormContent.tsx:19-28",
+        "src/components/atomic-crm/tasks/TaskFormContent.tsx:29-39",
+        "src/components/atomic-crm/tasks/TaskFormContent.tsx:42-55"
+      ],
+      "migrated": [
+        "apps/angular/src/app/tasks/task-form.component.ts:57-61",
+        "apps/angular/src/app/tasks/task-form.component.ts:75-79",
+        "apps/angular/src/app/tasks/task-form.component.ts:81-91",
+        "apps/angular/src/app/tasks/task-form.component.html:5-7",
+        "apps/angular/src/app/tasks/task-form.component.html:10-17",
+        "apps/angular/src/app/tasks/task-form.component.html:36-38",
+        "apps/angular/src/app/dashboard/tasks-panel.component.ts:35-37"
+      ],
       "test": "rule-tests/ui/tasks.form.spec.ts › R-TASKS-01 an empty description is refused by the task form; R-TASKS-01 a cleared due date keeps the last valid value and the task is saved; R-TASKS-01 a task created without a preselected contact requires choosing one",
       "status": "preserved",
       "note": "Divergencia no cubierta por test: al editar una tarea con due_date nulo (solo posible vía BD/MCP), React deja el campo vacío y su required() bloquea el guardado; Angular lo rellena con 'ahora' (task-edit-dialog.component.ts:34) y guarda. Coincide con el enunciado ajustado ('siempre tiene valor') pero no con el comportamiento observado del original en ese caso límite."
@@ -14,8 +26,19 @@
       "id": "R-TASKS-02",
       "module": "tasks",
       "statement": "Una tarea nueva se inicializa con tipo 'none', fecha de vencimiento igual al momento en que se abre el formulario y responsable (sales_id) igual al usuario autenticado.",
-      "original": ["src/components/atomic-crm/tasks/AddTask.tsx:49-52", "src/components/atomic-crm/tasks/AddTask.tsx:110-117", "src/components/atomic-crm/tasks/TaskCreateSheet.tsx:44-49", "src/components/atomic-crm/tasks/TaskCreateSheet.tsx:88-93", "src/components/atomic-crm/tasks/TaskFormContent.tsx:53"],
-      "migrated": ["apps/angular/src/app/tasks/task-create-dialog.component.ts:47-54", "apps/angular/src/app/tasks/task-create-dialog.component.ts:58-68", "apps/angular/src/app/tasks/task-form.component.ts:24", "apps/angular/src/app/tasks/task-form.component.ts:67"],
+      "original": [
+        "src/components/atomic-crm/tasks/AddTask.tsx:49-52",
+        "src/components/atomic-crm/tasks/AddTask.tsx:110-117",
+        "src/components/atomic-crm/tasks/TaskCreateSheet.tsx:44-49",
+        "src/components/atomic-crm/tasks/TaskCreateSheet.tsx:88-93",
+        "src/components/atomic-crm/tasks/TaskFormContent.tsx:53"
+      ],
+      "migrated": [
+        "apps/angular/src/app/tasks/task-create-dialog.component.ts:47-54",
+        "apps/angular/src/app/tasks/task-create-dialog.component.ts:58-68",
+        "apps/angular/src/app/tasks/task-form.component.ts:24",
+        "apps/angular/src/app/tasks/task-form.component.ts:67"
+      ],
       "test": "rule-tests/ui/tasks.form.spec.ts › R-TASKS-02 a new task starts with type none, due now and assigned to the signed-in user",
       "status": "preserved"
     },
@@ -23,7 +46,10 @@
       "id": "R-TASKS-03",
       "module": "tasks",
       "statement": "Si una tarea se inserta en la base de datos sin sales_id, se asigna automáticamente al vendedor asociado al usuario autenticado.",
-      "original": ["supabase/schemas/04_triggers.sql:27-29", "supabase/schemas/02_functions.sql:483-493"],
+      "original": [
+        "supabase/schemas/04_triggers.sql:27-29",
+        "supabase/schemas/02_functions.sql:483-493"
+      ],
       "migrated": [],
       "test": "rule-tests/db/tasks.db.spec.ts › R-TASKS-03 a task inserted without sales_id is assigned to the authenticated user's salesperson",
       "status": "preserved",
@@ -33,8 +59,16 @@
       "id": "R-TASKS-04",
       "module": "tasks",
       "statement": "Al crear una tarea desde la interfaz (AddTask en escritorio o TaskCreateSheet en móvil/ficha de contacto), tras guardarla se actualiza en una segunda petición el last_seen del contacto con la fecha y hora actuales del cliente. No existe trigger en la base de datos para esto: una tarea creada por otra vía (p. ej. la herramienta mutate del servidor MCP) no actualiza last_seen.",
-      "original": ["src/components/atomic-crm/tasks/AddTask.tsx:55-69", "src/components/atomic-crm/tasks/TaskCreateSheet.tsx:53-73", "supabase/schemas/04_triggers.sql:27-29", "supabase/functions/mcp/index.ts:347-371"],
-      "migrated": ["apps/angular/src/app/tasks/task-create-dialog.component.ts:63-71", "apps/angular/src/app/tasks/tasks-api.service.ts:63-70"],
+      "original": [
+        "src/components/atomic-crm/tasks/AddTask.tsx:55-69",
+        "src/components/atomic-crm/tasks/TaskCreateSheet.tsx:53-73",
+        "supabase/schemas/04_triggers.sql:27-29",
+        "supabase/functions/mcp/index.ts:347-371"
+      ],
+      "migrated": [
+        "apps/angular/src/app/tasks/task-create-dialog.component.ts:63-71",
+        "apps/angular/src/app/tasks/tasks-api.service.ts:63-70"
+      ],
       "test": "rule-tests/db/tasks.db.spec.ts › R-TASKS-04 a task created outside the UI does not touch the contact's last_seen; rule-tests/ui/tasks.form.spec.ts › R-TASKS-04 creating a task from the form sets the contact's last_seen to the client's current time",
       "status": "preserved"
     },
@@ -42,7 +76,10 @@
       "id": "R-TASKS-05",
       "module": "tasks",
       "statement": "Toda tarea pertenece a un contacto (contact_id obligatorio) y, al eliminar un contacto, sus tareas se eliminan en cascada.",
-      "original": ["supabase/schemas/01_tables.sql:116-120", "supabase/schemas/01_tables.sql:176-177"],
+      "original": [
+        "supabase/schemas/01_tables.sql:116-120",
+        "supabase/schemas/01_tables.sql:176-177"
+      ],
       "migrated": [],
       "test": "rule-tests/db/tasks.db.spec.ts › R-TASKS-05 a task requires a contact and is deleted with its contact",
       "status": "preserved",
@@ -52,8 +89,14 @@
       "id": "R-TASKS-06",
       "module": "tasks",
       "statement": "Marcar la casilla de una tarea la completa registrando done_date con la fecha y hora actuales; desmarcarla vuelve done_date a nulo. En móvil, pulsar la fila equivale a marcar la casilla.",
-      "original": ["src/components/atomic-crm/tasks/Task.tsx:66-74", "src/components/atomic-crm/tasks/Task.tsx:94-104"],
-      "migrated": ["apps/angular/src/app/tasks/task-item.component.ts:43-53", "apps/angular/src/app/tasks/task-item.component.html:2-11"],
+      "original": [
+        "src/components/atomic-crm/tasks/Task.tsx:66-74",
+        "src/components/atomic-crm/tasks/Task.tsx:94-104"
+      ],
+      "migrated": [
+        "apps/angular/src/app/tasks/task-item.component.ts:43-53",
+        "apps/angular/src/app/tasks/task-item.component.html:2-11"
+      ],
       "test": "rule-tests/ui/tasks.actions.spec.ts › R-TASKS-06 ticking a task records done_date as now and unticking clears it",
       "status": "preserved"
     },
@@ -61,8 +104,15 @@
       "id": "R-TASKS-07",
       "module": "tasks",
       "statement": "Una tarea se considera completada cuando done_date no es nulo; las tareas completadas se muestran tachadas.",
-      "original": ["src/components/atomic-crm/tasks/tasksPredicate.ts:15", "src/components/atomic-crm/tasks/Task.tsx:105"],
-      "migrated": ["apps/angular/src/app/tasks/task-predicates.ts:21-23", "apps/angular/src/app/tasks/task-item.component.html:14", "apps/angular/src/app/tasks/task-item.component.css:56-58"],
+      "original": [
+        "src/components/atomic-crm/tasks/tasksPredicate.ts:15",
+        "src/components/atomic-crm/tasks/Task.tsx:105"
+      ],
+      "migrated": [
+        "apps/angular/src/app/tasks/task-predicates.ts:21-23",
+        "apps/angular/src/app/tasks/task-item.component.html:14",
+        "apps/angular/src/app/tasks/task-item.component.css:56-58"
+      ],
       "test": "rule-tests/ui/tasks.lists.spec.ts › R-TASKS-07 completed tasks are drawn struck through and pending ones are not",
       "status": "preserved",
       "note": "Diferencia visual menor: React tacha todo el bloque (texto y línea 'due ...'); Angular solo tacha .task-text. El texto de la tarea sí aparece tachado."
@@ -71,8 +121,17 @@
       "id": "R-TASKS-08",
       "module": "tasks",
       "statement": "Las listas cargan todas las tareas (incluidas las completadas) y filtran en el cliente: se muestran las pendientes y las completadas hace menos de 5 minutos. No hay temporizador: una tarea completada hace más de 5 minutos solo desaparece cuando la lista se recalcula al cambiar o recargarse los datos.",
-      "original": ["src/components/atomic-crm/tasks/tasksPredicate.ts:17-21", "src/components/atomic-crm/tasks/TasksListByDueDate.tsx:52-55", "src/components/atomic-crm/tasks/Task.tsx:76-87"],
-      "migrated": ["apps/angular/src/app/tasks/task-predicates.ts:26-35", "apps/angular/src/app/tasks/tasks-by-due-date.component.ts:45-48", "apps/angular/src/app/contacts/contact-tasks-aside.component.ts:70-73", "apps/angular/src/app/tasks/task-item.component.ts:42-53"],
+      "original": [
+        "src/components/atomic-crm/tasks/tasksPredicate.ts:17-21",
+        "src/components/atomic-crm/tasks/TasksListByDueDate.tsx:52-55",
+        "src/components/atomic-crm/tasks/Task.tsx:76-87"
+      ],
+      "migrated": [
+        "apps/angular/src/app/tasks/task-predicates.ts:26-35",
+        "apps/angular/src/app/tasks/tasks-by-due-date.component.ts:45-48",
+        "apps/angular/src/app/contacts/contact-tasks-aside.component.ts:70-73",
+        "apps/angular/src/app/tasks/task-item.component.ts:42-53"
+      ],
       "test": "rule-tests/ui/tasks.lists.spec.ts › R-TASKS-08 the lists keep pending tasks and tasks completed less than 5 minutes ago",
       "status": "preserved"
     },
@@ -80,8 +139,16 @@
       "id": "R-TASKS-09",
       "module": "tasks",
       "statement": "Las tareas se agrupan por vencimiento (hora local) en secciones: vencidas (antes del inicio de hoy), hoy (desde el inicio de hoy hasta antes de endOfToday), mañana, esta semana (desde el fin de mañana hasta antes del fin del sábado, pues la semana empieza en domingo) y más adelante (desde el fin del sábado). En sábado la sección 'esta semana' queda siempre vacía. Una tarea con due_date nulo (posible vía base de datos o MCP) se interpreta como 1970 y aparece como vencida.",
-      "original": ["src/components/atomic-crm/tasks/tasksPredicate.ts:23-48", "src/components/atomic-crm/tasks/TasksListByDueDate.tsx:57-86", "src/components/atomic-crm/tasks/tasksPredicate.test.ts:114-207"],
-      "migrated": ["apps/angular/src/app/tasks/task-predicates.ts:37-64", "apps/angular/src/app/tasks/tasks-by-due-date.component.ts:50-54", "apps/angular/src/app/tasks/tasks-by-due-date.component.html:8-44"],
+      "original": [
+        "src/components/atomic-crm/tasks/tasksPredicate.ts:23-48",
+        "src/components/atomic-crm/tasks/TasksListByDueDate.tsx:57-86",
+        "src/components/atomic-crm/tasks/tasksPredicate.test.ts:114-207"
+      ],
+      "migrated": [
+        "apps/angular/src/app/tasks/task-predicates.ts:37-64",
+        "apps/angular/src/app/tasks/tasks-by-due-date.component.ts:50-54",
+        "apps/angular/src/app/tasks/tasks-by-due-date.component.html:8-44"
+      ],
       "test": "rule-tests/ui/tasks.lists.spec.ts › R-TASKS-09 tasks are grouped by due date into overdue, today, tomorrow, this week and later (Wednesday); R-TASKS-09 on a Saturday the 'This week' section is never shown",
       "status": "preserved",
       "note": "La cláusula due_date nulo -> vencida está implementada (task-predicates.ts:38-40, new Date(due_date ?? 0)) pero ningún test de regla la ejercita."
@@ -90,8 +157,17 @@
       "id": "R-TASKS-10",
       "module": "tasks",
       "statement": "En la lista de tareas de un contacto, la sección 'esta semana' solo se renderiza de domingo a jueves (getDay() < 5); en la lista general del usuario siempre se renderiza. La condición no tiene efecto observable: el viernes y el sábado el rango 'esta semana' ya está vacío y las secciones vacías no se muestran.",
-      "original": ["src/components/atomic-crm/tasks/TasksListByDueDate.tsx:122-129", "src/components/atomic-crm/tasks/tasksPredicate.ts:8", "src/components/atomic-crm/tasks/tasksPredicate.ts:37-43", "src/components/atomic-crm/tasks/TasksListFilter.tsx:32"],
-      "migrated": ["apps/angular/src/app/tasks/task-predicates.ts:17-19", "apps/angular/src/app/tasks/tasks-by-due-date.component.ts:57-59", "apps/angular/src/app/tasks/tasks-by-due-date.component.html:29-37"],
+      "original": [
+        "src/components/atomic-crm/tasks/TasksListByDueDate.tsx:122-129",
+        "src/components/atomic-crm/tasks/tasksPredicate.ts:8",
+        "src/components/atomic-crm/tasks/tasksPredicate.ts:37-43",
+        "src/components/atomic-crm/tasks/TasksListFilter.tsx:32"
+      ],
+      "migrated": [
+        "apps/angular/src/app/tasks/task-predicates.ts:17-19",
+        "apps/angular/src/app/tasks/tasks-by-due-date.component.ts:57-59",
+        "apps/angular/src/app/tasks/tasks-by-due-date.component.html:29-37"
+      ],
       "test": "rule-tests/ui/tasks.lists.spec.ts › R-TASKS-10 a contact's task list shows 'This week' on Wednesday and never on Friday (solo ui-mobile; omitido en escritorio por diseño, igual que en el original)",
       "status": "preserved"
     },
@@ -99,8 +175,17 @@
       "id": "R-TASKS-11",
       "module": "tasks",
       "statement": "La lista general de tareas (panel de escritorio y página /tasks en móvil) muestra solo las tareas asignadas al usuario autenticado; la lista de un contacto filtra por ese contacto sin importar el responsable. En ambos casos se piden como máximo 1000 tareas ordenadas por fecha de vencimiento ascendente, contando también las completadas, por lo que con muchas tareas antiguas completadas podrían quedar fuera tareas pendientes.",
-      "original": ["src/components/atomic-crm/tasks/TasksListByDueDate.tsx:36-48", "src/components/atomic-crm/tasks/TasksListContent.tsx:8-14", "src/components/atomic-crm/contacts/ContactTasksList.tsx:18-19"],
-      "migrated": ["apps/angular/src/app/tasks/tasks-api.service.ts:5", "apps/angular/src/app/tasks/tasks-api.service.ts:14-35", "apps/angular/src/app/tasks/tasks-by-due-date.component.ts:61-95", "apps/angular/src/app/contacts/contact-tasks-aside.component.ts:91-101"],
+      "original": [
+        "src/components/atomic-crm/tasks/TasksListByDueDate.tsx:36-48",
+        "src/components/atomic-crm/tasks/TasksListContent.tsx:8-14",
+        "src/components/atomic-crm/contacts/ContactTasksList.tsx:18-19"
+      ],
+      "migrated": [
+        "apps/angular/src/app/tasks/tasks-api.service.ts:5",
+        "apps/angular/src/app/tasks/tasks-api.service.ts:14-35",
+        "apps/angular/src/app/tasks/tasks-by-due-date.component.ts:61-95",
+        "apps/angular/src/app/contacts/contact-tasks-aside.component.ts:91-101"
+      ],
       "test": "rule-tests/ui/tasks.lists.spec.ts › R-TASKS-11 the general list shows only my tasks while a contact's list shows everyone's; R-TASKS-11 only the first 1000 tasks by due date are requested, completed ones included",
       "status": "preserved"
     },
@@ -108,8 +193,16 @@
       "id": "R-TASKS-12",
       "module": "tasks",
       "statement": "Cada sección de vencimiento muestra 5 tareas en escritorio y 10 en móvil, con un enlace 'cargar más' que añade 10 más mientras haya tareas ocultas; las secciones vacías no se muestran.",
-      "original": ["src/components/atomic-crm/tasks/TasksListFilter.tsx:24-32", "src/components/atomic-crm/tasks/TasksListFilter.tsx:44-57", "src/components/atomic-crm/tasks/TasksListFilter.test.tsx:63-101"],
-      "migrated": ["apps/angular/src/app/tasks/task-section.component.ts:6-8", "apps/angular/src/app/tasks/task-section.component.ts:18-30", "apps/angular/src/app/tasks/task-section.component.ts:60-70"],
+      "original": [
+        "src/components/atomic-crm/tasks/TasksListFilter.tsx:24-32",
+        "src/components/atomic-crm/tasks/TasksListFilter.tsx:44-57",
+        "src/components/atomic-crm/tasks/TasksListFilter.test.tsx:63-101"
+      ],
+      "migrated": [
+        "apps/angular/src/app/tasks/task-section.component.ts:6-8",
+        "apps/angular/src/app/tasks/task-section.component.ts:18-30",
+        "apps/angular/src/app/tasks/task-section.component.ts:60-70"
+      ],
       "test": "rule-tests/ui/tasks.lists.spec.ts › R-TASKS-12 each section shows 5 tasks on desktop and 10 on mobile, and 'Load more' adds 10",
       "status": "preserved"
     },
@@ -117,8 +210,14 @@
       "id": "R-TASKS-13",
       "module": "tasks",
       "statement": "Desde el menú de una tarea se puede posponer su vencimiento a mañana (+24 h) o a la próxima semana (+7 días) contados desde el momento actual (no desde el vencimiento previo), guardando solo la fecha UTC (YYYY-MM-DD, medianoche UTC). En husos horarios negativos la tarea puede mostrarse en el día anterior al esperado.",
-      "original": ["src/components/atomic-crm/tasks/Task.tsx:166-197"],
-      "migrated": ["apps/angular/src/app/tasks/task-predicates.ts:70-72", "apps/angular/src/app/tasks/task-item.component.ts:55-58", "apps/angular/src/app/tasks/task-item.component.html:30-31"],
+      "original": [
+        "src/components/atomic-crm/tasks/Task.tsx:166-197"
+      ],
+      "migrated": [
+        "apps/angular/src/app/tasks/task-predicates.ts:70-72",
+        "apps/angular/src/app/tasks/task-item.component.ts:55-58",
+        "apps/angular/src/app/tasks/task-item.component.html:30-31"
+      ],
       "test": "rule-tests/ui/tasks.actions.spec.ts › R-TASKS-13 postponing to tomorrow moves the due date to the next UTC day counted from now; R-TASKS-13 postponing to next week moves the due date seven days ahead of now at UTC midnight",
       "status": "preserved"
     },
@@ -126,8 +225,15 @@
       "id": "R-TASKS-14",
       "module": "tasks",
       "statement": "Eliminar una tarea es deshacible (undoable) y muestra una notificación de eliminación.",
-      "original": ["src/components/atomic-crm/tasks/Task.tsx:50-60", "src/components/atomic-crm/tasks/Task.tsx:204-209"],
-      "migrated": ["apps/angular/src/app/tasks/task-delete.service.ts:19-34", "apps/angular/src/app/core/toast.service.ts:30-56", "apps/angular/src/app/tasks/task-item.component.html:33"],
+      "original": [
+        "src/components/atomic-crm/tasks/Task.tsx:50-60",
+        "src/components/atomic-crm/tasks/Task.tsx:204-209"
+      ],
+      "migrated": [
+        "apps/angular/src/app/tasks/task-delete.service.ts:19-34",
+        "apps/angular/src/app/core/toast.service.ts:30-56",
+        "apps/angular/src/app/tasks/task-item.component.html:33"
+      ],
       "test": "rule-tests/ui/tasks.actions.spec.ts › R-TASKS-14 deleting a task shows a notification and can be undone",
       "status": "preserved",
       "note": "No cubierto por test: si el DELETE falla al cerrarse la notificación, Angular vuelve a mostrar la tarea sin aviso de error (task-delete.service.ts:24-31); react-admin notifica el error. Si se cierra la pestaña antes de que expire la notificación (4 s), el DELETE no se envía."
@@ -136,8 +242,20 @@
       "id": "R-TASKS-15",
       "module": "tasks",
       "statement": "Los tipos de tarea disponibles son los configurados en la aplicación (taskTypes); por defecto son nueve: none, email, demo, lunch, meeting, follow-up, thank-you, ship y call. El formulario propone 'none' por defecto. Una tarea con tipo 'none' (o sin tipo) no muestra etiqueta de tipo; un tipo configurado se muestra con su etiqueta y uno no configurado con su valor crudo.",
-      "original": ["src/components/atomic-crm/root/defaultConfiguration.ts:55-65", "src/components/atomic-crm/tasks/Task.tsx:107-121", "src/components/atomic-crm/tasks/TaskFormContent.tsx:47-55"],
-      "migrated": ["apps/angular/src/app/core/task-types.service.ts:9-19", "apps/angular/src/app/core/task-types.service.ts:41-55", "apps/angular/src/app/core/task-types.service.ts:62-65", "apps/angular/src/app/tasks/task-item.component.ts:33-35", "apps/angular/src/app/tasks/task-item.component.html:15", "apps/angular/src/app/tasks/task-form.component.ts:24", "apps/angular/src/app/tasks/task-form.component.html:29-35"],
+      "original": [
+        "src/components/atomic-crm/root/defaultConfiguration.ts:55-65",
+        "src/components/atomic-crm/tasks/Task.tsx:107-121",
+        "src/components/atomic-crm/tasks/TaskFormContent.tsx:47-55"
+      ],
+      "migrated": [
+        "apps/angular/src/app/core/task-types.service.ts:9-19",
+        "apps/angular/src/app/core/task-types.service.ts:41-55",
+        "apps/angular/src/app/core/task-types.service.ts:62-65",
+        "apps/angular/src/app/tasks/task-item.component.ts:33-35",
+        "apps/angular/src/app/tasks/task-item.component.html:15",
+        "apps/angular/src/app/tasks/task-form.component.ts:24",
+        "apps/angular/src/app/tasks/task-form.component.html:29-35"
+      ],
       "test": "rule-tests/ui/tasks.actions.spec.ts › R-TASKS-15 a task shows its type label, nothing for none, and the raw value for an unconfigured type; rule-tests/ui/tasks.form.spec.ts › R-TASKS-15 the task form offers the nine default types",
       "status": "preserved"
     },
@@ -145,8 +263,15 @@
       "id": "R-TASKS-16",
       "module": "tasks",
       "statement": "El número de tareas de un contacto (nb_tasks) cuenta únicamente las tareas pendientes (sin done_date) en la vista contacts_summary. En la simulación FakeRest se mantiene a mano: +1 al crear (aunque la tarea se cree completada), -1 al completar, +1 al reabrir y -1 al eliminar una tarea pendiente; la fusión de contactos no lo recalcula.",
-      "original": ["supabase/schemas/03_views.sql:124-126", "src/components/atomic-crm/providers/fakerest/dataProvider.ts:527-597", "src/components/atomic-crm/providers/commons/mergeContacts.ts:43-50"],
-      "migrated": ["apps/angular/src/app/contacts/contacts-api.service.ts:19-20", "apps/angular/src/app/contacts/contact-show-page.component.ts:46"],
+      "original": [
+        "supabase/schemas/03_views.sql:124-126",
+        "src/components/atomic-crm/providers/fakerest/dataProvider.ts:527-597",
+        "src/components/atomic-crm/providers/commons/mergeContacts.ts:43-50"
+      ],
+      "migrated": [
+        "apps/angular/src/app/contacts/contacts-api.service.ts:19-20",
+        "apps/angular/src/app/contacts/contact-show-page.component.ts:46"
+      ],
       "test": "rule-tests/db/tasks.db.spec.ts › R-TASKS-16 nb_tasks in contacts_summary counts only pending tasks",
       "status": "preserved",
       "reason": "La parte Supabase vive en la vista compartida, sin cambios; Angular lee nb_tasks de contacts_summary y no lo recalcula. La parte FakeRest no tiene equivalente en Angular (no hay proveedor FakeRest) y no estaba cubierta por test en el original."
@@ -155,7 +280,12 @@
       "id": "R-TASKS-17",
       "module": "tasks",
       "statement": "Al fusionar dos contactos, todas las tareas del contacto perdedor se reasignan al contacto ganador. Con Supabase lo hace la edge function merge_contacts (en una transacción); con FakeRest lo hace mergeContacts, que solo reasigna las primeras 1000 tareas. La función SQL merge_contacts implementa lo mismo pero el frontend no la invoca.",
-      "original": ["supabase/functions/merge_contacts/index.ts:108-113", "src/components/atomic-crm/providers/commons/mergeContacts.ts:31-50", "src/components/atomic-crm/providers/supabase/dataProvider.ts:256-263", "supabase/schemas/02_functions.sql:340-341"],
+      "original": [
+        "supabase/functions/merge_contacts/index.ts:108-113",
+        "src/components/atomic-crm/providers/commons/mergeContacts.ts:31-50",
+        "src/components/atomic-crm/providers/supabase/dataProvider.ts:256-263",
+        "supabase/schemas/02_functions.sql:340-341"
+      ],
       "migrated": [],
       "test": "rule-tests/db/tasks.db.spec.ts › R-TASKS-17 merging contacts through the merge_contacts function moves every task to the winner",
       "status": "preserved",
@@ -165,7 +295,12 @@
       "id": "R-TASKS-18",
       "module": "tasks",
       "statement": "La búsqueda global solo devuelve tareas pendientes (sin done_date) cuyo texto o valor crudo de tipo (no la etiqueta) coincide por búsqueda de texto completo. Devuelve como máximo max_results tareas (50 por defecto, tope 200), elegidas de la más reciente a la más antigua por fecha de creación. Al tener relevancia 0, en el resultado combinado aparecen después de las empresas, contactos y negocios que tienen relevancia. FakeRest emula las mismas reglas.",
-      "original": ["supabase/schemas/08_search.sql:66-68", "supabase/schemas/08_search.sql:162-169", "supabase/schemas/08_search.sql:190-191", "src/components/atomic-crm/providers/fakerest/search.ts:176-194"],
+      "original": [
+        "supabase/schemas/08_search.sql:66-68",
+        "supabase/schemas/08_search.sql:162-169",
+        "supabase/schemas/08_search.sql:190-191",
+        "src/components/atomic-crm/providers/fakerest/search.ts:176-194"
+      ],
       "migrated": [],
       "test": "rule-tests/db/tasks.db.spec.ts › R-TASKS-18 global search returns only pending tasks matching text or raw type, newest first, after ranked results",
       "status": "preserved",
@@ -175,8 +310,15 @@
       "id": "R-TASKS-19",
       "module": "tasks",
       "statement": "Cualquier usuario autenticado puede leer, crear, modificar y eliminar cualquier tarea (las políticas RLS no restringen por responsable).",
-      "original": ["supabase/schemas/05_policies.sql:14", "supabase/schemas/05_policies.sql:59-62"],
-      "migrated": ["apps/angular/src/app/core/supabase.service.ts:11", "apps/angular/src/app/core/app-config.ts:1-4", "apps/angular/src/app/tasks/tasks-api.service.ts:47-61"],
+      "original": [
+        "supabase/schemas/05_policies.sql:14",
+        "supabase/schemas/05_policies.sql:59-62"
+      ],
+      "migrated": [
+        "apps/angular/src/app/core/supabase.service.ts:11",
+        "apps/angular/src/app/core/app-config.ts:1-4",
+        "apps/angular/src/app/tasks/tasks-api.service.ts:47-61"
+      ],
       "test": "rule-tests/db/tasks.db.spec.ts › R-TASKS-19 any authenticated user can read, update and delete a task assigned to someone else",
       "status": "preserved",
       "reason": "Políticas RLS en la base de datos compartida, sin cambios. Angular usa un único cliente con la clave publicable y la sesión del usuario (sin service role) y no añade restricción por responsable en update/delete."
@@ -185,8 +327,18 @@
       "id": "R-TASKS-20",
       "module": "tasks",
       "statement": "En escritorio no existe una página de lista de tareas; la ruta /tasks solo está disponible en móvil, y en escritorio las tareas se ven en el panel y en la ficha del contacto.",
-      "original": ["src/components/atomic-crm/root/CRM.tsx:270", "src/components/atomic-crm/root/CRM.tsx:349"],
-      "migrated": ["apps/angular/src/app/app.routes.ts:17", "apps/angular/src/app/tasks/tasks-page.component.ts:15-18", "apps/angular/src/app/layout/mobile-layout.component.ts:16", "apps/angular/src/app/layout/desktop-layout.component.ts:12-15", "apps/angular/src/app/dashboard/tasks-panel.component.ts:15-27", "apps/angular/src/app/contacts/contact-tasks-aside.component.ts:40-55"],
+      "original": [
+        "src/components/atomic-crm/root/CRM.tsx:270",
+        "src/components/atomic-crm/root/CRM.tsx:349"
+      ],
+      "migrated": [
+        "apps/angular/src/app/app.routes.ts:17",
+        "apps/angular/src/app/tasks/tasks-page.component.ts:15-18",
+        "apps/angular/src/app/layout/mobile-layout.component.ts:16",
+        "apps/angular/src/app/layout/desktop-layout.component.ts:12-15",
+        "apps/angular/src/app/dashboard/tasks-panel.component.ts:15-27",
+        "apps/angular/src/app/contacts/contact-tasks-aside.component.ts:40-55"
+      ],
       "test": "rule-tests/ui/tasks.lists.spec.ts › R-TASKS-20 the tasks page exists on mobile only",
       "status": "preserved",
       "note": "Implementación distinta: la ruta 'tasks' está registrada siempre y el componente no pinta nada en escritorio (React no registra la ruta). Efecto observable equivalente, que es lo que comprueba el test."
@@ -195,11 +347,1310 @@
       "id": "R-TASKS-21",
       "module": "tasks",
       "statement": "Las columnas type, text, due_date y sales_id de la base de datos admiten nulos; la obligatoriedad de texto, vencimiento y tipo solo se aplica en el formulario, no en la base de datos.",
-      "original": ["supabase/schemas/01_tables.sql:116-125"],
+      "original": [
+        "supabase/schemas/01_tables.sql:116-125"
+      ],
       "migrated": [],
       "test": "rule-tests/db/tasks.db.spec.ts › R-TASKS-21 type, text, due_date and sales_id accept null in the database",
       "status": "preserved",
       "reason": "Definición de columnas en la base de datos compartida, sin cambios. Angular solo valida en el formulario (task-form.component.ts:81-91) y lee/pinta nulos sin fallar (task.model.ts:3, task-predicates.ts:38-40, task-types.service.ts:62-65)."
+    },
+    {
+      "id": "R-DEALS-01",
+      "module": "deals",
+      "original": [
+        "src/components/atomic-crm/deals/DealInputs.tsx:90-98"
+      ],
+      "migrated": [
+        "apps/angular/src/app/deals/deal-form.component.ts:54",
+        "apps/angular/src/app/deals/deal-form.component.ts:120-122",
+        "apps/angular/src/app/deals/deal-form.component.html:73-84"
+      ],
+      "test": "rule-tests/ui/deals.form.spec.ts › R-DEALS-01 the stage is required and can only be chosen among the configured stages",
+      "status": "preserved",
+      "verified_run": "2026-12-07: angular 109 passed/83 skipped (mobile, por diseno)/0 failed/0 flaky; react 109 passed/83 skipped/0 failed/0 flaky"
+    },
+    {
+      "id": "R-DEALS-02",
+      "module": "deals",
+      "original": [
+        "src/components/atomic-crm/deals/DealInputs.tsx:95"
+      ],
+      "migrated": [
+        "apps/angular/src/app/deals/deal-create-dialog.component.ts:32-42"
+      ],
+      "test": "rule-tests/ui/deals.form.spec.ts › R-DEALS-02 a new deal proposes the stage 'opportunity' even when the configured stages do not include it",
+      "status": "preserved",
+      "verified_run": "2026-12-07: angular 109 passed/83 skipped (mobile, por diseno)/0 failed/0 flaky; react 109 passed/83 skipped/0 failed/0 flaky"
+    },
+    {
+      "id": "R-DEALS-03",
+      "module": "deals",
+      "original": [
+        "supabase/schemas/01_tables.sql:72"
+      ],
+      "migrated": [],
+      "test": "rule-tests/db/deals.db.spec.ts › R-DEALS-03 the database requires a stage but accepts any text as a stage",
+      "status": "preserved",
+      "reason": "Regla de base de datos (columna stage NOT NULL sin check); vive en la capa compartida supabase/ que la migracion no toca.",
+      "verified_run": "2026-12-07: angular 109 passed/83 skipped (mobile, por diseno)/0 failed/0 flaky; react 109 passed/83 skipped/0 failed/0 flaky"
+    },
+    {
+      "id": "R-DEALS-04",
+      "module": "deals",
+      "original": [
+        "src/components/atomic-crm/root/defaultConfiguration.ts:29-36"
+      ],
+      "migrated": [
+        "apps/angular/src/app/core/default-configuration.ts:25-32"
+      ],
+      "test": "rule-tests/ui/deals.board.spec.ts › R-DEALS-04 the default stages, in order, are opportunity, proposal-sent, in-negociation, won, lost and delayed",
+      "status": "preserved",
+      "verified_run": "2026-12-07: angular 109 passed/83 skipped (mobile, por diseno)/0 failed/0 flaky; react 109 passed/83 skipped/0 failed/0 flaky"
+    },
+    {
+      "id": "R-DEALS-05",
+      "module": "deals",
+      "original": [
+        "src/components/atomic-crm/deals/DealListContent.tsx:76-82",
+        "src/components/atomic-crm/deals/stages.ts:20-30"
+      ],
+      "migrated": [
+        "apps/angular/src/app/deals/deal-board.component.ts:17-23",
+        "apps/angular/src/app/deals/deal-utils.ts:42-64"
+      ],
+      "test": "rule-tests/ui/deals.board.spec.ts › R-DEALS-05 the board has one column per configured stage, in configuration order, and each column lists its deals by ascending index",
+      "status": "preserved",
+      "verified_run": "2026-12-07: angular 109 passed/83 skipped (mobile, por diseno)/0 failed/0 flaky; react 109 passed/83 skipped/0 failed/0 flaky"
+    },
+    {
+      "id": "R-DEALS-06",
+      "module": "deals",
+      "original": [
+        "src/components/atomic-crm/deals/stages.ts:13-16"
+      ],
+      "migrated": [
+        "apps/angular/src/app/deals/deal-utils.ts:52-57"
+      ],
+      "test": "rule-tests/ui/deals.board.spec.ts › R-DEALS-06 a deal whose stage is not configured is shown in the first column and keeps its stored stage",
+      "status": "preserved",
+      "verified_run": "2026-12-07: angular 109 passed/83 skipped (mobile, por diseno)/0 failed/0 flaky; react 109 passed/83 skipped/0 failed/0 flaky"
+    },
+    {
+      "id": "R-DEALS-07",
+      "module": "deals",
+      "original": [
+        "src/components/atomic-crm/deals/DealList.tsx:86",
+        "src/components/atomic-crm/deals/stages.ts:26-30"
+      ],
+      "migrated": [
+        "apps/angular/src/app/deals/deals-api.service.ts:76-80",
+        "apps/angular/src/app/deals/deal-utils.ts:60-62"
+      ],
+      "test": "rule-tests/ui/deals.board.spec.ts › R-DEALS-07 the visible order of a column is ascending by index, so index 0 is on top",
+      "status": "preserved",
+      "verified_run": "2026-12-07: angular 109 passed/83 skipped (mobile, por diseno)/0 failed/0 flaky; react 109 passed/83 skipped/0 failed/0 flaky"
+    },
+    {
+      "id": "R-DEALS-08",
+      "module": "deals",
+      "original": [
+        "src/components/atomic-crm/deals/DealCreate.tsx:81-85",
+        "src/components/atomic-crm/deals/DealCreate.tsx:34-48"
+      ],
+      "migrated": [
+        "apps/angular/src/app/deals/deal-create-dialog.component.ts:53-70",
+        "apps/angular/src/app/deals/deal-reorder.ts:106-110"
+      ],
+      "test": "rule-tests/ui/deals.form.spec.ts › R-DEALS-08 a new deal is created at index 0 and the deals of the same stage move down one",
+      "status": "preserved",
+      "verified_run": "2026-12-07: angular 109 passed/83 skipped (mobile, por diseno)/0 failed/0 flaky; react 109 passed/83 skipped/0 failed/0 flaky"
+    },
+    {
+      "id": "R-DEALS-09",
+      "module": "deals",
+      "original": [
+        "src/components/atomic-crm/deals/DealCreate.tsx:21",
+        "src/components/atomic-crm/deals/DealCreate.tsx:36-38"
+      ],
+      "migrated": [
+        "apps/angular/src/app/deals/deal-create-dialog.component.ts:66-70",
+        "apps/angular/src/app/deals/deal-reorder.ts:106-110"
+      ],
+      "test": "rule-tests/ui/deals.form.spec.ts › R-DEALS-09 a new deal only shifts the deals loaded in the filtered list; hidden deals keep their index",
+      "status": "preserved",
+      "verified_run": "2026-12-07: angular 109 passed/83 skipped (mobile, por diseno)/0 failed/0 flaky; react 109 passed/83 skipped/0 failed/0 flaky"
+    },
+    {
+      "id": "R-DEALS-10",
+      "module": "deals",
+      "original": [
+        "src/components/atomic-crm/deals/DealListContent.tsx:132-194"
+      ],
+      "migrated": [
+        "apps/angular/src/app/deals/deal-reorder.ts:33-52",
+        "apps/angular/src/app/deals/deal-drop.service.ts:92-141"
+      ],
+      "test": "rule-tests/ui/deals.board.spec.ts › R-DEALS-10 dragging inside a column gives the deal the index of its destination and shifts the deals in between",
+      "status": "preserved",
+      "verified_run": "2026-12-07: angular 109 passed/83 skipped (mobile, por diseno)/0 failed/0 flaky; react 109 passed/83 skipped/0 failed/0 flaky"
+    },
+    {
+      "id": "R-DEALS-11",
+      "module": "deals",
+      "original": [
+        "src/components/atomic-crm/deals/DealListContent.tsx:195-243"
+      ],
+      "migrated": [
+        "apps/angular/src/app/deals/deal-reorder.ts:54-74",
+        "apps/angular/src/app/deals/deal-drop.service.ts:136-140"
+      ],
+      "test": "rule-tests/ui/deals.board.spec.ts › R-DEALS-11 dragging to another column changes the stage and takes the destination index, closing the gap in the source column and opening one in the destination",
+      "status": "preserved",
+      "verified_run": "2026-12-07: angular 109 passed/83 skipped (mobile, por diseno)/0 failed/0 flaky; react 109 passed/83 skipped/0 failed/0 flaky"
+    },
+    {
+      "id": "R-DEALS-12",
+      "module": "deals",
+      "original": [
+        "src/components/atomic-crm/deals/DealListContent.tsx:36-45"
+      ],
+      "migrated": [
+        "apps/angular/src/app/deals/deal-drop.service.ts:97",
+        "apps/angular/src/app/deals/deal-reorder.ts:77-80",
+        "apps/angular/src/app/deals/deal-column.component.ts:68-74"
+      ],
+      "test": "rule-tests/ui/deals.board.spec.ts › R-DEALS-12 dropping a deal outside every column, or back where it was, changes nothing",
+      "status": "preserved",
+      "verified_run": "2026-12-07: angular 109 passed/83 skipped (mobile, por diseno)/0 failed/0 flaky; react 109 passed/83 skipped/0 failed/0 flaky"
+    },
+    {
+      "id": "R-DEALS-13",
+      "module": "deals",
+      "original": [
+        "src/components/atomic-crm/deals/DealListContent.tsx:50-55",
+        "src/components/atomic-crm/deals/DealListContent.tsx:140",
+        "src/components/atomic-crm/deals/DealListContent.tsx:211"
+      ],
+      "migrated": [
+        "apps/angular/src/app/deals/deal-reorder.ts:38",
+        "apps/angular/src/app/deals/deal-reorder.ts:60",
+        "apps/angular/src/app/deals/deal-drop.service.ts:101-107"
+      ],
+      "test": "rule-tests/ui/deals.board.spec.ts › R-DEALS-13 dropping after the last visible deal of another column, or in an empty one, uses the number of deals of that stage (archived included) plus one; R-DEALS-13 dropping at the end of the same column takes the index of the last visible deal",
+      "status": "preserved",
+      "verified_run": "2026-12-07: angular 109 passed/83 skipped (mobile, por diseno)/0 failed/0 flaky; react 109 passed/83 skipped/0 failed/0 flaky"
+    },
+    {
+      "id": "R-DEALS-14",
+      "module": "deals",
+      "original": [
+        "src/components/atomic-crm/deals/DealListContent.tsx:135-139",
+        "src/components/atomic-crm/deals/DealListContent.tsx:198-210"
+      ],
+      "migrated": [
+        "apps/angular/src/app/deals/deal-drop.service.ts:128-141",
+        "apps/angular/src/app/deals/deals-api.service.ts:119-126"
+      ],
+      "test": "rule-tests/ui/deals.board.spec.ts › R-DEALS-14 reordering also updates the deals of the stage that the active filter hides; R-DEALS-14 a stage holding more than 100 deals is not fully reindexed by a drag",
+      "status": "preserved",
+      "verified_run": "2026-12-07: angular 109 passed/83 skipped (mobile, por diseno)/0 failed/0 flaky; react 109 passed/83 skipped/0 failed/0 flaky"
+    },
+    {
+      "id": "R-DEALS-15",
+      "module": "deals",
+      "original": [
+        "src/components/atomic-crm/deals/DealEdit.tsx:36-52",
+        "src/components/atomic-crm/deals/DealInputs.tsx:90-98"
+      ],
+      "migrated": [
+        "apps/angular/src/app/deals/deal-edit-dialog.component.ts:81-92"
+      ],
+      "test": "rule-tests/ui/deals.form.spec.ts › R-DEALS-15 changing the stage in the edit form saves only the stage: no index is recalculated",
+      "status": "preserved",
+      "verified_run": "2026-12-07: angular 109 passed/83 skipped (mobile, por diseno)/0 failed/0 flaky; react 109 passed/83 skipped/0 failed/0 flaky"
+    },
+    {
+      "id": "R-DEALS-16",
+      "module": "deals",
+      "original": [
+        "src/components/atomic-crm/deals/DealColumn.tsx:15",
+        "src/components/atomic-crm/deals/DealColumn.tsx:24-30"
+      ],
+      "migrated": [
+        "apps/angular/src/app/deals/deal-column.component.ts:59-61",
+        "apps/angular/src/app/deals/deal-utils.ts:34-36"
+      ],
+      "test": "rule-tests/ui/deals.board.spec.ts › R-DEALS-16 each column shows the sum of the amounts of its visible deals in the configured currency",
+      "status": "preserved",
+      "verified_run": "2026-12-07: angular 109 passed/83 skipped (mobile, por diseno)/0 failed/0 flaky; react 109 passed/83 skipped/0 failed/0 flaky"
+    },
+    {
+      "id": "R-DEALS-17",
+      "module": "deals",
+      "original": [
+        "src/components/atomic-crm/root/defaultConfiguration.ts:38",
+        "src/components/atomic-crm/settings/SettingsPage.tsx:370-404"
+      ],
+      "migrated": [
+        "apps/angular/src/app/core/default-configuration.ts:42",
+        "apps/angular/src/app/settings/settings-page.component.ts:86-95",
+        "apps/angular/src/app/settings/settings-page.component.ts:118"
+      ],
+      "test": "rule-tests/ui/deals.settings.spec.ts › R-DEALS-17 pipeline statuses default to won and the selection chosen in settings is saved",
+      "status": "preserved",
+      "verified_run": "2026-12-07: angular 109 passed/83 skipped (mobile, por diseno)/0 failed/0 flaky; react 109 passed/83 skipped/0 failed/0 flaky"
+    },
+    {
+      "id": "R-DEALS-18",
+      "module": "deals",
+      "original": [
+        "src/components/atomic-crm/dashboard/DealsPipeline.tsx:13-15",
+        "src/components/atomic-crm/dashboard/DealsPipeline.tsx:22-30",
+        "src/components/atomic-crm/dashboard/DealsPipeline.tsx:36-44",
+        "src/components/atomic-crm/dashboard/DealsPipeline.tsx:13-16",
+        "src/components/atomic-crm/dashboard/Dashboard.tsx:47-65"
+      ],
+      "migrated": [
+        "apps/angular/src/app/dashboard/dashboard-page.component.ts:10-22"
+      ],
+      "test": "rule-tests/ui/deals.dashboard.spec.ts › R-DEALS-18 the dashboard does not show a deals pipeline widget",
+      "status": "preserved",
+      "note": "El test solo comprueba que el panel no muestra el widget DealsPipeline; su logica interna (excluir pipeline statuses, lost, solo mis deals) es codigo muerto en React, no se porta y no esta cubierta.",
+      "verified_run": "2026-12-07: angular 109 passed/83 skipped (mobile, por diseno)/0 failed/0 flaky; react 109 passed/83 skipped/0 failed/0 flaky"
+    },
+    {
+      "id": "R-DEALS-19",
+      "module": "deals",
+      "original": [
+        "src/components/atomic-crm/dashboard/DealsPipeline.tsx:26",
+        "supabase/schemas/01_tables.sql:66-83"
+      ],
+      "migrated": [],
+      "test": "rule-tests/db/deals.db.spec.ts › R-DEALS-19 deals have no last_seen column, so ordering them by it fails",
+      "status": "preserved",
+      "reason": "Regla de esquema (deals sin columna last_seen) en la capa compartida supabase/; el widget DealsPipeline no esta montado ni en React ni en Angular.",
+      "verified_run": "2026-12-07: angular 109 passed/83 skipped (mobile, por diseno)/0 failed/0 flaky; react 109 passed/83 skipped/0 failed/0 flaky"
+    },
+    {
+      "id": "R-DEALS-20",
+      "module": "deals",
+      "original": [
+        "src/components/atomic-crm/dashboard/DealsChart.tsx:57-75",
+        "src/components/atomic-crm/dashboard/DealsChart.tsx:30-31"
+      ],
+      "migrated": [
+        "apps/angular/src/app/dashboard/deals-chart-data.ts:43-51"
+      ],
+      "test": "rule-tests/ui/deals.dashboard.spec.ts › R-DEALS-20 won deals add up and lost deals subtract, by the literal stage values won and lost; R-DEALS-20 the configured pipeline statuses do not change what counts as won or pending",
+      "status": "preserved",
+      "verified_run": "2026-12-07: angular 109 passed/83 skipped (mobile, por diseno)/0 failed/0 flaky; react 109 passed/83 skipped/0 failed/0 flaky"
+    },
+    {
+      "id": "R-DEALS-21",
+      "module": "deals",
+      "original": [
+        "src/components/atomic-crm/dashboard/DealsChart.tsx:11-16",
+        "src/components/atomic-crm/dashboard/DealsChart.tsx:63-69"
+      ],
+      "migrated": [
+        "apps/angular/src/app/dashboard/deals-chart-data.ts:11-16",
+        "apps/angular/src/app/dashboard/deals-chart-data.ts:49"
+      ],
+      "test": "rule-tests/ui/deals.dashboard.spec.ts › R-DEALS-21 pending deals are weighted by stage: 0.2, 0.5, 0.8 and 0.3",
+      "status": "preserved",
+      "verified_run": "2026-12-07: angular 109 passed/83 skipped (mobile, por diseno)/0 failed/0 flaky; react 109 passed/83 skipped/0 failed/0 flaky"
+    },
+    {
+      "id": "R-DEALS-22",
+      "module": "deals",
+      "original": [
+        "src/components/atomic-crm/dashboard/DealsChart.tsx:64-69"
+      ],
+      "migrated": [
+        "apps/angular/src/app/dashboard/deals-chart-data.ts:49",
+        "apps/angular/src/app/dashboard/deals-chart.component.ts:127-128"
+      ],
+      "test": "rule-tests/ui/deals.dashboard.spec.ts › R-DEALS-22 a deal in a custom stage, neither won nor lost, breaks the pending amount (not a number)",
+      "status": "preserved",
+      "verified_run": "2026-12-07: angular 109 passed/83 skipped (mobile, por diseno)/0 failed/0 flaky; react 109 passed/83 skipped/0 failed/0 flaky"
+    },
+    {
+      "id": "R-DEALS-23",
+      "module": "deals",
+      "original": [
+        "src/components/atomic-crm/dashboard/DealsChart.tsx:18-20",
+        "src/components/atomic-crm/dashboard/DealsChart.tsx:33-42"
+      ],
+      "migrated": [
+        "apps/angular/src/app/dashboard/deals-chart-data.ts:8",
+        "apps/angular/src/app/dashboard/deals-chart.component.ts:204-208"
+      ],
+      "test": "rule-tests/ui/deals.dashboard.spec.ts › R-DEALS-23 only the first 100 deals of the last six months, oldest first, are charted; R-DEALS-23 deals created more than six months ago are not charted",
+      "status": "preserved",
+      "verified_run": "2026-12-07: angular 109 passed/83 skipped (mobile, por diseno)/0 failed/0 flaky; react 109 passed/83 skipped/0 failed/0 flaky"
+    },
+    {
+      "id": "R-DEALS-24",
+      "module": "deals",
+      "original": [
+        "src/components/atomic-crm/dashboard/DealsChart.tsx:33-42"
+      ],
+      "migrated": [
+        "apps/angular/src/app/dashboard/deals-chart.component.ts:204-208"
+      ],
+      "test": "rule-tests/ui/deals.dashboard.spec.ts › R-DEALS-24 archived deals still count in the chart",
+      "status": "preserved",
+      "verified_run": "2026-12-07: angular 109 passed/83 skipped (mobile, por diseno)/0 failed/0 flaky; react 109 passed/83 skipped/0 failed/0 flaky"
+    },
+    {
+      "id": "R-DEALS-25",
+      "module": "deals",
+      "original": [
+        "src/components/atomic-crm/deals/DealShow.tsx:208-238"
+      ],
+      "migrated": [
+        "apps/angular/src/app/deals/deal-show-dialog.component.ts:115-121",
+        "apps/angular/src/app/deals/deal-show-dialog.component.ts:140-158"
+      ],
+      "test": "rule-tests/ui/deals.show.spec.ts › R-DEALS-25 archiving a deal stores the current date in archived_at without changing stage or index, then returns to the board; R-DEALS-25 when archiving fails an error is shown and the deal stays open and active",
+      "status": "preserved",
+      "verified_run": "2026-12-07: angular 109 passed/83 skipped (mobile, por diseno)/0 failed/0 flaky; react 109 passed/83 skipped/0 failed/0 flaky"
+    },
+    {
+      "id": "R-DEALS-26",
+      "module": "deals",
+      "original": [
+        "src/components/atomic-crm/deals/DealList.tsx:84"
+      ],
+      "migrated": [
+        "apps/angular/src/app/deals/deals-api.service.ts:248"
+      ],
+      "test": "rule-tests/ui/deals.board.spec.ts › R-DEALS-26 the board lists only deals that are not archived",
+      "status": "preserved",
+      "verified_run": "2026-12-07: angular 109 passed/83 skipped (mobile, por diseno)/0 failed/0 flaky; react 109 passed/83 skipped/0 failed/0 flaky"
+    },
+    {
+      "id": "R-DEALS-27",
+      "module": "deals",
+      "original": [
+        "src/components/atomic-crm/deals/DealArchivedList.tsx:23-27",
+        "src/components/atomic-crm/deals/DealArchivedList.tsx:40-53"
+      ],
+      "migrated": [
+        "apps/angular/src/app/deals/deals-api.service.ts:92-99",
+        "apps/angular/src/app/deals/deal-archived-list.component.ts:24-26",
+        "apps/angular/src/app/deals/deal-archived-list.component.ts:55-67"
+      ],
+      "test": "rule-tests/ui/deals.show.spec.ts › R-DEALS-27 archived deals are listed apart, newest archive first, grouped by day, and the button only exists when there is one; R-DEALS-27 without archived deals there is no button to view them",
+      "status": "preserved",
+      "note": "El test fue acotado a sus propios datos por el rule-tester antes de la migracion (aprobado en el plan) y revalidado en React.",
+      "verified_run": "2026-12-07: angular 109 passed/83 skipped (mobile, por diseno)/0 failed/0 flaky; react 109 passed/83 skipped/0 failed/0 flaky"
+    },
+    {
+      "id": "R-DEALS-28",
+      "module": "deals",
+      "original": [
+        "src/components/atomic-crm/providers/supabase/dataProvider.ts:212-236",
+        "src/components/atomic-crm/providers/fakerest/dataProvider.ts:206-230"
+      ],
+      "migrated": [
+        "apps/angular/src/app/deals/deal-reorder.ts:116-122",
+        "apps/angular/src/app/deals/deal-show-dialog.component.ts:123-133"
+      ],
+      "test": "rule-tests/ui/deals.show.spec.ts › R-DEALS-28 unarchiving puts the deal at index 0 and renumbers the other deals of the stage (archived included) from their position + 1",
+      "status": "preserved",
+      "verified_run": "2026-12-07: angular 109 passed/83 skipped (mobile, por diseno)/0 failed/0 flaky; react 109 passed/83 skipped/0 failed/0 flaky"
+    },
+    {
+      "id": "R-DEALS-29",
+      "module": "deals",
+      "original": [
+        "src/components/atomic-crm/providers/supabase/dataProvider.ts:220-223",
+        "src/components/atomic-crm/providers/fakerest/dataProvider.ts:214-217",
+        "src/components/atomic-crm/deals/stages.ts:26-30"
+      ],
+      "migrated": [
+        "apps/angular/src/app/deals/deal-reorder.ts:116-122",
+        "apps/angular/src/app/deals/deal-utils.ts:60-62"
+      ],
+      "test": "rule-tests/ui/deals.show.spec.ts › R-DEALS-29 an unarchived deal ends up at the top of its column, although a code comment says it goes last",
+      "status": "preserved",
+      "note": "El comportamiento real (index 0, arriba) se conserva; el comentario enganoso de React no se porta.",
+      "verified_run": "2026-12-07: angular 109 passed/83 skipped (mobile, por diseno)/0 failed/0 flaky; react 109 passed/83 skipped/0 failed/0 flaky"
+    },
+    {
+      "id": "R-DEALS-30",
+      "module": "deals",
+      "original": [
+        "src/components/atomic-crm/deals/DealShow.tsx:65",
+        "src/components/atomic-crm/deals/DealShow.tsx:78-90"
+      ],
+      "migrated": [
+        "apps/angular/src/app/deals/deal-show-dialog.component.html:3-17"
+      ],
+      "test": "rule-tests/ui/deals.show.spec.ts › R-DEALS-30 an active deal offers Archive and Edit; an archived one shows a notice and offers Send back and Delete, without Edit",
+      "status": "preserved",
+      "verified_run": "2026-12-07: angular 109 passed/83 skipped (mobile, por diseno)/0 failed/0 flaky; react 109 passed/83 skipped/0 failed/0 flaky"
+    },
+    {
+      "id": "R-DEALS-31",
+      "module": "deals",
+      "original": [
+        "supabase/schemas/08_search.sql:81",
+        "supabase/schemas/08_search.sql:158",
+        "supabase/schemas/08_search.sql:187",
+        "src/components/atomic-crm/providers/fakerest/search.ts:103",
+        "src/components/atomic-crm/providers/fakerest/search.ts:212-217"
+      ],
+      "migrated": [],
+      "test": "rule-tests/db/deals.db.spec.ts › R-DEALS-31 global search returns no archived deal and no note of an archived deal",
+      "status": "preserved",
+      "reason": "Regla de base de datos (global_search e indice parcial) en la capa compartida supabase/. La mitad FakeRest del enunciado no tiene test y no aplica a Angular (sin proveedor de demo).",
+      "verified_run": "2026-12-07: angular 109 passed/83 skipped (mobile, por diseno)/0 failed/0 flaky; react 109 passed/83 skipped/0 failed/0 flaky"
+    },
+    {
+      "id": "R-DEALS-32",
+      "module": "deals",
+      "original": [
+        "supabase/schemas/03_views.sql:95-98"
+      ],
+      "migrated": [],
+      "test": "rule-tests/db/deals.db.spec.ts › R-DEALS-32 nb_deals in companies_summary counts every deal of the company, archived ones included",
+      "status": "preserved",
+      "reason": "Regla de la vista companies_summary en la capa compartida supabase/.",
+      "verified_run": "2026-12-07: angular 109 passed/83 skipped (mobile, por diseno)/0 failed/0 flaky; react 109 passed/83 skipped/0 failed/0 flaky"
+    },
+    {
+      "id": "R-DEALS-33",
+      "module": "deals",
+      "original": [
+        "supabase/schemas/03_views.sql:47-58",
+        "src/components/atomic-crm/providers/commons/activity.ts:140-144"
+      ],
+      "migrated": [],
+      "test": "rule-tests/db/deals.db.spec.ts › R-DEALS-33 the activity log still lists the creation of an archived deal",
+      "status": "preserved",
+      "reason": "Regla de la vista activity_log en la capa compartida supabase/. La mitad FakeRest no tiene test y no aplica a Angular.",
+      "verified_run": "2026-12-07: angular 109 passed/83 skipped (mobile, por diseno)/0 failed/0 flaky; react 109 passed/83 skipped/0 failed/0 flaky"
+    },
+    {
+      "id": "R-DEALS-34",
+      "module": "deals",
+      "original": [
+        "src/components/atomic-crm/settings/SettingsPage.tsx:207-209"
+      ],
+      "migrated": [
+        "apps/angular/src/app/settings/settings-page.component.ts:144",
+        "apps/angular/src/app/deals/deals-api.service.ts:226-233",
+        "apps/angular/src/app/settings/settings-validation.ts:50-56"
+      ],
+      "test": "rule-tests/ui/deals.settings.spec.ts › R-DEALS-34 a stage used only by an archived deal cannot be removed; R-DEALS-34 a category used only by an archived deal cannot be removed",
+      "status": "preserved",
+      "verified_run": "2026-12-07: angular 109 passed/83 skipped (mobile, por diseno)/0 failed/0 flaky; react 109 passed/83 skipped/0 failed/0 flaky"
+    },
+    {
+      "id": "R-DEALS-35",
+      "module": "deals",
+      "original": [
+        "src/components/atomic-crm/deals/DealInputs.tsx:35",
+        "supabase/schemas/01_tables.sql:68"
+      ],
+      "migrated": [
+        "apps/angular/src/app/deals/deal-form.component.ts:51"
+      ],
+      "test": "rule-tests/db/deals.db.spec.ts + rule-tests/ui/deals.form.spec.ts › R-DEALS-35 the database requires a deal name; R-DEALS-35 the deal name is required in the form",
+      "status": "preserved",
+      "verified_run": "2026-12-07: angular 109 passed/83 skipped (mobile, por diseno)/0 failed/0 flaky; react 109 passed/83 skipped/0 failed/0 flaky"
+    },
+    {
+      "id": "R-DEALS-36",
+      "module": "deals",
+      "original": [
+        "src/components/atomic-crm/deals/DealInputs.tsx:48-54"
+      ],
+      "migrated": [
+        "apps/angular/src/app/deals/deal-form.component.ts:52"
+      ],
+      "test": "rule-tests/ui/deals.form.spec.ts › R-DEALS-36 the company is required in the form",
+      "status": "preserved",
+      "verified_run": "2026-12-07: angular 109 passed/83 skipped (mobile, por diseno)/0 failed/0 flaky; react 109 passed/83 skipped/0 failed/0 flaky"
+    },
+    {
+      "id": "R-DEALS-37",
+      "module": "deals",
+      "original": [
+        "supabase/schemas/01_tables.sql:69",
+        "src/components/atomic-crm/dataImport/useDealImport.ts:72-74",
+        "src/components/atomic-crm/deals/DealCard.tsx:65"
+      ],
+      "migrated": [
+        "apps/angular/src/app/deals/deal-card.component.ts:26",
+        "apps/angular/src/app/deals/import/deal-import.service.ts:60"
+      ],
+      "test": "rule-tests/db/deals.db.spec.ts + rule-tests/ui/deals.show.spec.ts › R-DEALS-37 company_id accepts null in the database; R-DEALS-37 a deal without company is shown on the board with only its name",
+      "status": "preserved",
+      "verified_run": "2026-12-07: angular 109 passed/83 skipped (mobile, por diseno)/0 failed/0 flaky; react 109 passed/83 skipped/0 failed/0 flaky"
+    },
+    {
+      "id": "R-DEALS-38",
+      "module": "deals",
+      "original": [
+        "src/components/atomic-crm/deals/DealInputs.tsx:79-84"
+      ],
+      "migrated": [
+        "apps/angular/src/app/deals/deal-create-dialog.component.ts:39",
+        "apps/angular/src/app/deals/deal-form.component.ts:53",
+        "apps/angular/src/app/deals/deal-form.component.ts:148-154"
+      ],
+      "test": "rule-tests/ui/deals.form.spec.ts › R-DEALS-38 the amount starts at 0 in the form and a deal is never saved without one",
+      "status": "preserved",
+      "verified_run": "2026-12-07: angular 109 passed/83 skipped (mobile, por diseno)/0 failed/0 flaky; react 109 passed/83 skipped/0 failed/0 flaky"
+    },
+    {
+      "id": "R-DEALS-39",
+      "module": "deals",
+      "original": [
+        "supabase/schemas/01_tables.sql:74",
+        "src/components/atomic-crm/dataImport/useDealImport.ts:79-80",
+        "src/components/atomic-crm/deals/DealShow.tsx:114"
+      ],
+      "migrated": [
+        "apps/angular/src/app/deals/deal-card.component.ts:47-48",
+        "apps/angular/src/app/deals/deal-show-dialog.component.html:30-35",
+        "apps/angular/src/app/deals/deal-utils.ts:35"
+      ],
+      "test": "rule-tests/db/deals.db.spec.ts + rule-tests/ui/deals.show.spec.ts › R-DEALS-39 amount is a nullable integer column; R-DEALS-39 a deal without amount is shown on the board and on its page without an amount",
+      "status": "preserved",
+      "verified_run": "2026-12-07: angular 109 passed/83 skipped (mobile, por diseno)/0 failed/0 flaky; react 109 passed/83 skipped/0 failed/0 flaky"
+    },
+    {
+      "id": "R-DEALS-40",
+      "module": "deals",
+      "original": [
+        "src/components/atomic-crm/deals/dealUtils.ts:55-69",
+        "src/components/atomic-crm/deals/DealInputs.tsx:85-89",
+        "src/components/atomic-crm/deals/dealUtils.test.ts:9-22",
+        "src/components/atomic-crm/deals/DealInputs.test.tsx:46-53"
+      ],
+      "migrated": [
+        "apps/angular/src/app/deals/deal-utils.ts:93-99",
+        "apps/angular/src/app/deals/deal-form.component.ts:55-56"
+      ],
+      "test": "rule-tests/ui/deals.form.spec.ts › R-DEALS-40 the expected closing date is optional and must lie between 1900-01-01 and 2900-12-31; R-DEALS-40 a deal can be saved without an expected closing date and with the upper bound",
+      "status": "preserved",
+      "verified_run": "2026-12-07: angular 109 passed/83 skipped (mobile, por diseno)/0 failed/0 flaky; react 109 passed/83 skipped/0 failed/0 flaky"
+    },
+    {
+      "id": "R-DEALS-41",
+      "module": "deals",
+      "original": [
+        "supabase/schemas/01_tables.sql:81-82"
+      ],
+      "migrated": [],
+      "test": "rule-tests/db/deals.db.spec.ts › R-DEALS-41 the database rejects expected closing dates outside 1900-01-01 to 2900-12-31 and accepts null",
+      "status": "preserved",
+      "reason": "Constraint deals_expected_closing_date_range en la capa compartida supabase/.",
+      "verified_run": "2026-12-07: angular 109 passed/83 skipped (mobile, por diseno)/0 failed/0 flaky; react 109 passed/83 skipped/0 failed/0 flaky"
+    },
+    {
+      "id": "R-DEALS-42",
+      "module": "deals",
+      "original": [
+        "src/components/atomic-crm/deals/DealShow.tsx:105-110",
+        "src/components/atomic-crm/deals/DealShow.test.tsx:6-15"
+      ],
+      "migrated": [
+        "apps/angular/src/app/deals/deal-utils.ts:112-114",
+        "apps/angular/src/app/deals/deal-show-dialog.component.html:24-26"
+      ],
+      "test": "rule-tests/ui/deals.show.spec.ts › R-DEALS-42 a closing date before now is marked 'Past'; a later one is not",
+      "status": "preserved",
+      "verified_run": "2026-12-07: angular 109 passed/83 skipped (mobile, por diseno)/0 failed/0 flaky; react 109 passed/83 skipped/0 failed/0 flaky"
+    },
+    {
+      "id": "R-DEALS-43",
+      "module": "deals",
+      "original": [
+        "src/components/atomic-crm/deals/DealShow.tsx:105-106"
+      ],
+      "migrated": [
+        "apps/angular/src/app/deals/deal-utils.ts:112-114"
+      ],
+      "test": "rule-tests/ui/deals.show.spec.ts › R-DEALS-43 a closing date of today is already 'Past' because it is compared as UTC midnight; R-DEALS-43 west of UTC the badge appears while it is still the day before locally; R-DEALS-43 east of UTC the badge appears only hours after the local midnight",
+      "status": "preserved",
+      "verified_run": "2026-12-07: angular 109 passed/83 skipped (mobile, por diseno)/0 failed/0 flaky; react 109 passed/83 skipped/0 failed/0 flaky"
+    },
+    {
+      "id": "R-DEALS-44",
+      "module": "deals",
+      "original": [
+        "src/components/atomic-crm/deals/DealShow.tsx:100-103",
+        "src/components/atomic-crm/deals/DealShow.test.tsx:16-33"
+      ],
+      "migrated": [
+        "apps/angular/src/app/deals/deal-show-dialog.component.ts:102-105",
+        "apps/angular/src/app/deals/deal-utils.ts:102-106"
+      ],
+      "test": "rule-tests/ui/deals.show.spec.ts › R-DEALS-44 the page says there is no closing date when it is null; R-DEALS-44 a stored closing date that is not YYYY-MM-DD is shown as invalid without failing",
+      "status": "preserved",
+      "verified_run": "2026-12-07: angular 109 passed/83 skipped (mobile, por diseno)/0 failed/0 flaky; react 109 passed/83 skipped/0 failed/0 flaky"
+    },
+    {
+      "id": "R-DEALS-45",
+      "module": "deals",
+      "original": [
+        "src/components/atomic-crm/deals/DealInputs.tsx:72-78",
+        "src/components/atomic-crm/root/defaultConfiguration.ts:40-46"
+      ],
+      "migrated": [
+        "apps/angular/src/app/deals/deal-form.component.html:45-50",
+        "apps/angular/src/app/core/default-configuration.ts:34-41"
+      ],
+      "test": "rule-tests/ui/deals.form.spec.ts › R-DEALS-45 categories are optional, multiple choice and offered from the configured list; R-DEALS-45 a deal can be saved without any category",
+      "status": "preserved",
+      "verified_run": "2026-12-07: angular 109 passed/83 skipped (mobile, por diseno)/0 failed/0 flaky; react 109 passed/83 skipped/0 failed/0 flaky"
+    },
+    {
+      "id": "R-DEALS-46",
+      "module": "deals",
+      "original": [
+        "supabase/schemas/01_tables.sql:71",
+        "src/components/atomic-crm/deals/dealUtils.ts:10-18"
+      ],
+      "migrated": [
+        "apps/angular/src/app/deals/deal-utils.ts:15-22"
+      ],
+      "test": "rule-tests/db/deals.db.spec.ts + rule-tests/ui/deals.show.spec.ts › R-DEALS-46 the database accepts categories that are not configured; R-DEALS-46 a category that is not configured is shown with its raw value",
+      "status": "preserved",
+      "verified_run": "2026-12-07: angular 109 passed/83 skipped (mobile, por diseno)/0 failed/0 flaky; react 109 passed/83 skipped/0 failed/0 flaky"
+    },
+    {
+      "id": "R-DEALS-47",
+      "module": "deals",
+      "original": [
+        "src/components/atomic-crm/settings/SettingsPage.tsx:87-102",
+        "src/components/atomic-crm/settings/SettingsPage.tsx:211-245",
+        "src/components/atomic-crm/settings/SettingsPage.test.ts:5-90"
+      ],
+      "migrated": [
+        "apps/angular/src/app/settings/settings-validation.ts:30-61",
+        "apps/angular/src/app/settings/settings-page.component.ts:99-110"
+      ],
+      "test": "rule-tests/ui/deals.settings.spec.ts › R-DEALS-47 removing a stage that a deal uses is rejected with the list of blocked values and nothing is saved; R-DEALS-47 removing a category that a deal uses is rejected with the list of blocked values and nothing is saved; R-DEALS-47 removing a stage that no deal uses is accepted",
+      "status": "preserved",
+      "verified_run": "2026-12-07: angular 109 passed/83 skipped (mobile, por diseno)/0 failed/0 flaky; react 109 passed/83 skipped/0 failed/0 flaky"
+    },
+    {
+      "id": "R-DEALS-48",
+      "module": "deals",
+      "original": [
+        "src/components/atomic-crm/settings/SettingsPage.tsx:72-86"
+      ],
+      "migrated": [
+        "apps/angular/src/app/settings/settings-validation.ts:36-46"
+      ],
+      "test": "rule-tests/ui/deals.settings.spec.ts › R-DEALS-48 a stage whose value duplicates another one is rejected and nothing is saved; R-DEALS-48 a category whose value duplicates another one is rejected and nothing is saved",
+      "status": "preserved",
+      "verified_run": "2026-12-07: angular 109 passed/83 skipped (mobile, por diseno)/0 failed/0 flaky; react 109 passed/83 skipped/0 failed/0 flaky"
+    },
+    {
+      "id": "R-DEALS-49",
+      "module": "deals",
+      "original": [
+        "src/components/atomic-crm/deals/DealInputs.tsx:56-58",
+        "src/components/atomic-crm/deals/DealCreate.tsx:83"
+      ],
+      "migrated": [
+        "apps/angular/src/app/deals/deal-form.component.html:34-42",
+        "apps/angular/src/app/deals/deals-api.service.ts:179-189",
+        "apps/angular/src/app/deals/deal-create-dialog.component.ts:37"
+      ],
+      "test": "rule-tests/ui/deals.form.spec.ts › R-DEALS-49 the contacts of a deal are optional, default to an empty list and are chosen among the contacts",
+      "status": "preserved",
+      "verified_run": "2026-12-07: angular 109 passed/83 skipped (mobile, por diseno)/0 failed/0 flaky; react 109 passed/83 skipped/0 failed/0 flaky"
+    },
+    {
+      "id": "R-DEALS-50",
+      "module": "deals",
+      "original": [
+        "supabase/schemas/01_tables.sql:70",
+        "supabase/schemas/01_tables.sql:161-171"
+      ],
+      "migrated": [],
+      "test": "rule-tests/db/deals.db.spec.ts › R-DEALS-50 contact_ids has no foreign key: unknown contacts are accepted and deleted contacts stay in the array",
+      "status": "preserved",
+      "reason": "Esquema de contact_ids (sin clave foranea) en la capa compartida supabase/.",
+      "verified_run": "2026-12-07: angular 109 passed/83 skipped (mobile, por diseno)/0 failed/0 flaky; react 109 passed/83 skipped/0 failed/0 flaky"
+    },
+    {
+      "id": "R-DEALS-51",
+      "module": "deals",
+      "original": [
+        "supabase/schemas/01_tables.sql:161-162",
+        "supabase/schemas/01_tables.sql:167-168"
+      ],
+      "migrated": [],
+      "test": "rule-tests/db/deals.db.spec.ts › R-DEALS-51 deleting a company deletes its deals and deleting a deal deletes its notes",
+      "status": "preserved",
+      "reason": "Cascadas ON DELETE en la capa compartida supabase/.",
+      "verified_run": "2026-12-07: angular 109 passed/83 skipped (mobile, por diseno)/0 failed/0 flaky; react 109 passed/83 skipped/0 failed/0 flaky"
+    },
+    {
+      "id": "R-DEALS-52",
+      "module": "deals",
+      "original": [
+        "supabase/functions/merge_contacts/index.ts:122-139",
+        "supabase/schemas/02_functions.sql:346-361",
+        "src/components/atomic-crm/providers/commons/mergeContacts.ts:73-95"
+      ],
+      "migrated": [],
+      "test": "rule-tests/db/deals.db.spec.ts › R-DEALS-52 merging two contacts with the merge_contacts SQL function replaces the loser by the winner in deals, without duplicates; R-DEALS-52 parity: merging two contacts through the merge_contacts Edge Function keeps the loser id in deals and appends the winner, duplicating it when already present",
+      "status": "preserved",
+      "reason": "Edge Function merge_contacts compartida (defecto del original reproducido por paridad); ninguna pantalla de deals la invoca.",
+      "verified_run": "2026-12-07: angular 109 passed/83 skipped (mobile, por diseno)/0 failed/0 flaky; react 109 passed/83 skipped/0 failed/0 flaky"
+    },
+    {
+      "id": "R-DEALS-53",
+      "module": "deals",
+      "original": [
+        "src/components/atomic-crm/deals/DealCreate.tsx:73-85"
+      ],
+      "migrated": [
+        "apps/angular/src/app/deals/deal-create-dialog.component.ts:50-62"
+      ],
+      "test": "rule-tests/ui/deals.form.spec.ts › R-DEALS-53 a deal created from the form is owned by the signed-in user",
+      "status": "preserved",
+      "verified_run": "2026-12-07: angular 109 passed/83 skipped (mobile, por diseno)/0 failed/0 flaky; react 109 passed/83 skipped/0 failed/0 flaky"
+    },
+    {
+      "id": "R-DEALS-54",
+      "module": "deals",
+      "original": [
+        "supabase/schemas/04_triggers.sql:19-21",
+        "supabase/schemas/02_functions.sql:483-493",
+        "supabase/functions/mcp/index.ts:362"
+      ],
+      "migrated": [],
+      "test": "rule-tests/db/deals.db.spec.ts › R-DEALS-54 a deal inserted without sales_id is assigned to the authenticated user's salesperson",
+      "status": "preserved",
+      "reason": "Trigger de sales_id en la capa compartida supabase/.",
+      "verified_run": "2026-12-07: angular 109 passed/83 skipped (mobile, por diseno)/0 failed/0 flaky; react 109 passed/83 skipped/0 failed/0 flaky"
+    },
+    {
+      "id": "R-DEALS-55",
+      "module": "deals",
+      "original": [
+        "src/components/atomic-crm/deals/DealInputs.tsx:32-101",
+        "src/components/atomic-crm/deals/DealEdit.tsx:49-52"
+      ],
+      "migrated": [
+        "apps/angular/src/app/deals/deal-edit-dialog.component.ts:83-92",
+        "apps/angular/src/app/deals/deal-form.component.html:1-91"
+      ],
+      "test": "rule-tests/ui/deals.form.spec.ts › R-DEALS-55 the deal form has no owner field and editing a deal does not reassign it",
+      "status": "preserved",
+      "verified_run": "2026-12-07: angular 109 passed/83 skipped (mobile, por diseno)/0 failed/0 flaky; react 109 passed/83 skipped/0 failed/0 flaky"
+    },
+    {
+      "id": "R-DEALS-56",
+      "module": "deals",
+      "original": [
+        "src/components/atomic-crm/deals/DealList.tsx:35-38",
+        "src/components/atomic-crm/deals/DealList.tsx:70-78",
+        "src/components/atomic-crm/deals/OnlyMineInput.tsx:10-18",
+        "src/components/atomic-crm/providers/commons/canAccess.ts:16-23",
+        "src/components/atomic-crm/sales/AccountManagerInput.tsx:28-33",
+        "src/components/atomic-crm/deals/DealList.test.tsx:15-47"
+      ],
+      "migrated": [
+        "apps/angular/src/app/deals/deals-toolbar.component.ts:43",
+        "apps/angular/src/app/deals/deals-toolbar.component.ts:136-156",
+        "apps/angular/src/app/deals/deals-toolbar.component.html:32-52"
+      ],
+      "test": "rule-tests/ui/deals.list.spec.ts › R-DEALS-56 a non-administrator can only switch 'only my deals' on and off; R-DEALS-56 an administrator filters by account manager with a selector of salespeople instead",
+      "status": "preserved",
+      "verified_run": "2026-12-07: angular 109 passed/83 skipped (mobile, por diseno)/0 failed/0 flaky; react 109 passed/83 skipped/0 failed/0 flaky"
+    },
+    {
+      "id": "R-DEALS-57",
+      "module": "deals",
+      "original": [
+        "supabase/schemas/05_policies.sql:38-41",
+        "supabase/schemas/05_policies.sql:44-47"
+      ],
+      "migrated": [],
+      "test": "rule-tests/db/deals.db.spec.ts › R-DEALS-57 any authenticated user can read, update and delete deals and deal notes of someone else",
+      "status": "preserved",
+      "reason": "Politicas RLS en la capa compartida supabase/.",
+      "verified_run": "2026-12-07: angular 109 passed/83 skipped (mobile, por diseno)/0 failed/0 flaky; react 109 passed/83 skipped/0 failed/0 flaky"
+    },
+    {
+      "id": "R-DEALS-58",
+      "module": "deals",
+      "original": [
+        "src/components/atomic-crm/providers/fakerest/dataProvider.ts:388-458"
+      ],
+      "migrated": [],
+      "test": "rule-tests/unit/deals.fakerest.test.ts › R-DEALS-58 deleting a salesperson hands deals, companies, contacts and contact notes to the chosen user but not deal notes; R-DEALS-58 deleting a salesperson without saying who receives their records is refused",
+      "status": "out_of_scope",
+      "reason": "Fuera del alcance de la migración por decisión del usuario (2026-12-11). La regla solo describe el proveedor de demo FakeRest de React, que no forma parte del stack destino (stack.json fija Supabase; plan, paso 22). Su prueba (rule-tests/unit/deals.fakerest.test.ts) pasa 10/10 sobre el original y queda como documentación del modo demo.",
+      "verified_run": "2026-12-07: angular 109 passed/83 skipped (mobile, por diseno)/0 failed/0 flaky; react 109 passed/83 skipped/0 failed/0 flaky",
+      "decision": {
+        "by": "user",
+        "date": "2026-12-11"
+      }
+    },
+    {
+      "id": "R-DEALS-59",
+      "module": "deals",
+      "original": [
+        "src/components/atomic-crm/deals/DealShow.tsx:179-189",
+        "src/components/atomic-crm/notes/NoteCreate.tsx:112-117",
+        "src/components/atomic-crm/notes/foreignKeyMapping.ts:3"
+      ],
+      "migrated": [
+        "apps/angular/src/app/deals/deal-notes-api.service.ts:44-45",
+        "apps/angular/src/app/deals/deal-notes.component.ts:131-151",
+        "apps/angular/src/app/deals/deal-note-create.component.ts:120-131"
+      ],
+      "test": "rule-tests/ui/deals.show.spec.ts › R-DEALS-59 the notes of a deal are listed newest first, 25 at a time with progressive loading; R-DEALS-59 a new note is stored with the deal, the signed-in user and the current date, or the chosen date",
+      "status": "preserved",
+      "verified_run": "2026-12-07: angular 109 passed/83 skipped (mobile, por diseno)/0 failed/0 flaky; react 109 passed/83 skipped/0 failed/0 flaky"
+    },
+    {
+      "id": "R-DEALS-60",
+      "module": "deals",
+      "original": [
+        "src/components/atomic-crm/notes/NoteCreate.tsx:91-99",
+        "src/components/atomic-crm/providers/fakerest/dataProvider.ts:650-658"
+      ],
+      "migrated": [
+        "apps/angular/src/app/deals/deal-note-create.component.ts:124-131"
+      ],
+      "test": "rule-tests/ui/deals.show.spec.ts › R-DEALS-60 adding a note to a deal does not change the deal's business fields",
+      "status": "preserved",
+      "note": "Angular no reproduce el update(\"deals\") sobrante que lanza NoteCreate en React (last_seen/status undefined); no cambia campos de negocio en ninguna de las dos versiones.",
+      "verified_run": "2026-12-07: angular 109 passed/83 skipped (mobile, por diseno)/0 failed/0 flaky; react 109 passed/83 skipped/0 failed/0 flaky"
+    },
+    {
+      "id": "R-DEALS-61",
+      "module": "deals",
+      "original": [
+        "supabase/schemas/04_triggers.sql:63-71",
+        "supabase/schemas/01_tables.sql:167-168"
+      ],
+      "migrated": [],
+      "test": "rule-tests/db/deals.attachments.db.spec.ts › R-DEALS-61 changing the attachments of a deal note, deleting the note, or deleting its deal removes the stored files",
+      "status": "preserved",
+      "reason": "Trigger y Edge Function de limpieza de adjuntos en la capa compartida supabase/.",
+      "verified_run": "2026-12-07: angular 109 passed/83 skipped (mobile, por diseno)/0 failed/0 flaky; react 109 passed/83 skipped/0 failed/0 flaky"
+    },
+    {
+      "id": "R-DEALS-62",
+      "module": "deals",
+      "original": [
+        "supabase/schemas/02_functions.sql:15-27"
+      ],
+      "migrated": [],
+      "test": "rule-tests/db/deals.attachments.db.spec.ts › R-DEALS-62 a note deleted without an authorization header (direct SQL) keeps its files in storage",
+      "status": "preserved",
+      "reason": "Trigger de limpieza de adjuntos (cabecera de autorizacion) en la capa compartida supabase/.",
+      "verified_run": "2026-12-07: angular 109 passed/83 skipped (mobile, por diseno)/0 failed/0 flaky; react 109 passed/83 skipped/0 failed/0 flaky"
+    },
+    {
+      "id": "R-DEALS-63",
+      "module": "deals",
+      "original": [
+        "supabase/functions/delete_note_attachments/index.ts:66-101",
+        "supabase/functions/delete_note_attachments/index.ts:86-91"
+      ],
+      "migrated": [],
+      "test": "rule-tests/db/deals.attachments.db.spec.ts › R-DEALS-63 a stored file is deleted only when no record references it any more",
+      "status": "preserved",
+      "reason": "Edge Function delete_note_attachments en la capa compartida supabase/.",
+      "verified_run": "2026-12-07: angular 109 passed/83 skipped (mobile, por diseno)/0 failed/0 flaky; react 109 passed/83 skipped/0 failed/0 flaky"
+    },
+    {
+      "id": "R-DEALS-64",
+      "module": "deals",
+      "original": [
+        "src/components/atomic-crm/providers/supabase/dataProvider.ts:327-337"
+      ],
+      "migrated": [
+        "apps/angular/src/app/deals/deal-notes-api.service.ts:56-64",
+        "apps/angular/src/app/deals/deal-note-create.component.ts:124"
+      ],
+      "test": "rule-tests/ui/deals.show.spec.ts › R-DEALS-64 files attached to a deal note are uploaded to storage and the note keeps the uploaded reference",
+      "status": "preserved",
+      "verified_run": "2026-12-07: angular 109 passed/83 skipped (mobile, por diseno)/0 failed/0 flaky; react 109 passed/83 skipped/0 failed/0 flaky"
+    },
+    {
+      "id": "R-DEALS-65",
+      "module": "deals",
+      "original": [
+        "src/components/atomic-crm/providers/fakerest/dataProvider.ts:135-145",
+        "src/components/atomic-crm/providers/fakerest/dataProvider.ts:696-699"
+      ],
+      "migrated": [],
+      "test": "rule-tests/unit/deals.fakerest.test.ts › R-DEALS-65 a deal note attachment gets its MIME type from the file and no attachment becomes an empty list; R-DEALS-65 deleting a deal note does not touch any attachment storage",
+      "status": "out_of_scope",
+      "reason": "Fuera del alcance de la migración por decisión del usuario (2026-12-11). La regla solo describe el proveedor de demo FakeRest de React, que no forma parte del stack destino (stack.json fija Supabase; plan, paso 22). Su prueba (rule-tests/unit/deals.fakerest.test.ts) pasa 10/10 sobre el original y queda como documentación del modo demo.",
+      "verified_run": "2026-12-07: angular 109 passed/83 skipped (mobile, por diseno)/0 failed/0 flaky; react 109 passed/83 skipped/0 failed/0 flaky",
+      "decision": {
+        "by": "user",
+        "date": "2026-12-11"
+      }
+    },
+    {
+      "id": "R-DEALS-66",
+      "module": "deals",
+      "original": [
+        "supabase/schemas/03_views.sql:47-58",
+        "src/components/atomic-crm/providers/commons/activity.ts:166-173"
+      ],
+      "migrated": [],
+      "test": "rule-tests/db/deals.db.spec.ts › R-DEALS-66 creating a deal adds a deal.created entry to the activity log with its date, company and owner",
+      "status": "preserved",
+      "reason": "Vista activity_log en la capa compartida supabase/.",
+      "verified_run": "2026-12-07: angular 109 passed/83 skipped (mobile, por diseno)/0 failed/0 flaky; react 109 passed/83 skipped/0 failed/0 flaky"
+    },
+    {
+      "id": "R-DEALS-67",
+      "module": "deals",
+      "original": [
+        "supabase/schemas/03_views.sql:59-72",
+        "src/components/atomic-crm/providers/commons/activity.ts:150-155",
+        "src/components/atomic-crm/providers/commons/activity.ts:175-181"
+      ],
+      "migrated": [],
+      "test": "rule-tests/db/deals.db.spec.ts › R-DEALS-67 every deal note adds a dealNote.created entry with the note date, the note's owner and the deal's company",
+      "status": "preserved",
+      "reason": "Vista activity_log en la capa compartida supabase/. La mitad FakeRest no tiene test y no aplica a Angular.",
+      "verified_run": "2026-12-07: angular 109 passed/83 skipped (mobile, por diseno)/0 failed/0 flaky; react 109 passed/83 skipped/0 failed/0 flaky"
+    },
+    {
+      "id": "R-DEALS-68",
+      "module": "deals",
+      "original": [
+        "supabase/schemas/03_views.sql:47-72",
+        "src/components/atomic-crm/providers/commons/activity.ts:136-184"
+      ],
+      "migrated": [],
+      "test": "rule-tests/db/deals.db.spec.ts › R-DEALS-68 stage changes, edits and archiving of a deal add no entry to the activity log",
+      "status": "preserved",
+      "reason": "Vista activity_log en la capa compartida supabase/.",
+      "verified_run": "2026-12-07: angular 109 passed/83 skipped (mobile, por diseno)/0 failed/0 flaky; react 109 passed/83 skipped/0 failed/0 flaky"
+    },
+    {
+      "id": "R-DEALS-69",
+      "module": "deals",
+      "original": [
+        "src/components/atomic-crm/providers/commons/activity.ts:55-56",
+        "src/components/atomic-crm/providers/commons/activity.ts:140-164",
+        "src/components/atomic-crm/providers/fakerest/dataProvider.ts:193-203",
+        "src/components/atomic-crm/providers/supabase/dataProvider.ts:64-79"
+      ],
+      "migrated": [],
+      "test": "rule-tests/unit/deals.fakerest.test.ts › R-DEALS-69 the activity log keeps at most the 250 most recent entries; R-DEALS-69 filtered by company, deal notes are found only through the 250 most recent deals of that company",
+      "status": "out_of_scope",
+      "reason": "Fuera del alcance de la migración por decisión del usuario (2026-12-11). La regla solo describe el proveedor de demo FakeRest de React, que no forma parte del stack destino (stack.json fija Supabase; plan, paso 22). Su prueba (rule-tests/unit/deals.fakerest.test.ts) pasa 10/10 sobre el original y queda como documentación del modo demo. Pendiente fuera de esta decisión: la parte Supabase (vista activity_log sin límite) vive en el backend compartido y no tiene prueba propia.",
+      "verified_run": "2026-12-07: angular 109 passed/83 skipped (mobile, por diseno)/0 failed/0 flaky; react 109 passed/83 skipped/0 failed/0 flaky",
+      "decision": {
+        "by": "user",
+        "date": "2026-12-11"
+      }
+    },
+    {
+      "id": "R-DEALS-70",
+      "module": "deals",
+      "original": [
+        "supabase/schemas/03_views.sql:95-98",
+        "src/components/atomic-crm/companies/CompanyShow.tsx:138-141",
+        "src/components/atomic-crm/companies/CompanyShow.tsx:176-179"
+      ],
+      "migrated": [
+        "apps/angular/src/app/companies/company-show-page.component.ts:34"
+      ],
+      "test": "rule-tests/db/deals.db.spec.ts + rule-tests/ui/deals.show.spec.ts › R-DEALS-70 nb_deals in companies_summary is calculated by the view and follows a deal that changes company; R-DEALS-70 the company page offers the deals tab only when the company has deals",
+      "status": "preserved",
+      "verified_run": "2026-12-07: angular 109 passed/83 skipped (mobile, por diseno)/0 failed/0 flaky; react 109 passed/83 skipped/0 failed/0 flaky"
+    },
+    {
+      "id": "R-DEALS-71",
+      "module": "deals",
+      "original": [
+        "src/components/atomic-crm/providers/fakerest/dataProvider.ts:643-649",
+        "src/components/atomic-crm/providers/fakerest/dataProvider.ts:659-665",
+        "src/components/atomic-crm/providers/fakerest/dataProvider.ts:650-658"
+      ],
+      "migrated": [],
+      "test": "rule-tests/unit/deals.fakerest.test.ts › R-DEALS-71 nb_deals goes up when a deal is created and down when it is deleted, but is not recalculated when the deal changes company",
+      "status": "out_of_scope",
+      "reason": "Fuera del alcance de la migración por decisión del usuario (2026-12-11). La regla solo describe el proveedor de demo FakeRest de React, que no forma parte del stack destino (stack.json fija Supabase; plan, paso 22). Su prueba (rule-tests/unit/deals.fakerest.test.ts) pasa 10/10 sobre el original y queda como documentación del modo demo.",
+      "verified_run": "2026-12-07: angular 109 passed/83 skipped (mobile, por diseno)/0 failed/0 flaky; react 109 passed/83 skipped/0 failed/0 flaky",
+      "decision": {
+        "by": "user",
+        "date": "2026-12-11"
+      }
+    },
+    {
+      "id": "R-DEALS-72",
+      "module": "deals",
+      "original": [
+        "src/components/atomic-crm/providers/fakerest/dataProvider.ts:632-658",
+        "supabase/schemas/01_tables.sql:75-76",
+        "supabase/schemas/04_triggers.sql:6-85"
+      ],
+      "migrated": [],
+      "test": "rule-tests/db/deals.db.spec.ts › R-DEALS-72 created_at and updated_at default to now and updated_at is not renewed when a deal is edited",
+      "status": "preserved",
+      "reason": "Defaults now() y ausencia de trigger de updated_at en la capa compartida supabase/ (Angular tampoco envia updated_at al editar: deal-edit-dialog.component.ts:83-92). La mitad FakeRest no tiene test y no aplica a Angular.",
+      "verified_run": "2026-12-07: angular 109 passed/83 skipped (mobile, por diseno)/0 failed/0 flaky; react 109 passed/83 skipped/0 failed/0 flaky"
+    },
+    {
+      "id": "R-DEALS-73",
+      "module": "deals",
+      "original": [
+        "src/components/atomic-crm/providers/fakerest/internal/transformFilter.ts:26-34",
+        "src/components/atomic-crm/providers/fakerest/internal/transformFilter.ts:48-52",
+        "src/components/atomic-crm/deals/DealList.tsx:51-64",
+        "src/components/atomic-crm/deals/DealList.tsx:84",
+        "src/components/atomic-crm/deals/DealArchivedList.tsx:26"
+      ],
+      "migrated": [],
+      "test": "rule-tests/unit/deals.fakerest.test.ts › FakeRest data provider, deal rules R-DEALS-73 deal filters use the PostgREST syntax archived_at@is null lists the active deals; FakeRest data provider, deal rules R-DEALS-73 deal filters use the PostgREST syntax archived_at@not.is null lists the archived deals; FakeRest data provider, deal rules R-DEALS-73 deal filters use the PostgREST syntax categories@ov lists the deals having any of the given categories",
+      "status": "out_of_scope",
+      "reason": "Fuera del alcance de la migración por decisión del usuario (2026-12-11). La regla solo describe el proveedor de demo FakeRest de React, que no forma parte del stack destino (stack.json fija Supabase; plan, paso 22). Su prueba (rule-tests/unit/deals.fakerest.test.ts) pasa 10/10 sobre el original y queda como documentación del modo demo. La sintaxis PostgREST equivalente en Supabase está implementada en apps/angular/src/app/deals/deals-api.service.ts:93-95 y 248-258, y la ejercitan las pruebas de R-DEALS-26, 27 y 74.",
+      "verified_run": "2026-12-07: angular 109 passed/83 skipped (mobile, por diseno)/0 failed/0 flaky; react 109 passed/83 skipped/0 failed/0 flaky",
+      "decision": {
+        "by": "user",
+        "date": "2026-12-11"
+      }
+    },
+    {
+      "id": "R-DEALS-74",
+      "module": "deals",
+      "original": [
+        "src/components/atomic-crm/deals/DealList.tsx:54-68"
+      ],
+      "migrated": [
+        "apps/angular/src/app/deals/deals-api.service.ts:255-258"
+      ],
+      "test": "rule-tests/ui/deals.list.spec.ts › R-DEALS-74 the category filter lists the deals that have any of the selected categories",
+      "status": "preserved",
+      "verified_run": "2026-12-07: angular 109 passed/83 skipped (mobile, por diseno)/0 failed/0 flaky; react 109 passed/83 skipped/0 failed/0 flaky"
+    },
+    {
+      "id": "R-DEALS-75",
+      "module": "deals",
+      "original": [
+        "src/components/atomic-crm/providers/supabase/dataProvider.ts:397-405",
+        "src/components/atomic-crm/providers/supabase/searchDealCategories.ts:6-37",
+        "src/components/atomic-crm/providers/supabase/dataProvider.ts:431-459"
+      ],
+      "migrated": [
+        "apps/angular/src/app/deals/deal-search.ts:20-45"
+      ],
+      "test": "rule-tests/ui/deals.list.spec.ts › R-DEALS-75 the text search matches name and description, and also categories by value or label, ignoring case",
+      "status": "preserved",
+      "verified_run": "2026-12-07: angular 109 passed/83 skipped (mobile, por diseno)/0 failed/0 flaky; react 109 passed/83 skipped/0 failed/0 flaky"
+    },
+    {
+      "id": "R-DEALS-76",
+      "module": "deals",
+      "original": [
+        "src/components/atomic-crm/dataImport/useDealImport.ts:35-39",
+        "src/components/atomic-crm/dataImport/useDealImport.ts:71",
+        "src/components/atomic-crm/dataImport/createEachRow.ts:10-21",
+        "supabase/schemas/01_tables.sql:68"
+      ],
+      "migrated": [
+        "apps/angular/src/app/deals/import/deal-import.service.ts:56-74"
+      ],
+      "test": "rule-tests/ui/deals.import.spec.ts › R-DEALS-76 a row without a name fails alone, unknown columns are ignored and missing ones get their defaults",
+      "status": "preserved",
+      "verified_run": "2026-12-07: angular 109 passed/83 skipped (mobile, por diseno)/0 failed/0 flaky; react 109 passed/83 skipped/0 failed/0 flaky"
+    },
+    {
+      "id": "R-DEALS-77",
+      "module": "deals",
+      "original": [
+        "src/components/atomic-crm/dataImport/useDealImport.ts:52-54",
+        "src/components/atomic-crm/dataImport/parseCell.ts:53-69",
+        "src/components/atomic-crm/dataImport/DataImportButton.test.tsx:196-230"
+      ],
+      "migrated": [
+        "apps/angular/src/app/deals/import/deal-import.service.ts:45",
+        "apps/angular/src/app/deals/import/parse-cell.ts:63-72"
+      ],
+      "test": "rule-tests/ui/deals.import.spec.ts › R-DEALS-77 the stage is taken by value or by label ignoring case, and defaults to the first stage",
+      "status": "preserved",
+      "verified_run": "2026-12-07: angular 109 passed/83 skipped (mobile, por diseno)/0 failed/0 flaky; react 109 passed/83 skipped/0 failed/0 flaky"
+    },
+    {
+      "id": "R-DEALS-78",
+      "module": "deals",
+      "original": [
+        "src/components/atomic-crm/dataImport/parseCell.ts:71-81",
+        "src/components/atomic-crm/dataImport/useDealImport.ts:76"
+      ],
+      "migrated": [
+        "apps/angular/src/app/deals/import/parse-cell.ts:75-82"
+      ],
+      "test": "rule-tests/ui/deals.import.spec.ts › R-DEALS-78 categories are split on commas and semicolons, accepted by value or label, and unknown ones are dropped",
+      "status": "preserved",
+      "verified_run": "2026-12-07: angular 109 passed/83 skipped (mobile, por diseno)/0 failed/0 flaky; react 109 passed/83 skipped/0 failed/0 flaky"
+    },
+    {
+      "id": "R-DEALS-79",
+      "module": "deals",
+      "original": [
+        "src/components/atomic-crm/dataImport/useDealImport.ts:35-39",
+        "src/components/atomic-crm/dataImport/useDealImport.ts:57-61",
+        "src/components/atomic-crm/dataImport/fetchRecordsWithCache.ts:15-56",
+        "src/components/atomic-crm/dataImport/DataImportButton.test.tsx:196-230"
+      ],
+      "migrated": [
+        "apps/angular/src/app/deals/import/company-resolver.service.ts:33-80"
+      ],
+      "test": "rule-tests/ui/deals.import.spec.ts › R-DEALS-79 companies are matched by trimmed exact name, the lowest id wins and unknown ones are created once",
+      "status": "preserved",
+      "verified_run": "2026-12-07: angular 109 passed/83 skipped (mobile, por diseno)/0 failed/0 flaky; react 109 passed/83 skipped/0 failed/0 flaky"
+    },
+    {
+      "id": "R-DEALS-80",
+      "module": "deals",
+      "original": [
+        "src/components/atomic-crm/dataImport/parseCell.ts:11-27",
+        "src/components/atomic-crm/dataImport/useDealImport.ts:79-80"
+      ],
+      "migrated": [
+        "apps/angular/src/app/deals/import/parse-cell.ts:31-34"
+      ],
+      "test": "rule-tests/ui/deals.import.spec.ts › R-DEALS-80 the amount is rounded to the nearest integer and an empty or non numeric one is left empty",
+      "status": "preserved",
+      "verified_run": "2026-12-07: angular 109 passed/83 skipped (mobile, por diseno)/0 failed/0 flaky; react 109 passed/83 skipped/0 failed/0 flaky"
+    },
+    {
+      "id": "R-DEALS-81",
+      "module": "deals",
+      "original": [
+        "src/components/atomic-crm/dataImport/useDealImport.ts:17-26",
+        "src/components/atomic-crm/dataImport/parseCell.ts:29-51",
+        "src/components/atomic-crm/dataImport/DataImportButton.test.tsx:232-243"
+      ],
+      "migrated": [
+        "apps/angular/src/app/deals/import/parse-cell.ts:41-57"
+      ],
+      "test": "rule-tests/ui/deals.import.spec.ts › R-DEALS-81 the closing date is kept only when it is a real YYYY-MM-DD date in the allowed range, and the deal is created anyway",
+      "status": "preserved",
+      "verified_run": "2026-12-07: angular 109 passed/83 skipped (mobile, por diseno)/0 failed/0 flaky; react 109 passed/83 skipped/0 failed/0 flaky"
+    },
+    {
+      "id": "R-DEALS-82",
+      "module": "deals",
+      "original": [
+        "src/components/atomic-crm/dataImport/useDealImport.ts:95-142",
+        "src/components/atomic-crm/providers/supabase/dataProvider.ts:33",
+        "src/components/atomic-crm/dataImport/DataImportButton.test.tsx:246-276",
+        "supabase/schemas/01_tables.sql:80"
+      ],
+      "migrated": [
+        "apps/angular/src/app/deals/import/deal-import.service.ts:82-100",
+        "apps/angular/src/app/deals/deals-api.service.ts:129-138"
+      ],
+      "test": "rule-tests/ui/deals.import.spec.ts › R-DEALS-82 imported deals are appended at the end of their stage, in CSV order, counting archived deals; R-DEALS-82 parity: when a deal of the stage has a NULL index, numbering still continues after the highest non-null index",
+      "status": "preserved",
+      "verified_run": "2026-12-07: angular 109 passed/83 skipped (mobile, por diseno)/0 failed/0 flaky; react 109 passed/83 skipped/0 failed/0 flaky"
+    },
+    {
+      "id": "R-DEALS-83",
+      "module": "deals",
+      "original": [
+        "src/components/atomic-crm/dataImport/useDealImport.ts:66-86"
+      ],
+      "migrated": [
+        "apps/angular/src/app/deals/import/deal-import.service.ts:55-71"
+      ],
+      "test": "rule-tests/ui/deals.import.spec.ts › R-DEALS-83 imported deals belong to the importing user, have no contacts and share one creation and update time",
+      "status": "preserved",
+      "verified_run": "2026-12-07: angular 109 passed/83 skipped (mobile, por diseno)/0 failed/0 flaky; react 109 passed/83 skipped/0 failed/0 flaky"
+    },
+    {
+      "id": "R-DEALS-84",
+      "module": "deals",
+      "original": [
+        "src/components/atomic-crm/deals/DealList.tsx:84",
+        "src/components/atomic-crm/deals/DealList.tsx:131",
+        "src/components/admin/export-button.tsx:65"
+      ],
+      "migrated": [
+        "apps/angular/src/app/deals/deals-export.ts:22-29",
+        "apps/angular/src/app/deals/deals-board.store.ts:42-44"
+      ],
+      "test": "rule-tests/ui/deals.list.spec.ts › R-DEALS-84 the export is the framework's default CSV of the listed deals: raw columns, archived deals excluded",
+      "status": "preserved",
+      "verified_run": "2026-12-07: angular 109 passed/83 skipped (mobile, por diseno)/0 failed/0 flaky; react 109 passed/83 skipped/0 failed/0 flaky"
+    },
+    {
+      "id": "R-DEALS-85",
+      "module": "deals",
+      "original": [
+        "src/components/atomic-crm/deals/DealList.tsx:83",
+        "src/components/atomic-crm/deals/DealList.tsx:89"
+      ],
+      "migrated": [
+        "apps/angular/src/app/deals/deals-api.service.ts:34",
+        "apps/angular/src/app/deals/deals-api.service.ts:76-80"
+      ],
+      "test": "rule-tests/ui/deals.board.spec.ts › R-DEALS-85 the board does not paginate: it shows at most 100 non-archived deals",
+      "status": "preserved",
+      "verified_run": "2026-12-07: angular 109 passed/83 skipped (mobile, por diseno)/0 failed/0 flaky; react 109 passed/83 skipped/0 failed/0 flaky"
+    },
+    {
+      "id": "R-DEALS-86",
+      "module": "deals",
+      "original": [
+        "src/components/atomic-crm/deals/DealList.tsx:102-114",
+        "src/components/atomic-crm/deals/DealEmpty.tsx:19-70"
+      ],
+      "migrated": [
+        "apps/angular/src/app/deals/deals-page.component.ts:29-36",
+        "apps/angular/src/app/deals/deals-page.component.ts:48-51",
+        "apps/angular/src/app/deals/deal-empty.component.ts:17-39"
+      ],
+      "test": "rule-tests/ui/deals.list.spec.ts › R-DEALS-86 with no deals and no filters the board is replaced by an empty state that offers to create or import deals when contacts exist; R-DEALS-86 without contacts the empty state only invites to create the first contact; R-DEALS-86 the empty state keeps the list of archived deals reachable",
+      "status": "preserved",
+      "verified_run": "2026-12-07: angular 109 passed/83 skipped (mobile, por diseno)/0 failed/0 flaky; react 109 passed/83 skipped/0 failed/0 flaky"
+    },
+    {
+      "id": "R-DEALS-87",
+      "module": "deals",
+      "original": [
+        "supabase/functions/mcp/index.ts:370",
+        "src/components/atomic-crm/root/defaultConfiguration.ts:33",
+        "supabase/schemas/01_tables.sql:72",
+        "src/components/atomic-crm/deals/stages.ts:13-16"
+      ],
+      "migrated": [],
+      "test": "rule-tests/db/deals.db.spec.ts › R-DEALS-87 the database accepts a stage that is not configured, such as the MCP example 'won-deal'",
+      "status": "preserved",
+      "reason": "La base de datos acepta etapas no configuradas (capa compartida supabase/); el tablero Angular las muestra en la primera columna como R-DEALS-06.",
+      "verified_run": "2026-12-07: angular 109 passed/83 skipped (mobile, por diseno)/0 failed/0 flaky; react 109 passed/83 skipped/0 failed/0 flaky"
+    },
+    {
+      "id": "R-DEALS-88",
+      "module": "deals",
+      "original": [
+        "src/components/atomic-crm/deals/DealEdit.tsx:78",
+        "src/components/atomic-crm/deals/DealShow.tsx:82"
+      ],
+      "migrated": [],
+      "test": "rule-tests/db/deals.db.spec.ts › R-DEALS-88 deleting a deal does not renumber the index of the other deals of its stage",
+      "status": "preserved",
+      "reason": "Ausencia de renumeracion al borrar, en la capa compartida; el borrado Angular solo hace DELETE (deal-delete.service.ts:30-34).",
+      "verified_run": "2026-12-07: angular 109 passed/83 skipped (mobile, por diseno)/0 failed/0 flaky; react 109 passed/83 skipped/0 failed/0 flaky"
     }
   ]
 }

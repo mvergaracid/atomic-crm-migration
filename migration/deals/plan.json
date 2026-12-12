@@ -1,0 +1,1124 @@
+{
+  "module": "deals",
+  "stack": "archaeology/migration/stack.json",
+  "reference": [
+    "src",
+    "supabase"
+  ],
+  "target": "apps/angular",
+  "language": "es (texto para humanos en español; identificadores, rutas, código y textos visibles de la app en inglés, copiados literalmente)",
+  "summary": "apps/angular ya existe (módulo tasks migrado): no se crea esqueleto. Se reutilizan SupabaseService, AuthService/authGuard, ViewportService, ToastService, los layouts y SelectComboboxComponent. Pasos 1-5: base compartida (configuración de la app, modelo y utilidades puras de deals, servicio de datos, planificadores de reordenación y controles de formulario/modal). Pasos 6-14: pantalla de deals de escritorio (tablero Kanban, filtros, estado vacío, archivados, arrastre por teclado y puntero, formularios de alta/edición, ficha con archivar/desarchivar/eliminar, notas con adjuntos, exportación). Pasos 15-16: importación CSV. Paso 17: Ajustes (sección Deals). Paso 18: gráfico del panel. Paso 19: ficha mínima de empresa (pestaña de deals). Paso 20: adaptador Angular de los tests de reglas. Pasos 21-22: ejecución de la suite y contabilidad de reglas de base de datos y solo-demo. Las páginas de deals son solo de escritorio, como en React (en móvil los tests se saltan).",
+  "global_constraints": [
+    "Nunca escribir en src/ ni en supabase/ (referencia, solo lectura). Todo el código nuevo va en apps/angular/; la única excepción es el paso 20 (rule-tests/ui/adapters/angular.ts). Nunca editar los ficheros de test de reglas (rule-tests/**/*.spec.ts, *.test.ts, deals-support.ts, support.ts).",
+    "Node 24 ya es el primero en PATH: ejecutar npm/ng directamente desde apps/angular, sin nvm.",
+    "Sin cambios de esquema, sin migraciones, sin SQL nuevo, sin service role key. El backend es el mismo Supabase local.",
+    "Textos visibles y nombres accesibles EXACTOS (mayúsculas incluidas) tal como se citan en cada paso; vienen de src/components/atomic-crm/providers/commons/englishCrmMessages.ts y node_modules/ra-language-english. Los tests usan localizadores estrictos: no duplicar esos textos en el mismo ámbito (tooltips, títulos ocultos, aria-label repetidos).",
+    "Iconos siempre SVG inline sin texto y SIN elementos <rect> (el adaptador localiza el gráfico del panel como el último <svg> que contiene <rect>). Usar <path>/<circle>/<line> en los iconos.",
+    "Toda lectura de lista o conteo que un test intercepta debe ser GET con .range() (nunca { head: true }); las actualizaciones son PATCH (update de supabase-js).",
+    "Orden de PostgREST con paridad ra-data-postgrest (sortOrder 'asc,desc.nullslast'): ascendente = .order(col, { ascending: true }); descendente = .order(col, { ascending: false, nullsFirst: false }). Una lista React sin orden explícito usa { field: 'id', order: 'DESC' }.",
+    "Cada método de API lanza new Error(error.message) cuando supabase-js devuelve error.",
+    "La hora 'ahora' siempre sale del navegador (new Date(), Date.now()); los tests falsean el reloj del navegador.",
+    "Nunca contornear reglas de la base de datos: no validar en cliente lo que la base acepta más allá de lo que valida el formulario React (stage libre, contact_ids sin FK, company_id y amount nulos), no rellenar sales_id con el trigger (enviarlo siempre desde la identidad), no escribir created_at/updated_at salvo en la importación (como React), no borrar archivos de Storage desde el cliente, no generar entradas de actividad en el cliente.",
+    "Los cambios en componentes compartidos del módulo tasks (SelectComboboxComponent, toast outlet, layouts, AuthService, authGuard) deben ser aditivos y compatibles; el paso 21 vuelve a ejecutar los tests UI de tasks para detectar regresiones."
+  ],
+  "decisions": [
+    {
+      "topic": "Reglas solo observables con el proveedor FakeRest de React (R-DEALS-58, R-DEALS-65, R-DEALS-69 parte FakeRest, R-DEALS-71, R-DEALS-73 traducción FakeRest)",
+      "decision": "La app Angular NO tendrá proveedor de demo: stack.json fija Supabase como único backend y el modo demo no forma parte del alcance de la migración. Estas reglas quedan del lado de React: se verifican solo con `npx vitest run -c rule-tests/unit/vitest.config.ts` contra el original y en el informe final se cuentan como 'No aplica a Angular (solo modo demo de React)', no como aprobadas ni como fallidas. Total del módulo: 83 reglas verificables contra Angular (db + e2e) + 5 no aplicables. Las mitades FakeRest de R-DEALS-31, R-DEALS-33, R-DEALS-67 y R-DEALS-72 siguen la misma regla; sus mitades Supabase se verifican con los tests db. Si en el futuro se añade un proveedor de demo Angular, habrá que apuntar rule-tests/unit/deals.fakerest.test.ts a él.",
+      "step": 22
+    },
+    {
+      "topic": "R-DEALS-52 y R-DEALS-82 (paridad elegida por el usuario)",
+      "decision": "R-DEALS-52: la app Angular no reimplementa la fusión de contactos; cuando una pantalla fusione contactos (módulo contacts, fuera de este plan) llamará a la misma Edge Function merge_contacts (regla añadida a stack.json data_access.rules), así que la paridad, defecto incluido, sale gratis; ninguna pantalla de deals la invoca y el test db la ejercita directamente contra el backend compartido. El campo `defect` de R-DEALS-52 en rules.json se conserva tal cual. R-DEALS-82: la importación Angular replica lastIndexOf con orden index DESC nullslast (pasos 3 y 15), reproduciendo el comportamiento actual.",
+      "steps": [
+        3,
+        15,
+        22
+      ]
+    },
+    {
+      "topic": "Informe final de migración",
+      "decision": "El informe final de la migración debe incluir una sección 'Defectos encontrados en el original' que liste R-DEALS-52 con el resumen de su campo defect (supabase/functions/merge_contacts/index.ts:132: el perdedor nunca se elimina de contact_ids y el ganador se duplica porque bigint[] llega como texto), indicando que se reproduce por paridad.",
+      "step": 22
+    }
+  ],
+  "open_items": [
+    {
+      "rule": "R-DEALS-75",
+      "item": "El enunciado dice que nombre y descripción se buscan 'con el texto completo', pero ra-data-postgrest (node_modules/@raphiniert/ra-data-postgrest/esm/urlBuilder.js:95-98) divide en palabras también los filtros ilike dentro de @or, así que la consulta real es un OR de cada palabra en name y description. El plan reproduce el código (paridad) y no el enunciado; los tests usan una sola palabra, así que no cambia su resultado. Conviene ajustar el enunciado en rules.json."
+    },
+    {
+      "rule": "R-DEALS-22",
+      "item": "Con un NaN el gráfico nivo no dibuja barras. El plan replica esto dejando el gráfico entero sin barras cuando el rango calculado no es finito (todas las barras del panel desaparecen, no solo las del mes). Es la caracterización más cercana; confirmar si se prefiere ocultar solo el mes afectado."
+    },
+    {
+      "rule": "(ninguna regla)",
+      "item": "Funciones de pantalla que no sostienen ninguna regla y NO se portan en este módulo (se informan, no se implementan): crear empresa o contacto al vuelo desde los selectores del formulario de deal, editar y borrar notas de deal, el toast de progreso con 'Stop import', 'Reset to Defaults' y las demás secciones de Ajustes (Branding, Companies, Notes, Tasks, Tags), el contenido de las pestañas Activity/Contacts de la ficha de empresa y el registro 'Latest Activity' del panel (solo se pinta su encabezado). Confirmar si alguna debe entrar ya en este módulo."
+    },
+    {
+      "rule": "R-DEALS-27",
+      "item": "La lista de archivados no filtra por usuario: en la base compartida, deals archivados de otros usuarios añaden encabezados de día y pueden romper la igualdad exacta de encabezados del test (también en React). No se cambia nada; si falla en ambas versiones es un problema de datos compartidos, no de la migración."
+    }
+  ],
+  "steps": [
+    {
+      "id": 1,
+      "title": "Añadir la configuración de la app (ConfigurationService), adminGuard y ajustar el toast",
+      "files": [
+        "apps/angular/src/app/core/default-configuration.ts",
+        "apps/angular/src/app/core/configuration.service.ts",
+        "apps/angular/src/app/core/auth.service.ts",
+        "apps/angular/src/app/core/auth.guard.ts",
+        "apps/angular/src/app/core/toast-outlet.component.ts"
+      ],
+      "rules": [
+        "R-DEALS-04",
+        "R-DEALS-17",
+        "R-DEALS-45"
+      ],
+      "instructions": "Port de src/components/atomic-crm/root/defaultConfiguration.ts y de la fusión de ConfigurationContext.tsx:29. (1) default-configuration.ts: export interface LabeledValue { value: string; label: string }; export interface NoteStatus extends LabeledValue { color: string }; export interface AppConfiguration { title: string; currency: string; companySectors: LabeledValue[]; dealCategories: LabeledValue[]; dealPipelineStatuses: string[]; dealStages: LabeledValue[]; noteStatuses: NoteStatus[]; taskTypes: LabeledValue[]; lightModeLogo?: unknown; darkModeLogo?: unknown }. Constantes copiadas literalmente y en este orden: DEFAULT_DEAL_STAGES = [opportunity/'Opportunity', proposal-sent/'Proposal Sent', in-negociation/'In Negotiation', won/'Won', lost/'Lost', delayed/'Delayed'] (R-DEALS-04: el valor se escribe 'in-negociation'); DEFAULT_DEAL_CATEGORIES = [other/'Other', copywriting/'Copywriting', print-project/'Print project', ui-design/'UI Design', website-design/'Website design'] (R-DEALS-45); DEFAULT_DEAL_PIPELINE_STATUSES = ['won'] (R-DEALS-17); DEFAULT_CURRENCY = 'USD'; DEFAULT_TITLE = 'Atomic CRM'; DEFAULT_COMPANY_SECTORS (las 11 de defaultConfiguration.ts:15-27); DEFAULT_NOTE_STATUSES (cold/Cold/#7dbde8, warm/Warm/#e8cb7d, hot/Hot/#e88b7d, in-contract/In Contract/#a4e87d); taskTypes reutiliza DEFAULT_TASK_TYPES importado de ./task-types.service (no duplicar). DEFAULT_CONFIGURATION: AppConfiguration con todo lo anterior y sin logos (los logos de React son assets de su build; ver paso 17). (2) configuration.service.ts (providedIn root): `stored = signal<Record<string, unknown>>({})`; `config = computed<AppConfiguration>(() => ({ ...DEFAULT_CONFIGURATION, ...this.stored() }) as AppConfiguration)` (fusión SUPERFICIAL, como React: una clave guardada sustituye entera a la de por defecto); computeds de conveniencia dealStages, dealCategories, dealPipelineStatuses, currency. `async fetchStoredConfig(): Promise<Record<string, unknown>>` = supabase.from('configuration').select('config').eq('id', 1).maybeSingle(); devuelve data?.config si es objeto, si no {} (lanza Error si hay error). `async load()`: llama a fetchStoredConfig dentro de try/catch; si hay error conserva lo actual; solo hace stored.set(config) cuando Object.keys(config).length > 0 (useConfigurationLoader.ts:23). `setStored(config)` para el paso 17. `reset()` = stored.set({}) (React borra la configuración guardada al cerrar sesión). (3) auth.service.ts: en signIn, después de `await this.taskTypes.load()`, añadir `await this.configuration.load()`; en signOut llamar a configuration.reset(). (4) auth.guard.ts: en authGuard, donde hoy se llama a taskTypes.load() tras cargar la identidad, llamar también a configuration.load(). Añadir y exportar `adminGuard: CanActivateFn` = devuelve true si inject(AuthService).identity()?.administrator === true, si no router.parseUrl('/') (se usa como canActivate de una ruta hija del shell, así authGuard ya ha cargado la identidad). No tocar TaskTypesService. (5) toast-outlet.component.ts: añadir `pointer-events: none` a .toast-region y `pointer-events: auto` a `.toast button`, para que un toast sin acción ('Note added', 'Deal archived') nunca intercepte clics sobre los diálogos de deals; el botón 'Undo' de tasks sigue siendo clicable.",
+      "check": "cd apps/angular && npm run build",
+      "status": "done"
+    },
+    {
+      "id": 2,
+      "title": "Portar el modelo Deal y las utilidades puras de deals con sus tests unitarios",
+      "files": [
+        "apps/angular/src/app/deals/deal.model.ts",
+        "apps/angular/src/app/deals/deal-utils.ts",
+        "apps/angular/src/app/deals/deal-utils.spec.ts"
+      ],
+      "rules": [
+        "R-DEALS-05",
+        "R-DEALS-06",
+        "R-DEALS-07",
+        "R-DEALS-16",
+        "R-DEALS-39",
+        "R-DEALS-40",
+        "R-DEALS-42",
+        "R-DEALS-43",
+        "R-DEALS-44",
+        "R-DEALS-46",
+        "R-DEALS-87"
+      ],
+      "instructions": "Port de src/components/atomic-crm/deals/dealUtils.ts, stages.ts y de los formatos de DealColumn.tsx/DealCard.tsx. (1) deal.model.ts (columnas de supabase/schemas/01_tables.sql:66-83): export interface Deal { id: number; name: string; company_id: number | null; contact_ids: number[] | null; categories: string[] | null; stage: string; description: string | null; amount: number | null; created_at: string; updated_at: string; archived_at: string | null; expected_closing_date: string | null; sales_id: number | null; index: number | null }. export interface DealNote { id: number; deal_id: number; type: string | null; text: string | null; date: string | null; sales_id: number | null; attachments: DealAttachment[] | null }; export interface DealAttachment { src: string; title: string; path?: string; type?: string }. export interface DealListFilters { q?: string; company_id?: number; categories?: string[]; sales_id?: number } (solo claves presentes cuando tienen valor). (2) deal-utils.ts, todas exportadas: findDealLabel(stages: LabeledValue[], value: string): string | undefined (undefined si la etapa no está configurada). formatDealCategories(config: LabeledValue[], values: string[] | null | undefined): string = (values ?? []).map(v => config.find(c => c.value === v)?.label ?? v).join(', ') (R-DEALS-46: una categoría no configurada se muestra con su valor crudo). formatCompactAmount(amount: number, currency: string): string = amount.toLocaleString('en-US', { notation: 'compact', style: 'currency', currency, currencyDisplay: 'narrowSymbol', minimumSignificantDigits: 3 }) (1000+2500 -> '$3.50K', 120000 -> '$120K', 0 -> '$0.00'). columnTotal(deals: Deal[]): number = suma de (deal.amount ?? 0) (R-DEALS-16/39: un importe nulo suma 0, como `sum + null` en JS). getDealsByStage(deals: Deal[], stages: LabeledValue[]): Record<string, Deal[]>: si stages está vacío devuelve {}; crea una lista vacía por stage.value; cada deal va a su etapa si existe en la configuración, si no a stages[0].value SIN modificar deal.stage (R-DEALS-06/87); después ordena cada columna con (a, b) => Number(a.index) - Number(b.index) (R-DEALS-05/07: index ascendente, index 0 arriba; Number(null) = 0 igual que la coerción de JS; sort estable). Inmutable: copiar los arrays, no mutar la entrada. getRelativeTimeString(dateString: string, locale = 'en'): port literal de dealUtils.ts:20-44 (fecha a medianoche local, diferencia en días redondeada; si |días| > 7 -> Intl.DateTimeFormat(locale, { day: 'numeric', month: 'long' }); si no Intl.RelativeTimeFormat(locale, { numeric: 'auto' }) con la primera letra en mayúscula: 'Today', 'Yesterday', '3 days ago'). isISODateString(value: unknown): value is string = typeof string && /^\\d{4}-\\d{2}-\\d{2}$/. validateClosingDate(value: unknown): string | null = null si !value o (isISODateString(value) && value >= '1900-01-01' && value <= '2900-12-31') (comparación de cadenas, R-DEALS-40/41), si no 'Invalid date'. formatISODateString(value: string): string | null = null si no es YYYY-MM-DD; si no, format(new Date(y, m - 1, d), 'PP') de date-fns ('Dec 1, 2026'; fecha LOCAL construida por componentes, nunca new Date(value)). isPastClosingDate(value: string | null, now: Date = new Date()): boolean = isISODateString(value) && new Date(value) < now (R-DEALS-42/43: new Date('YYYY-MM-DD') es la medianoche UTC de ese día y se compara con el instante actual, NO con el día local: no usar startOfDay ni fechas locales). (3) deal-utils.spec.ts (Vitest de ng test, vi.useFakeTimers/vi.setSystemTime donde haga falta): getDealsByStage con una etapa 'won-deal' que cae en la primera columna conservando stage; orden por index ascendente con [5, 0, 3] -> [0, 3, 5]; formatCompactAmount para 3500, 120000 y 0; columnTotal con un amount null; formatDealCategories con 'legacy-category' -> 'Copywriting, legacy-category'; validateClosingDate para '', '1900-01-01', '2900-12-31', '1899-12-31', '2901-01-01', '2026/12/02'; formatISODateString('2026/12/02') === null y formatISODateString('2026-12-01') === 'Dec 1, 2026'; isPastClosingDate('2026-12-02', new Date('2026-12-02T12:00:00Z')) === true y ('2026-12-03', mismo instante) === false; getRelativeTimeString para hoy, ayer y hace 3 días.",
+      "check": "cd apps/angular && npx ng test --watch=false && npm run build",
+      "status": "done"
+    },
+    {
+      "id": 3,
+      "title": "Crear el servicio de datos de deals con las consultas exactas del proveedor React",
+      "files": [
+        "apps/angular/src/app/deals/deals-api.service.ts",
+        "apps/angular/src/app/deals/deal-search.ts"
+      ],
+      "rules": [
+        "R-DEALS-03",
+        "R-DEALS-07",
+        "R-DEALS-14",
+        "R-DEALS-26",
+        "R-DEALS-27",
+        "R-DEALS-57",
+        "R-DEALS-72",
+        "R-DEALS-73",
+        "R-DEALS-74",
+        "R-DEALS-75",
+        "R-DEALS-82",
+        "R-DEALS-85"
+      ],
+      "instructions": "Port de las consultas de DealList.tsx, DealArchivedList.tsx, DealListContent.tsx, providers/supabase/dataProvider.ts y searchDealCategories.ts. DealsApiService (providedIn root, usa SupabaseService.client; cada método lanza new Error(error.message) si hay error). (1) deal-search.ts: export async function buildDealSearchOr(q: string, fetchStoredConfig: () => Promise<Record<string, unknown>>): Promise<string> que reproduce applyFullTextSearch(['name','description']) + searchDealCategories + el parseo de ra-data-postgrest: words = q.trim().split(/\\s+/); partes = primero `name.ilike.*${w}*` para cada palabra, luego `description.ilike.*${w}*` para cada palabra (ra-data-postgrest divide en palabras también dentro de @or; ver open_items); después lee la configuración guardada FRESCA (fetchStoredConfig, como dataProvider.getOne('configuration') en cada búsqueda; no usar la configuración en memoria) y toma categories = config.dealCategories si es array, si no DEFAULT_DEAL_CATEGORIES; lower = q.toLowerCase().trim().split(/\\s+/); matches = categories.filter(c => lower.some(w => c.value.toLowerCase().includes(w) || c.label.toLowerCase().includes(w))); si hay matches añade `categories.ov.{${matches.map(m => `\"${m.value}\"`).join(',')}}`. Devuelve partes.join(','). Sin escapar caracteres especiales (como React). (2) applyListFilters(query, filters: DealListFilters, searchOr: string | null): .is('archived_at', null) siempre (filtro permanente 'archived_at@is': null, R-DEALS-26/73); si filters.sales_id !== undefined -> .eq('sales_id', ...); si company_id !== undefined -> .eq('company_id', ...); si categories?.length -> .filter('categories', 'ov', `{${categories.map(v => `\"${v}\"`).join(',')}}`) (R-DEALS-74: solapamiento, no contención); si searchOr -> .or(searchOr). (3) Métodos: listBoard(filters) = from('deals').select('*') + filtros + .order('index', { ascending: false, nullsFirst: false }).range(0, 99) (R-DEALS-85: máximo 100, sin paginación; R-DEALS-07: el orden pedido es index DESC aunque el tablero reordena ascendente). listForExport(filters) = lo mismo con .range(0, 999). listArchived() = from('deals').select('*').not('archived_at', 'is', null).order('archived_at', { ascending: false, nullsFirst: false }).range(0, 999) (R-DEALS-27; filtro 'archived_at@not.is', R-DEALS-73). getOne(id) = select('*').eq('id', id).single() (GET con 'id=eq.<id>' en la URL: R-DEALS-44 intercepta esa petición). create(payload: Partial<Deal>) = insert(payload).select('*').single(). update(id, patch) = update(patch).eq('id', id).select('*').single() (PATCH; R-DEALS-25 intercepta PATCH). remove(id) = delete().eq('id', id). stageDeals(stage: string, limit: 100 | 1000) = select('*').eq('stage', stage).order('index', { ascending: true }).range(0, limit - 1) (sin filtros de lista y archivados incluidos; R-DEALS-14 usa 100, el desarchivado 1000). lastIndexOf(stage) = select('*').eq('stage', stage).order('index', { ascending: false, nullsFirst: false }).range(0, 0) -> data[0]?.index ?? -1 (R-DEALS-82: index NULL va al final, gana el mayor no nulo; si el único resultado tiene index null devuelve -1). countAll() = select('id', { count: 'exact' }).order('id', { ascending: false, nullsFirst: false }).range(0, 0) -> count ?? 0 (GET, no head). hasAnyContact() = from('contacts_summary').select('*').order('id', { ascending: false, nullsFirst: false }).range(0, 0) -> data.length > 0 (GET; R-DEALS-86 lo intercepta). companyNames(ids: number[]) = from('companies').select('id, name').in('id', ids) -> Map<number, string> (no consultar con lista vacía). searchCompanies(q) = from('companies_summary').select('id, name') + si q: .or de `${col}.ilike.*${w}*` para col en ['name','phone_number','website','zipcode','city','state_abbr'] (en ese orden, cada columna con todas sus palabras) + .order('id', { ascending: false, nullsFirst: false }).range(0, 24). searchContacts(q) = from('contacts_summary').select('id, first_name, last_name, title, company_name') + si q: .or de first_name y last_name ilike por palabra + .order('id', { ascending: false, nullsFirst: false }).range(0, 24). contactsByIds(ids) = from('contacts_summary').select('id, first_name, last_name, title, company_name').in('id', ids). searchSales(q) = from('sales').select('id, first_name, last_name').neq('disabled', true) + si q: .or de first_name y last_name ilike por palabra + .order('last_name', { ascending: true }).range(0, 24). salesByIds(ids) = from('sales').select('id, first_name, last_name').in('id', ids). listDealsForSettings() = from('deals').select('*').order('id', { ascending: false, nullsFirst: false }).range(0, 999) (orden por defecto de useGetList). Reglas que este servicio NO debe contornear: no validar stage contra la configuración (R-DEALS-03), no añadir restricción por responsable salvo los filtros de lista (R-DEALS-57: RLS permite todo a cualquier autenticado), no enviar updated_at en update (R-DEALS-72: la base no lo renueva y React tampoco).",
+      "check": "cd apps/angular && npm run build",
+      "status": "done"
+    },
+    {
+      "id": 4,
+      "title": "Portar los planificadores puros de reordenación (arrastre, alta, desarchivado) con tests",
+      "files": [
+        "apps/angular/src/app/deals/deal-reorder.ts",
+        "apps/angular/src/app/deals/deal-reorder.spec.ts"
+      ],
+      "rules": [
+        "R-DEALS-08",
+        "R-DEALS-09",
+        "R-DEALS-10",
+        "R-DEALS-11",
+        "R-DEALS-12",
+        "R-DEALS-13",
+        "R-DEALS-14",
+        "R-DEALS-28",
+        "R-DEALS-29",
+        "R-DEALS-88"
+      ],
+      "instructions": "Funciones puras (sin Angular) que devuelven la lista de PATCH a enviar; los componentes solo las ejecutan. export interface DealPatch { id: number; patch: { index: number; stage?: string; archived_at?: null } }. Usar Number(x) para comparar y sumar índices (Number(null) = 0, idéntico a la coerción de JS de DealListContent.tsx). (1) planDealMove(source: Deal, destination: { stage: string; index: number | undefined }, sourceStageDeals: Deal[], destinationStageDeals: Deal[]): DealPatch[] = port literal de updateDealStage (DealListContent.tsx:124-245). `source` es el REGISTRO arrastrado (source.index y source.stage son los valores guardados, no la posición visual); `destination` es el registro que ocupaba la posición de destino ({ stage, index } guardados) o { stage: columna destino, index: undefined } si se suelta después del último visible. Caso misma etapa (source.stage === destination.stage; se pasa la misma lista en ambos parámetros): destinationIndex = destination.index ?? columnDeals.length + 1; si Number(source.index) > destinationIndex (sube): +1 a los deals con index >= destinationIndex y < source.index, y el arrastrado toma destinationIndex; si no (baja): -1 a los deals con index <= destinationIndex y > source.index, y el arrastrado toma destinationIndex (R-DEALS-10). Caso distinta etapa: destinationIndex = destination.index ?? destinationStageDeals.length + 1 (R-DEALS-13: número de deals de la etapa devueltos por la consulta sin filtros, archivados incluidos, máximo 100, MÁS 1; no 'último index + 1'); -1 a los deals de sourceStageDeals con index > source.index; +1 a los de destinationStageDeals con index >= destinationIndex; el arrastrado recibe { index: destinationIndex, stage: destination.stage } en el mismo PATCH (R-DEALS-11). Las listas vienen de stageDeals(stage, 100), así que un deal fuera de los 100 primeros por index no se toca (R-DEALS-14). (2) isNoopDrop(source: { stage: string; index: number }, destination: { stage: string; index: number } | null): boolean = destination === null o (misma columna y misma posición) (R-DEALS-12). (3) localMove(columns: Record<string, Deal[]>, sourceDeal: Deal, from: { stage: string; index: number }, to: { stage: string; index: number }): Record<string, Deal[]>: port inmutable de updateDealStageLocal (quita de la columna origen en from.index e inserta en to.index), solo para el pintado optimista. (4) planCreateShift(created: Deal, loadedDeals: Deal[]): DealPatch[] = loadedDeals.filter(d => d.stage === created.stage && d.id !== created.id).map(d => ({ id: d.id, patch: { index: Number(d.index) + 1 } })) (DealCreate.tsx:34-48; R-DEALS-08; R-DEALS-09: solo los deals de la lista cargada con sus filtros, los ocultos no se tocan). (5) planUnarchive(deal: Deal, stageDeals: Deal[]): DealPatch[] = stageDeals.map((d, i) => d.id === deal.id ? { id: d.id, patch: { index: 0, archived_at: null } } : { id: d.id, patch: { index: i + 1 } }) (dataProvider.ts:212-236; stageDeals = stageDeals(deal.stage, 1000) ordenados por index ascendente, archivados incluidos; R-DEALS-28: queda un hueco donde estaba el desarchivado; R-DEALS-29: el desarchivado va a index 0, arriba, aunque el comentario original diga 'último'). No existe planificador para el borrado: eliminar un deal no renumera nada (R-DEALS-88). (6) deal-reorder.spec.ts con los escenarios de los tests de reglas: subir c de [a0,b1,c2,d3] a la posición de b -> b=2, c=1; bajar f de [e0,f1,g2,h3] a la de g -> f=2, g=1; b de opportunity [a0,b1,c2] a la posición 1 de proposal-sent [x0,y1,z2] -> c=1, y=2, z=3, b={1,'proposal-sent'}; soltar en columna vacía con dos archivados (3 y 5) -> destinationIndex 3 y archivados 4 y 6; misma columna al final [a0,b1,c2] con arch 9 -> a=2, b=0, c=1, arch intacto; 102 deals 0..101 leyendo solo 0..99: d2 a destino 101 -> d3..d99 bajan 1, d100/d101 no aparecen en los patches; planUnarchive con a0, b1, back4, z7 -> a=1, b=2, back=0 (archived_at null), z=4; planCreateShift con a0, b1 en opportunity y w0 en won.",
+      "check": "cd apps/angular && npx ng test --watch=false && npm run build",
+      "status": "done"
+    },
+    {
+      "id": 5,
+      "title": "Añadir los controles compartidos: modal, combobox con 'Clear value', multiselección y autocompletado",
+      "files": [
+        "apps/angular/src/app/shared/modal.component.ts",
+        "apps/angular/src/app/shared/select-combobox.component.ts",
+        "apps/angular/src/app/shared/multi-select-combobox.component.ts",
+        "apps/angular/src/app/shared/autocomplete-combobox.component.ts"
+      ],
+      "rules": [
+        "R-DEALS-01",
+        "R-DEALS-45",
+        "R-DEALS-49",
+        "R-DEALS-56"
+      ],
+      "instructions": "(1) ModalComponent (selector app-modal): input labelledBy: string (id del <h2> del contenido), output closed. Plantilla: un <div class=\"modal-backdrop\" (click)=\"closed.emit()\"> HERMANO del panel (un clic dentro del panel nunca cierra) y <div class=\"modal-panel\" role=\"dialog\" aria-modal=\"true\" [attr.aria-labelledby]=\"labelledBy()\" cdkTrapFocus [cdkTrapFocusAutoCapture]=\"true\" (keydown.escape)=\"onEscape($event)\"><ng-content /></div>; onEscape cierra solo si !event.defaultPrevented (así Escape sobre una lista abierta cierra la lista y no el diálogo: R-DEALS-01 pulsa Escape con la lista de etapas abierta y sigue usando el formulario). CSS: fijo, top 5vh, max-height 90vh, overflow auto, ancho min(56rem, 100% - 2rem), z-index 900 (los toasts van a 1000). Importar A11yModule (o CdkTrapFocus) de @angular/cdk/a11y. (2) SelectComboboxComponent (compartido con tasks; cambios ADITIVOS): nuevo input clearable = input(false) y nuevo output cleared = output<void>(); cuando clearable() y value() no es null ni '' pintar, justo después del botón combobox, <button type=\"button\" class=\"combobox-clear\" aria-label=\"Clear value\" (click)=\"cleared.emit()\"> con una X en SVG sin texto (R-DEALS-01: el test pulsa dialog.getByRole('button', { name: 'Clear value' }); debe ser el ÚNICO botón con ese nombre dentro del diálogo de deal). Sustituir el host '(document:keydown.escape)' por '(keydown.escape)': onEscape(event): si open() -> event.preventDefault(); event.stopPropagation(); close(). Mantener el cierre por clic fuera. No cambiar el tipo de valueChange (tasks depende de él). (3) MultiSelectComboboxComponent (selector app-multi-select-combobox; para categorías y contactos): inputs label?: string (texto visible; se enlaza con aria-labelledby), ariaLabel?: string (cuando no hay etiqueta visible, p. ej. el filtro), options: { value: string | number; label: string; detail?: string }[], value: (string | number)[], selectedLabels?: Map valor->etiqueta para chips de valores que no estén en options; outputs valueChange((string|number)[]) y search(string). Marcado: etiqueta, chips de los seleccionados (texto = etiqueta, más un botón con aria-label 'Remove ' + etiqueta), y <input type=\"text\" role=\"combobox\" aria-autocomplete=\"list\" [attr.aria-expanded] [attr.aria-controls]> que ABRE la lista en click y en focus (nunca la cierra al volver a pulsarlo: el test del filtro de categorías pulsa el combobox dos veces seguidas). La lista (role=listbox) muestra todas las opciones en el orden recibido (filtradas por el texto tecleado, subcadena sin mayúsculas, solo para listas estáticas; con búsqueda asíncrona emite search(texto) con 300 ms de debounce y muestra lo que el padre devuelva); cada opción es <div role=\"option\" [attr.aria-selected]> cuyo texto es la etiqueta (y detail en una línea secundaria). Clic en opción: alterna la selección (añade al final o quita), vacía el texto y la lista SIGUE abierta. Cierra en clic fuera del host y en Escape (con preventDefault + stopPropagation si estaba abierta). Al abrir con texto vacío emite search(''). (4) AutocompleteComboboxComponent (selector app-autocomplete-combobox; para empresa y responsable): inputs label?, ariaLabel?, placeholder?, options: { value: number; label: string }[], value: number | null, selectedLabel: string | null, clearable = false; outputs valueChange(number | null) y search(string). Marcado: <input type=\"text\" role=\"combobox\" ...> que muestra selectedLabel cuando no se está tecleando; click/focus abre la lista y emite search(''); teclear emite search(texto) con 300 ms de debounce (el test de responsable hace click y luego keyboard.type('Rtpat'), así que el foco debe quedar en el input); clic en opción -> valueChange(valor), cierra la lista; si clearable y hay valor, botón aria-label 'Clear value' que emite valueChange(null). Escape y clic fuera como en (3). Ninguno de estos componentes usa <rect> en SVG ni texto en los iconos.",
+      "check": "cd apps/angular && npm run build",
+      "status": "done"
+    },
+    {
+      "id": 6,
+      "title": "Registrar las rutas de deals y pintar el tablero Kanban (columnas, totales y tarjetas)",
+      "files": [
+        "apps/angular/src/app/app.routes.ts",
+        "apps/angular/src/app/layout/desktop-layout.component.ts",
+        "apps/angular/src/app/deals/deals-board.store.ts",
+        "apps/angular/src/app/deals/deals-page.component.ts",
+        "apps/angular/src/app/deals/deal-board.component.ts",
+        "apps/angular/src/app/deals/deal-column.component.ts",
+        "apps/angular/src/app/deals/deal-card.component.ts",
+        "apps/angular/src/app/deals/deals.css"
+      ],
+      "rules": [
+        "R-DEALS-04",
+        "R-DEALS-05",
+        "R-DEALS-06",
+        "R-DEALS-07",
+        "R-DEALS-16",
+        "R-DEALS-26",
+        "R-DEALS-37",
+        "R-DEALS-39",
+        "R-DEALS-46",
+        "R-DEALS-85",
+        "R-DEALS-87"
+      ],
+      "instructions": "Port de DealList.tsx (DealLayout), DealListContent.tsx, DealColumn.tsx y DealCard.tsx. (1) DealsBoardStore (providedIn root, para que los filtros sobrevivan a abrir y cerrar diálogos y a navegar, como el store de react-admin): filters = signal<DealListFilters>({}); deals = signal<Deal[] | null>(null) (null = cargando); companyNames = signal<Map<number, string>>(new Map()); localColumns = signal<Record<string, Deal[]> | null>(null) (pintado optimista del paso 9); hiddenIds = signal<ReadonlySet<number>>(new Set()) (paso 11); version = signal(0) (lo leen la lista de archivados y otros); hasFilters = computed(() => Object.keys(filters()).length > 0); async reload(): searchOr = filters().q ? await buildDealSearchOr(q, configuration.fetchStoredConfig) : null; rows = await api.listBoard(filters(), searchOr); deals.set(rows); localColumns.set(null); companyNames.set(await api.companyNames(ids distintos no nulos)); version.update(v => v + 1). setFilters(next) crea un objeto nuevo sin claves vacías (q '' se elimina, categories [] se elimina) y llama a reload(). (2) Rutas en app.routes.ts, como hijas del shell: { path: 'deals', component: DealsPage, children: [ { path: '', children: [] }, { path: 'create', component: DealCreateDialog }, { path: ':id/show', component: DealShowDialog }, { path: ':id', component: DealEditDialog } ] } en ESTE orden ('create' antes de ':id'). Como DealCreateDialog/DealShowDialog/DealEditDialog llegan en los pasos 10-12, en este paso crear solo { path: '', children: [] } y añadir cada hija en su paso. (3) DealsPage: en móvil (viewport.isMobile()) no pinta nada (React no tiene deals en móvil). En escritorio: <section class=\"deals-page\"> con un hueco para la barra de herramientas (paso 7), luego: si store.deals() === null nada; si deals vacío y !hasFilters el estado vacío (paso 8); si no <app-deal-board>; debajo la lista de archivados (paso 8); y al final <router-outlet /> para los diálogos (el tablero sigue montado bajo el diálogo). Llama a store.reload() al iniciar. (4) DealBoardComponent: columns = computed(() => store.localColumns() ?? getDealsByStage(visibles, configuration.dealStages())) donde visibles = deals sin hiddenIds; pinta una <app-deal-column> por etapa configurada en el orden de la configuración (R-DEALS-04/05). (5) DealColumnComponent, estructura OBLIGATORIA (el adaptador hace h3 -> '../..' para obtener la columna y cuenta column.getByRole('button')): <div class=\"deal-column\"><div class=\"deal-column-header\"><h3>{{ etiqueta de la etapa }}</h3><p>{{ formatCompactAmount(columnTotal(deals), currency) }}</p></div><div class=\"deal-column-cards\">tarjetas</div></div>. Dentro de la columna no puede haber más role=button que las tarjetas (R-DEALS-85 cuenta 100). En toda la página del tablero (sin diálogo) los únicos h3 son los de las columnas (R-DEALS-05 compara todos los h3 con las 6 etiquetas). R-DEALS-16: el total suma los deals VISIBLES de la columna (los archivados no se cargan) con la moneda configurada. (6) DealCardComponent: input deal, companyName: string | undefined, draggable = true. Si draggable: <div class=\"deal-card\" role=\"button\" tabindex=\"0\">; si no (lista de archivados) un <div class=\"deal-card\"> sin role ni tabindex. Contenido: <p class=\"deal-card-title\">@if (deal.company_id != null) {{{ companyName ?? '' }} - }{{ deal.name }}</p> y <p class=\"deal-card-meta\">{{ deal.amount != null ? formatCompactAmount(deal.amount, currency) : '' }}{{ deal.amount != null && deal.categories?.length ? ', ' : '' }}{{ formatDealCategories(dealCategories, deal.categories) }}</p>. Sin avatar ni imagen ni alt (el nombre accesible de la tarjeta es su texto). La primera línea de innerText debe ser exactamente el nombre cuando no hay empresa (R-DEALS-37: sin guion), sin espacios de no separación. Un importe nulo no muestra importe (R-DEALS-39). Clic -> router.navigate(['/deals', deal.id, 'show']). Un deal con etapa no configurada aparece en la primera columna (R-DEALS-06/87). No hay paginación ni elemento navigation 'pagination' (R-DEALS-85). (7) Desktop layout: añadir en el <nav> un enlace 'Deals' (routerLink '/deals') entre 'Dashboard' y 'Logout', y un enlace 'Settings' (routerLink '/settings') visible solo si auth.identity()?.administrator. No tocar el layout móvil.",
+      "check": "cd apps/angular && npm run build",
+      "status": "done"
+    },
+    {
+      "id": 7,
+      "title": "Construir la barra de herramientas de la lista: búsqueda, 'solo mis deals' o responsable, y 'Add filter'",
+      "files": [
+        "apps/angular/src/app/deals/deals-toolbar.component.ts",
+        "apps/angular/src/app/deals/deals-toolbar.component.html",
+        "apps/angular/src/app/deals/deals-page.component.ts"
+      ],
+      "rules": [
+        "R-DEALS-56",
+        "R-DEALS-74",
+        "R-DEALS-75"
+      ],
+      "instructions": "Port de DealList.tsx:42-79, OnlyMineInput.tsx y sales/AccountManagerInput.tsx. Todo lo que pinta esta barra está dentro de <main> (lo pone el layout). Contenido, en este orden: (1) Búsqueda: <input type=\"text\" aria-label=\"Search\" placeholder=\"Search\"> (role textbox; NO type=search, que tiene role searchbox); con 500 ms de debounce llama a store.setFilters({ ...filters, q: texto }) y lo elimina si queda vacío (R-DEALS-75; la consulta la arma el paso 3). (2) Filtros añadidos con 'Add filter', solo cuando están mostrados: 'Company' -> <app-autocomplete-combobox ariaLabel=\"Company\" placeholder=\"Company\"> con api.searchCompanies, valor filters.company_id; 'Categories' -> <app-multi-select-combobox ariaLabel=\"Categories\"> con las categorías configuradas (configuration.dealCategories(), valor/etiqueta en orden), valor filters.categories (R-DEALS-74: solapamiento). Un usuario no administrador con solo el filtro Categories añadido debe tener UN único combobox dentro de <main> (el test usa page.getByRole('main').getByRole('combobox')). (3) Responsable (siempre visible, R-DEALS-56): si auth.identity()?.administrator -> <app-autocomplete-combobox ariaLabel=\"Account manager\" placeholder=\"Account manager\" [clearable]=\"true\"> con api.searchSales (vendedores con disabled distinto de true, orden last_name ascendente, 25), etiqueta de opción `${first_name} ${last_name}`, valor filters.sales_id; si no -> <button type=\"button\" role=\"switch\" id=\"only-mine\" [attr.aria-checked]=\"filters().sales_id !== undefined\" (click)=\"toggleOnlyMine()\"></button><label for=\"only-mine\">Only deals I manage</label>; toggleOnlyMine(): si sales_id está definido lo quita, si no pone auth.identity()!.id. El usuario no administrador NO ve el combobox de responsable y el administrador NO ve el interruptor. (4) <button type=\"button\" [cdkMenuTriggerFor]=\"filterMenu\">Add filter</button> con un cdkMenu que contiene, en este orden, <button cdkMenuItemCheckbox [cdkMenuItemChecked]=\"companyShown()\">Company</button> y <button cdkMenuItemCheckbox [cdkMenuItemChecked]=\"categoriesShown()\">Categories</button> (role=menuitemcheckbox; el test pulsa 'Categories'); activar muestra el filtro, desactivar lo oculta y borra su valor. openBoard del adaptador espera este botón: debe aparecer también en el estado vacío. (5) Huecos para 'Import CSV' (paso 16) y 'Export' (paso 14), y al final un enlace <a routerLink=\"/deals/create\">New Deal</a> (role link, texto exacto 'New Deal'; R-DEALS-08/09 lo pulsan). Insertar <app-deals-toolbar> arriba en DealsPage, siempre visible en escritorio aunque el tablero esté vacío o cargando.",
+      "check": "cd apps/angular && npm run build",
+      "status": "done"
+    },
+    {
+      "id": 8,
+      "title": "Añadir el estado vacío y la lista de deals archivados",
+      "files": [
+        "apps/angular/src/app/deals/deal-empty.component.ts",
+        "apps/angular/src/app/deals/deal-archived-list.component.ts",
+        "apps/angular/src/app/deals/deals-page.component.ts"
+      ],
+      "rules": [
+        "R-DEALS-26",
+        "R-DEALS-27",
+        "R-DEALS-86"
+      ],
+      "instructions": "Port de DealEmpty.tsx y DealArchivedList.tsx. (1) DealsPage: el estado vacío sustituye al tablero cuando store.deals() está cargado, está vacío y !store.hasFilters() (R-DEALS-86; el interruptor 'solo mis deals' activado cuenta como filtro y muestra columnas vacías). (2) DealEmptyComponent: al iniciar llama a api.hasAnyContact() (GET a contacts_summary, intercepable); mientras carga no pinta nada. Con contactos: <h3>No deals found</h3><p>It seems your deal list is empty.</p>, un enlace <a routerLink=\"/deals/create\">Create deal</a> (role link), el hueco del botón 'Import CSV' (paso 16) y <app-deal-archived-list>. Sin contactos: <h3>No deals found</h3><p>It seems your contact list is empty.<br><a href=\"#/contacts/create\">Add your first contact</a> before creating a deal.</p> y NADA más (sin crear, sin importar, sin archivados). /contacts/create aún no existe en Angular y cae en la redirección '**' (pendiente del módulo contacts). En el estado vacío no se pinta ninguna columna (no hay h3 'Opportunity'). (3) DealArchivedListComponent: carga api.listArchived() al iniciar y cada vez que cambie store.version(); si no hay ninguno no pinta nada (R-DEALS-27: el botón solo existe si hay al menos uno). Si hay: <button type=\"button\">View archived deals</button>; al pulsarlo abre <app-modal labelledBy=\"archived-title\"> con <h2 id=\"archived-title\">Archived Deals</h2> y los deals agrupados por `new Date(deal.archived_at).toDateString()` conservando el orden de la consulta (archived_at descendente); cada grupo: <h4>{{ getRelativeTimeString(clave, 'en') }}</h4> ('Today', 'Yesterday', '3 days ago') y sus tarjetas <app-deal-card [draggable]=\"false\"> (sin role=button). Clic en una tarjeta: cerrar el modal y navegar a /deals/:id/show. El modal se cierra con Escape, clic en el fondo o cuando la lista recargada queda vacía. Se pinta debajo del tablero y dentro del estado vacío con contactos (R-DEALS-86: los archivados siguen accesibles). Los archivados nunca aparecen en el tablero (R-DEALS-26; la consulta del tablero ya los excluye).",
+      "check": "cd apps/angular && npm run build",
+      "status": "done"
+    },
+    {
+      "id": 9,
+      "title": "Implementar el arrastre de tarjetas por teclado (como @hello-pangea/dnd) y por puntero (CDK)",
+      "files": [
+        "apps/angular/src/app/deals/deal-board.component.ts",
+        "apps/angular/src/app/deals/deal-column.component.ts",
+        "apps/angular/src/app/deals/deal-card.component.ts",
+        "apps/angular/src/app/deals/deal-drop.service.ts"
+      ],
+      "rules": [
+        "R-DEALS-10",
+        "R-DEALS-11",
+        "R-DEALS-12",
+        "R-DEALS-13",
+        "R-DEALS-14"
+      ],
+      "instructions": "Port de onDragEnd (DealListContent.tsx:33-71) con los planificadores del paso 4. (1) DealDropService (providedIn root): async drop(columns: Record<string, Deal[]>, source: { stage: string; index: number }, destination: { stage: string; index: number } | null): si isNoopDrop(...) return (R-DEALS-12: soltar fuera o en la misma posición no envía nada); sourceDeal = columns[source.stage][source.index]; destinationDeal = columns[destination.stage][destination.index] ?? { stage: destination.stage, index: undefined } (leer las columnas ANTES del movimiento local; en la misma columna la lista incluye la tarjeta arrastrada); store.localColumns.set(localMove(...)); después, si sourceDeal.stage === destinationDeal.stage (etapas GUARDADAS de los registros, como updateDealStage) -> list = await api.stageDeals(sourceDeal.stage, 100) y planDealMove(sourceDeal, destinationDeal, list, list); si no -> en paralelo api.stageDeals(sourceDeal.stage, 100) y api.stageDeals(destinationDeal.stage, 100) y planDealMove con ambas (consultas SIN los filtros de la lista y con archivados: R-DEALS-13/14); ejecutar todos los PATCH con Promise.all(api.update(...)); en finally store.reload(). (2) Teclado, en DealCardComponent (solo draggable) con estado compartido en DealBoardComponent: drag = signal<{ dealId; sourceStage; sourceIndex; destStage; destIndex } | null>. keydown ' ' (Space) sin arrastre: preventDefault y levantar (dest = origen). Con arrastre: ArrowDown/ArrowUp mueven destIndex ±1 dentro de [0, max] con max = longitud de la columna origen - 1 si destStage === sourceStage, o longitud de la columna destino (sin la tarjeta) si es otra columna (en otra columna se puede quedar 'después del último', que da index undefined -> R-DEALS-13); ArrowRight/ArrowLeft cambian destStage a la columna contigua en el orden de la configuración (si existe) y recortan destIndex al nuevo máximo; Space suelta y llama a dropService.drop(columns, { stage: sourceStage, index: sourceIndex }, { stage: destStage, index: destIndex }); Escape cancela (preventDefault, sin cambios; R-DEALS-12 dragAndCancel); blur de la tarjeta también cancela. preventDefault en todas las flechas mientras se arrastra. Las claves de columna son stage.value de la configuración (la columna, no el stage guardado). NO mover el nodo DOM de la tarjeta mientras se arrastra (perdería el foco y las teclas siguientes): marcar la tarjeta con una clase 'lifted' y pintar un indicador de destino (un <div class=\"drop-indicator\"> sin role) en la columna y posición de destino. El adaptador pulsa hasta 99 flechas con 40 ms entre cada una: el manejo debe ser síncrono y barato. (3) Puntero con @angular/cdk/drag-drop: cdkDropListGroup en el contenedor de columnas, cdkDropList en .deal-column-cards con [cdkDropListData]=\"stage.value\", cdkDrag en cada tarjeta; en (cdkDropListDropped): destino = event.isPointerOverContainer ? { stage: event.container.data, index: event.currentIndex } : null; origen = { stage: event.previousContainer.data, index: event.previousIndex }; llamar a dropService.drop. Ignorar el clic que sigue al fin de un arrastre de puntero (bandera puesta en cdkDragEnded y limpiada con setTimeout 0) para no abrir la ficha. cdkDrag no debe quitar role=button ni tabindex de la tarjeta.",
+      "check": "cd apps/angular && npm run build",
+      "status": "done"
+    },
+    {
+      "id": 10,
+      "title": "Construir el formulario de deal y el diálogo de alta",
+      "files": [
+        "apps/angular/src/app/deals/deal-form.component.ts",
+        "apps/angular/src/app/deals/deal-form.component.html",
+        "apps/angular/src/app/deals/deal-create-dialog.component.ts",
+        "apps/angular/src/app/app.routes.ts"
+      ],
+      "rules": [
+        "R-DEALS-01",
+        "R-DEALS-02",
+        "R-DEALS-08",
+        "R-DEALS-09",
+        "R-DEALS-35",
+        "R-DEALS-36",
+        "R-DEALS-37",
+        "R-DEALS-38",
+        "R-DEALS-39",
+        "R-DEALS-40",
+        "R-DEALS-41",
+        "R-DEALS-45",
+        "R-DEALS-49",
+        "R-DEALS-50",
+        "R-DEALS-53",
+        "R-DEALS-54",
+        "R-DEALS-55",
+        "R-DEALS-66"
+      ],
+      "instructions": "Port de DealInputs.tsx, DealCreate.tsx y layout/FormToolbar.tsx. (1) DealFormComponent: input initial: DealFormValues { name: string; description: string; company_id: number | null; companyLabel: string | null; contact_ids: number[]; categories: string[]; amount: number | null; expected_closing_date: string; stage: string | null }; output submitted(DealFormValues). Campos en ESTE orden DOM (el adaptador usa dialog.getByRole('combobox').nth(0/1/2) = Company, Contacts, Categories): <label for=\"deal-name\">Name *</label><input id=\"deal-name\" type=\"text\">; <label for=\"deal-description\">Description</label><textarea id=\"deal-description\" rows=\"3\">; <h6>Linked to</h6>; <app-autocomplete-combobox label=\"Company *\"> (api.searchCompanies; sin 'Clear value'; sin creación al vuelo); <app-multi-select-combobox label=\"Contacts\"> con búsqueda asíncrona api.searchContacts (25 más recientes por id descendente sin texto, así aparece el contacto recién creado; etiqueta `${first_name} ${last_name}`, detail título/empresa; en edición etiquetas de los seleccionados con api.contactsByIds) (R-DEALS-49: opcional, por defecto []); <h6>Misc</h6>; <app-multi-select-combobox label=\"Categories\"> con configuration.dealCategories() en orden (R-DEALS-45: opcional, múltiple, sin filtrar al abrir: las 5 por defecto 'Other', 'Copywriting', 'Print project', 'UI Design', 'Website design'); <label for=\"deal-amount\">Budget *</label><input id=\"deal-amount\" type=\"number\"> (el texto 'Budget *' debe ser visible, R-DEALS-38); <label for=\"deal-closing-date\">Expected closing date</label><input id=\"deal-closing-date\" type=\"date\">; <app-select-combobox label=\"Stage *\" [options]=\"configuration.dealStages()\" [value]=\"stage\" [clearable]=\"true\" (cleared)=\"stage = null\"> (R-DEALS-01: solo etapas configuradas, en orden, y botón 'Clear value'). Dentro del diálogo NO puede haber más h2 que el título (el adaptador pulsa dialog.getByRole('heading', { level: 2 }) para cerrar las listas), ni ningún texto que contenga 'account manager', 'owner' o 'sales' (R-DEALS-55: no hay campo de responsable), ni otra etiqueta que contenga 'name' o 'date'. Barra: <div role=\"toolbar\"><button type=\"button\">Cancel</button><button type=\"submit\">Save</button></div> (único botón 'Save'). Budget: muestra el texto tecleado; al cambiar, amount = texto === '' ? 0 : (isNaN(parseFloat(texto)) ? 0 : parseFloat(texto)) (paridad con NumberInput: vaciar el campo guarda 0, R-DEALS-38). Validación SOLO al pulsar Save (como react-hook-form): name null o '' -> 'Required' (sin recortar espacios, R-DEALS-35); company_id null -> 'Required' (R-DEALS-36; la base admite nulo, R-DEALS-37); amount null -> 'Required' (solo posible en edición de un deal con importe nulo; R-DEALS-39); stage null o '' -> 'Required' (R-DEALS-01); validateClosingDate(expected_closing_date) -> 'Invalid date' (R-DEALS-40; mismos límites que la constraint de la base, R-DEALS-41). Cada error es <span class=\"error\">Required</span> o <span class=\"error\">Invalid date</span> bajo su campo; con errores no se emite. No añadir otras validaciones: stage no se comprueba contra la configuración más allá del selector y contact_ids no se verifica contra contactos existentes (R-DEALS-03/50). (2) DealCreateDialog (ruta hija 'create' de 'deals', añadirla ahora): <app-modal labelledBy=\"deal-create-title\" (closed)=\"router.navigate(['/deals'])\"> con <h2 id=\"deal-create-title\">Create Deal</h2> y el formulario con initial { name: '', description: '', company_id: null, companyLabel: null, contact_ids: [], categories: [], amount: 0, expected_closing_date: '', stage: 'opportunity' } (R-DEALS-02: 'opportunity' fijo aunque la configuración no lo incluya; el combobox se ve vacío pero se guarda 'opportunity'). Al enviar: created = await api.create({ name, description: description || null, company_id, contact_ids, categories, amount, expected_closing_date: expected_closing_date || null, stage, sales_id: auth.identity()!.id, index: 0 }) (R-DEALS-53: responsable = usuario autenticado; R-DEALS-54: enviar siempre sales_id, no depender del trigger; R-DEALS-08: index 0; no enviar created_at/updated_at ni nada de actividad: el registro de actividad sale de la vista, R-DEALS-66). Después, si store.deals() no es null: await Promise.all(planCreateShift(created, store.deals()!).map(p => api.update(p.id, p.patch))) (R-DEALS-08/09: solo los deals cargados con los filtros activos; si la lista no estaba cargada no se desplaza nada, como DealCreate.tsx:30-33). Luego router.navigate(['/deals']) y store.reload(). Sin toast de éxito (onSuccess propio en React anula la notificación por defecto). Error: toast con el mensaje y el diálogo sigue abierto. Cancel o Escape (sin lista abierta) o clic en el fondo -> /deals.",
+      "check": "cd apps/angular && npm run build",
+      "status": "done"
+    },
+    {
+      "id": 11,
+      "title": "Añadir el diálogo de edición y el borrado de deals con deshacer",
+      "files": [
+        "apps/angular/src/app/deals/deal-edit-dialog.component.ts",
+        "apps/angular/src/app/deals/deal-delete.service.ts",
+        "apps/angular/src/app/app.routes.ts"
+      ],
+      "rules": [
+        "R-DEALS-15",
+        "R-DEALS-55",
+        "R-DEALS-88"
+      ],
+      "instructions": "Port de DealEdit.tsx y del DeleteButton de react-admin. (1) DealEditDialog (ruta hija ':id', declarada DESPUÉS de 'create' y de ':id/show'): carga api.getOne(id) (y el nombre de la empresa si hay company_id, para companyLabel); <app-modal labelledBy=\"deal-edit-title\"> con cabecera <h2 id=\"deal-edit-title\">Deal #{{ id }}</h2> (título de react-admin '%{name} %{recordRepresentation}'), un <button type=\"button\">Delete</button> (deleteService.deleteWithUndo) y un enlace <a [routerLink]=\"['/deals', id, 'show']\">Back to deal</a>; después <app-deal-form> con initial = valores guardados (amount nulo -> campo vacío y valor null; stage guardado aunque no esté configurado; expected_closing_date '' si es null). Al enviar: await api.update(id, { name, description: description || null, company_id, contact_ids, categories, amount, expected_closing_date: expected_closing_date || null, stage }) con SOLO esos campos: nunca index ni sales_id ni updated_at (R-DEALS-15: cambiar la etapa no recalcula ni reordena nada; R-DEALS-55: el responsable no se puede reasignar desde la interfaz y se conserva). Éxito: toast 'Deal updated', router.navigate(['/deals', id, 'show']), store.reload(). Error: toast con el mensaje. Cancel/Escape/fondo -> /deals. (2) DealDeleteService (providedIn root): deleteWithUndo(deal): router.navigate(['/deals']); añadir deal.id a store.hiddenIds (Set nuevo, inmutable) para ocultarlo ya; toast.show('Element deleted', { actionLabel: 'Undo', onAction: () => quitar el id de hiddenIds, onClose: async () => { await api.remove(deal.id); quitar el id; store.reload(); } }) (borrado deshacible como react-admin). Nunca renumerar el index de los demás deals (R-DEALS-88) ni borrar sus notas desde el cliente (la cascada y la limpieza de adjuntos son de la base, R-DEALS-51/61).",
+      "check": "cd apps/angular && npm run build",
+      "status": "done"
+    },
+    {
+      "id": 12,
+      "title": "Construir la ficha del deal con archivar, desarchivar y eliminar",
+      "files": [
+        "apps/angular/src/app/deals/deal-show-dialog.component.ts",
+        "apps/angular/src/app/deals/deal-show-dialog.component.html",
+        "apps/angular/src/app/app.routes.ts"
+      ],
+      "rules": [
+        "R-DEALS-25",
+        "R-DEALS-28",
+        "R-DEALS-29",
+        "R-DEALS-30",
+        "R-DEALS-39",
+        "R-DEALS-42",
+        "R-DEALS-43",
+        "R-DEALS-44",
+        "R-DEALS-46",
+        "R-DEALS-68",
+        "R-DEALS-88"
+      ],
+      "instructions": "Port de DealShow.tsx (ruta hija ':id/show', declarada antes de ':id'). Carga api.getOne(id) cada vez que cambia :id (la respuesta puede traer un expected_closing_date mal formado: R-DEALS-44 la reescribe con page.route; no debe fallar). <app-modal labelledBy=\"deal-show-title\" (closed)=\"router.navigate(['/deals'])\">. Contenido en orden: (1) si archived_at: <div class=\"archived-banner\"><h3>Archived Deal</h3></div>. (2) Cabecera: <h2 id=\"deal-show-title\">{{ deal.name }}</h2> y botones: activo -> <button type=\"button\">Archive</button> y <a [routerLink]=\"['/deals', id]\">Edit</a> (role link); archivado -> <button type=\"button\">Send back to the board</button> y <button type=\"button\">Delete</button> (deleteService.deleteWithUndo), sin Archive ni Edit (R-DEALS-30). Ningún otro botón del diálogo puede contener 'Archive' ni 'Delete' en su nombre. (3) Bloque 'Expected closing date' (<span> de rótulo, NO <label>): valor = closing == null ? 'No closing date' : (formatISODateString(closing) ?? 'Invalid date') (R-DEALS-44) y, si isPastClosingDate(closing), <span class=\"badge\">Past</span> (texto exacto 'Past'; R-DEALS-42/43: medianoche UTC frente al instante actual). (4) Solo si amount != null: rótulo 'Budget' y formatCompactAmount (si es nulo no aparece la palabra 'Budget' en el diálogo, R-DEALS-39). (5) Solo si categories tiene elementos: rótulo 'Categories' y formatDealCategories en UN solo elemento ('Copywriting, legacy-category', R-DEALS-46). (6) Rótulo 'Stage' y findDealLabel(...) ?? ''. (7) Si contact_ids tiene elementos: rótulo 'Contacts' y enlaces '#/contacts/:id/show' con 'First Last' (api.contactsByIds). (8) Si description: rótulo 'Description' y el texto con white-space: pre-line. (9) Separador y el hueco de notas (paso 13). Archivar (R-DEALS-25): await api.update(id, { archived_at: new Date().toISOString() }) (hora del navegador; sin tocar stage ni index); éxito -> router.navigate(['/deals']), toast 'Deal archived', store.reload(); error -> toast 'Error: deal not archived' y el diálogo sigue abierto con el deal activo. Desarchivar (R-DEALS-28/29): stageDeals = await api.stageDeals(deal.stage, 1000); await Promise.all(planUnarchive(deal, stageDeals).map(p => api.update(p.id, p.patch))); éxito -> router.navigate(['/deals']), toast 'Deal unarchived', store.reload() (la tarjeta aparece arriba de su columna); error -> toast 'Error: deal not unarchived'. Archivar, editar o cambiar de etapa no escriben nada de actividad (R-DEALS-68). Eliminar no renumera (R-DEALS-88).",
+      "check": "cd apps/angular && npm run build",
+      "status": "done"
+    },
+    {
+      "id": 13,
+      "title": "Añadir las notas del deal: lista progresiva y alta con adjuntos",
+      "files": [
+        "apps/angular/src/app/deals/deal-notes-api.service.ts",
+        "apps/angular/src/app/deals/deal-notes.component.ts",
+        "apps/angular/src/app/deals/deal-note-create.component.ts",
+        "apps/angular/src/app/deals/deal-show-dialog.component.html"
+      ],
+      "rules": [
+        "R-DEALS-59",
+        "R-DEALS-60",
+        "R-DEALS-61",
+        "R-DEALS-62",
+        "R-DEALS-63",
+        "R-DEALS-64",
+        "R-DEALS-67"
+      ],
+      "instructions": "Port de NotesIterator.tsx, NoteCreate.tsx, NoteInputs.tsx, notes/utils.ts y de uploadToBucket (providers/supabase/dataProvider.ts:461-520). (1) DealNotesApiService: page(dealId, pageIndex) = from('deal_notes').select('*').eq('deal_id', dealId).order('date', { ascending: false, nullsFirst: false }).range(pageIndex * 25, pageIndex * 25 + 24) (R-DEALS-59: fecha descendente, de 25 en 25); create(payload) = insert(payload).select('*').single(); uploadAttachment(file: File): ext = file.name.includes('.') ? '.' + file.name.split('.').pop() : ''; path = `${Math.random()}${ext}` (p. ej. '0.123.txt'); storage.from('attachments').upload(path, file) -> si error lanza 'Failed to upload attachment'; src = storage.from('attachments').getPublicUrl(path).data.publicUrl; devuelve { src, title: file.name, path, type: file.type } (R-DEALS-64; React guarda además un rawFile vacío, no observable). (2) DealNoteCreateComponent (arriba de la lista, se muestra siempre que haya identidad): <textarea placeholder=\"Add a note\" rows=\"2\"> sin etiqueta; mientras no se pulse, <button type=\"button\">Show options</button> y el texto '(attach files, or change details)'; tras pulsarlo, <label for=\"deal-note-date\">Date</label><input id=\"deal-note-date\" type=\"datetime-local\"> (valor por defecto getCurrentDate() = new Date(now - offset).toISOString().slice(0, 16), es decir 'yyyy-MM-ddTHH:mm' LOCAL, calculado al crear el formulario y en cada reinicio) y <label for=\"deal-note-attachments\">Attachments</label><input id=\"deal-note-attachments\" type=\"file\" multiple>; <button type=\"button\">Add this note</button>. Validación: texto con trim() no vacío o al menos un adjunto; si no, mostrar 'A note or an attachment is required'. Envío: attachments = await Promise.all(files.map(uploadAttachment)) (subir ANTES de guardar); payload { deal_id, sales_id: auth.identity()!.id, text, date: new Date(fecha || getCurrentDate()).toISOString() } más attachments solo si hay alguno (con el navegador en UTC '2026-03-04T09:30' se guarda '2026-03-04T09:30:00.000Z'). Éxito: reiniciar texto, fecha y adjuntos, recargar la primera página, toast 'Note added'. NO enviar ningún update al deal después de crear la nota (R-DEALS-60: el update('deals') de React solo lleva valores undefined y en Supabase no cambia nada; la renovación de updated_at es solo de FakeRest). (3) DealNotesComponent: lista acumulada de páginas; cada nota: cabecera 'You added a note' si sales_id === identity.id, si no '{First} {Last} added a note' (api.salesByIds), la fecha new Date(note.date).toLocaleString(), el texto en su PROPIO elemento con white-space: pre-line, y los adjuntos como enlaces (title -> src, target _blank). Carga progresiva: un <div class=\"notes-sentinel\"> al final observado con IntersectionObserver (root null); cuando es visible y la última página trajo 25, carga la siguiente (R-DEALS-59: al hacer scroll hasta la nota 05 aparece la 00). Editar y borrar notas no se portan (open_items). El cliente nunca borra archivos de Storage: la limpieza la hace el trigger con la Edge Function delete_note_attachments (R-DEALS-61), solo con cabecera Authorization (supabase-js siempre la envía, R-DEALS-62) y solo si nadie más referencia el archivo (R-DEALS-63). La entrada 'dealNote.created' la genera la vista activity_log (R-DEALS-67).",
+      "check": "cd apps/angular && npm run build",
+      "status": "done"
+    },
+    {
+      "id": 14,
+      "title": "Añadir el botón Export con el CSV por defecto de react-admin",
+      "files": [
+        "apps/angular/src/app/deals/deals-export.ts",
+        "apps/angular/src/app/deals/deals-export.spec.ts",
+        "apps/angular/src/app/deals/deals-toolbar.component.html"
+      ],
+      "rules": [
+        "R-DEALS-84"
+      ],
+      "instructions": "Port del ExportButton + defaultExporter de react-admin (node_modules/ra-core/dist/export/defaultExporter.js y downloadCSV.js, con jsonexport por defecto). (1) deals-export.ts: export function toCsv(rows: Record<string, unknown>[]): string: cabeceras = unión de claves en orden de primera aparición; por fila, cada valor: null/undefined -> ''; array -> elementos unidos con ';'; boolean/number -> String; string -> tal cual; si contiene ',', '\"', '\\n' o '\\r' se envuelve entre comillas dobles duplicando las comillas internas; columnas unidas con ',' y filas con '\\n'; sin BOM. export function downloadCsv(csv: string, filename: string): Blob([csv], { type: 'text/csv;charset=utf-8' }), <a> temporal oculto con href = URL.createObjectURL(blob) y download = `${filename}.csv`, click y retirar. (2) En la barra: <button type=\"button\">Export</button> (texto exacto 'Export') -> searchOr como en el store; rows = await api.listForExport(store.filters(), searchOr) (mismos filtros que el tablero, archivados excluidos, index descendente, hasta 1000) -> downloadCsv(toCsv(rows), 'deals'). Columnas crudas tal como las devuelve select('*') (id, name, company_id, stage, amount, sales_id...): NO añadir nombre de empresa, contactos ni responsable (R-DEALS-84). (3) deals-export.spec.ts: cabeceras, null vacío, array con ';', comillas y comas escapadas.",
+      "check": "cd apps/angular && npx ng test --watch=false && npm run build",
+      "status": "done"
+    },
+    {
+      "id": 15,
+      "title": "Portar la lógica de importación CSV de deals (papaparse, celdas, empresas, índices)",
+      "files": [
+        "apps/angular/package.json",
+        "apps/angular/package-lock.json",
+        "apps/angular/src/app/deals/import/parse-cell.ts",
+        "apps/angular/src/app/deals/import/parse-cell.spec.ts",
+        "apps/angular/src/app/deals/import/company-resolver.service.ts",
+        "apps/angular/src/app/deals/import/deal-import.service.ts"
+      ],
+      "rules": [
+        "R-DEALS-37",
+        "R-DEALS-39",
+        "R-DEALS-54",
+        "R-DEALS-76",
+        "R-DEALS-77",
+        "R-DEALS-78",
+        "R-DEALS-79",
+        "R-DEALS-80",
+        "R-DEALS-81",
+        "R-DEALS-82",
+        "R-DEALS-83"
+      ],
+      "instructions": "Port de dataImport/useDealImport.ts, parseCell.ts, fetchRecordsWithCache.ts, useCompanyResolver.ts y createEachRow.ts. (1) En apps/angular: `npm install papaparse@5.7.0` y `npm install -D @types/papaparse@5.5.2` (versiones de stack.json; misma versión que el lockfile de React para que el tipado dinámico sea idéntico). (2) parse-cell.ts: export type ImportCell = string | number | boolean | null; export type ImportRow = Record<string, ImportCell>; toText (String(cell).trim(), '' -> undefined), toNumber (Number(texto), finito o undefined), toInteger (Math.round(toNumber), R-DEALS-80: '4500.50' -> 4501, '4500.4' -> 4500, 'abc' o vacío -> undefined), toIsoDate (solo /^\\d{4}-\\d{2}-\\d{2}$/; new Date(`${t}T00:00:00.000Z`); undefined si NaN o si el ISO resultante no empieza por el texto: '2026-02-31' se descarta), toConfiguredValue (coincidencia por value o label sin mayúsculas tras trim, R-DEALS-77), toConfiguredValues (split /[,;]/, mapea con toConfiguredValue y descarta las desconocidas, R-DEALS-78), toClosingDate(cell) = toIsoDate(cell)?.slice(0, 10) aceptada solo si validateClosingDate(...) es null (R-DEALS-81: fuera de rango o imposible -> se descarta la fecha pero el deal se crea). Port literal, mismas funciones y nombres. (3) CompanyResolverService (providedIn root; caché Map<string, { id: number; name: string }> que dura toda la sesión, como el useMemo por dataProvider de React; vaciarla al cerrar sesión): resolve(names): trimmed = nombres únicos recortados; uncached = los que no están en caché; perPage = trimmed.length; bucle de páginas: from('companies_summary').select('*').filter('name', 'in', `(${uncached.map(n => `\"${n.replaceAll('\\\\', '\\\\\\\\').replaceAll('\"', '\\\\\"')}\"`).join(',')})`).order('id', { ascending: true }).range(page * perPage, page * perPage + perPage - 1); para cada registro, clave = name.trim() y solo se guarda el primero (menor id gana, R-DEALS-79); parar cuando la página trae menos de perPage o todos están en caché. Crear en paralelo los que faltan: from('companies').insert({ name, created_at: new Date().toISOString(), sales_id: identity.id }).select('*').single() y cachear. Coincidencia EXACTA y sensible a mayúsculas tras trim (no usar ilike; 'ACME' es otra empresa). Devuelve Map nombre -> empresa. (4) DealImportService.importBatch(batch: ImportRow[]): Promise<number>: rows = batch.map(row => ({ row, companyName: toText(row['company']), stage: toConfiguredValue(row['stage'], dealStages) ?? dealStages[0]?.value })) con dealStages/dealCategories de ConfigurationService (configuración vigente, R-DEALS-77: si falta o no coincide, la primera etapa configurada); en paralelo companies = resolver.resolve(nombres definidos) e indexes = appendedIndexes(rows): por cada etapa distinta last = await api.lastIndexOf(stage) (index DESC nullslast: R-DEALS-82 paridad, un NULL nunca va primero; todos NULL -> -1), first = last + 1, y a las filas de esa etapa, en orden del CSV, first + posición. now = new Date().toISOString() una vez por lote. Para cada fila: api.create({ name: toText(row['name']), company_id: companyName ? companies.get(companyName)?.id : undefined, contact_ids: [], categories: toConfiguredValues(row['categories'], dealCategories), stage, description: toText(row['description']), amount: toInteger(row['amount']), expected_closing_date: toClosingDate(row['expected_closing_date']), sales_id: auth.identity()!.id, index: indexes.get(row) ?? 0, created_at: now, updated_at: now }) (las claves undefined no se envían; R-DEALS-83: usuario que importa, sin contactos, created_at = updated_at = momento del lote; R-DEALS-37/39: sin empresa o sin importe se crea con nulo; R-DEALS-54: sales_id siempre enviado). Sin validar el nombre en el cliente: una fila sin nombre la rechaza la base (NOT NULL) y cuenta como fallida (R-DEALS-76). Columnas desconocidas se ignoran. Contar con Promise.allSettled: devuelve el número de creaciones cumplidas (api.create lanza si supabase-js devuelve error, así la fila rechazada cuenta como error). (5) parse-cell.spec.ts con los casos de R-DEALS-77..81.",
+      "check": "cd apps/angular && npx ng test --watch=false && npm run build",
+      "status": "done"
+    },
+    {
+      "id": 16,
+      "title": "Añadir el diálogo 'Import CSV' y el ejecutor por lotes con el mensaje final",
+      "files": [
+        "apps/angular/src/app/deals/import/deals-sample.ts",
+        "apps/angular/src/app/deals/import/csv-import-runner.service.ts",
+        "apps/angular/src/app/deals/import/deal-import-dialog.component.ts",
+        "apps/angular/src/app/deals/deals-toolbar.component.html",
+        "apps/angular/src/app/deals/deal-empty.component.ts"
+      ],
+      "rules": [
+        "R-DEALS-76",
+        "R-DEALS-83"
+      ],
+      "instructions": "Port de misc/usePapaParse.tsx, DataImportProvider.tsx, DataImportDialog.tsx y DataImportButton.tsx (solo recurso deals). (1) deals-sample.ts: export const DEALS_SAMPLE_CSV con el contenido literal de src/components/atomic-crm/dataImport/deals_sample.csv. (2) CsvImportRunnerService (providedIn root): isImporting = signal(false); run(file): isImporting true; Papa.parse<ImportRow>(file, { header: true, skipEmptyLines: true, dynamicTyping: true, complete: async results => { importCount = 0; errorCount = results.errors.length; para i de 0 a results.data.length en saltos de 10 (lotes SECUENCIALES de 10): try { created = await dealImport.importBatch(lote); importCount += created; errorCount += lote.length - created } catch { errorCount += lote.length }; al terminar: toast.show(`Import complete. Imported ${importCount} records, with ${errorCount} errors`, { durationMs: 10000 }), store.reload(), isImporting false }, error: () => { toast.show('Failed to import this file, please make sure you provided a valid CSV file.'); isImporting false } }). Mientras importa, listener beforeunload que pide confirmación. (3) DealImportDialogComponent: <app-modal labelledBy=\"deal-import-title\"> con <h2 id=\"deal-import-title\">Import deals</h2>, el texto 'Here is a sample CSV file you can use as a template', un enlace <a [href]=\"sampleUrl\" download=\"crm_deals_sample.csv\">Download CSV sample</a> con sampleUrl = 'data:text/csv;name=crm_deals_sample.csv;charset=utf-8,' + encodeURIComponent(DEALS_SAMPLE_CSV) (marcar el href como seguro con DomSanitizer.bypassSecurityTrustUrl, es una constante propia), <label for=\"deal-import-file\">CSV File</label><input id=\"deal-import-file\" type=\"file\" accept=\".csv,text/csv\"> y <button type=\"button\" [disabled]=\"!file()\">Start import</button>; al pulsarlo cierra el diálogo y llama a runner.run(file). Es el único role=dialog abierto (el adaptador busca dialog.locator('input[type=\"file\"]')). (4) Botón <button type=\"button\" [disabled]=\"runner.isImporting()\">Import CSV</button> (título 'Import in progress…' mientras importa) en la barra de herramientas y en el estado vacío con contactos; ambos abren el mismo diálogo. El mensaje final 'Import complete. Imported N records, with M errors' es lo que devuelve importDealsCsv del adaptador (R-DEALS-76 espera 'Imported 1 records, with 1 errors'). El toast de progreso con 'Stop import' no se porta (open_items).",
+      "check": "cd apps/angular && npm run build",
+      "status": "done"
+    },
+    {
+      "id": 17,
+      "title": "Construir la página de Ajustes (sección Deals) con sus validaciones",
+      "files": [
+        "apps/angular/src/app/settings/settings-validation.ts",
+        "apps/angular/src/app/settings/settings-validation.spec.ts",
+        "apps/angular/src/app/settings/settings-page.component.ts",
+        "apps/angular/src/app/settings/settings-page.component.html",
+        "apps/angular/src/app/app.routes.ts"
+      ],
+      "rules": [
+        "R-DEALS-04",
+        "R-DEALS-17",
+        "R-DEALS-34",
+        "R-DEALS-45",
+        "R-DEALS-47",
+        "R-DEALS-48"
+      ],
+      "instructions": "Port de settings/SettingsPage.tsx (solo la tarjeta Deals) y src/lib/toSlug.ts. (1) settings-validation.ts: toSlug(label) = label.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, ''); ensureValues(items) = items.map(i => ({ ...i, value: i.value || toSlug(i.label) })); validateItemsInUse(items, deals: Deal[] | null, fieldName: 'stage' | 'categories', displayName: 'stages' | 'categories'): string | null, port literal de SettingsPage.tsx:64-104: primero duplicados por slug -> `Duplicate ${displayName}: ${lista.join(', ')}` (R-DEALS-48); si deals es null -> 'Validating…' (con el carácter U+2026); después valores en uso que ya no están -> `Cannot remove ${displayName} that are still used by deals: ${lista.join(', ')}` (R-DEALS-47; [deal[fieldName]].flat(), valores no vacíos, únicos, en orden de aparición). (2) Ruta 'settings' hija del shell con canActivate [adminGuard]. SettingsPage: al iniciar lee la configuración guardada FRESCA (configuration.fetchStoredConfig()) y la fusiona con DEFAULT_CONFIGURATION para el estado del formulario (copias inmutables), y carga deals = api.listDealsForSettings() (hasta 1000, orden id descendente, archivados incluidos: R-DEALS-34). Marcado: <h1>Settings</h1>; tarjeta con <h2>Deals</h2>; <h3>Currency</h3> con un <select aria-label=\"Currency\"> de Intl.supportedValuesOf('currency') ('USD – US Dollar' como texto, valor el código); <h3>Stages</h3> (el adaptador espera este encabezado; ningún otro encabezado puede contener 'stages') y la lista de etapas: por cada ítem i un <input type=\"text\" name=\"dealStages.{{i}}.label\" aria-label=\"Stage {{i + 1}}\"> con la etiqueta, botones 'Move up'/'Move down' (aria-label, solo etapas) y <button type=\"button\" class=\"button-remove-dealStages-{{i}}\" aria-label=\"Remove\">; al final <button type=\"button\" class=\"button-add-dealStages\" aria-label=\"Add\"> que añade { value: '', label: '' } (el valor se deriva del slug al validar y guardar; editar la etiqueta de un ítem existente NO cambia su value); <h3>Pipeline Statuses</h3>, el texto 'Select which deal stages should count as pipeline deals.' y un <button type=\"button\" [attr.aria-pressed]> por etapa con texto `stage.label || stage.value` que añade al final o quita stage.value de dealPipelineStatuses (R-DEALS-17; no se limpia al borrar una etapa, como React); <h3>Categories</h3> y la misma lista con name=\"dealCategories.{{i}}.label\", clases button-remove-dealCategories-{{i}} y button-add-dealCategories, sin mover. Estas clases y names son los ganchos del adaptador React: reproducirlos tal cual. Barra fija inferior: <button type=\"button\">Cancel</button> (history.back()) y <button type=\"button\">Save</button> (texto exacto 'Save'; 'Saving...' mientras guarda; único botón con ese nombre). Guardar: errores = validateItemsInUse(ensureValues(stages), deals, 'stage', 'stages') y validateItemsInUse(ensureValues(categories), deals, 'categories', 'categories'); si alguno no es null se muestra bajo su lista y NO se guarda nada. Si es válido: config = { title, lightModeLogo?, darkModeLogo?, currency, companySectors: ensureValues(...), dealCategories: ensureValues(...), taskTypes: ensureValues(...), dealStages: ensureValues(...), dealPipelineStatuses, noteStatuses: ensureValues(...) } con title/companySectors/taskTypes/noteStatuses tomados del estado fusionado (guardado o por defecto, como el formulario React) y los logos copiados solo si existen en la configuración guardada (React escribiría la URL del asset de su build; no reproducible: diferencia aceptada, React recupera su logo por defecto al leer). Escribir con from('configuration').update({ config }).eq('id', 1).select('config').single(); éxito -> configuration.setStored(config devuelta), toast 'Configuration saved successfully'; error -> toast 'Failed to save configuration'. Con la configuración {} y sin tocar nada se guarda dealPipelineStatuses ['won'] (R-DEALS-17); etapas y categorías por defecto vienen de DEFAULT_CONFIGURATION (R-DEALS-04/45). (3) settings-validation.spec.ts: duplicado 'Opportunity' -> 'Duplicate stages: opportunity'; 'UI Design' -> 'Duplicate categories: ui-design'; etapa usada solo por un deal archivado -> bloqueada; null -> 'Validating…'; etapa sin uso -> null.",
+      "check": "cd apps/angular && npx ng test --watch=false && npm run build",
+      "status": "done"
+    },
+    {
+      "id": 18,
+      "title": "Añadir al panel el gráfico de ingresos de deals y la sección 'Latest Activity'",
+      "files": [
+        "apps/angular/src/app/dashboard/deals-chart-data.ts",
+        "apps/angular/src/app/dashboard/deals-chart-data.spec.ts",
+        "apps/angular/src/app/dashboard/deals-chart.component.ts",
+        "apps/angular/src/app/dashboard/dashboard-page.component.ts"
+      ],
+      "rules": [
+        "R-DEALS-18",
+        "R-DEALS-19",
+        "R-DEALS-20",
+        "R-DEALS-21",
+        "R-DEALS-22",
+        "R-DEALS-23",
+        "R-DEALS-24"
+      ],
+      "instructions": "Port de dashboard/DealsChart.tsx y del reparto de Dashboard.tsx. (1) deals-chart-data.ts: export const CHART_CUTOFF = new Date(new Date().setMonth(new Date().getMonth() - 6)).toISOString() calculada UNA vez al evaluar el módulo (R-DEALS-23: 6 meses aunque React la llame threeMonthsAgo). MULTIPLIER = { opportunity: 0.2, 'proposal-sent': 0.5, 'in-negociation': 0.8, delayed: 0.3 } (R-DEALS-21). buildMonths(deals): agrupa por startOfMonth(new Date(deal.created_at)).toISOString() en orden de llegada; por mes { date: format(new Date(clave), 'MMM'), won: suma de amount de stage === 'won', pending: suma de amount * MULTIPLIER[stage] de los que no son 'won' ni 'lost' (una etapa sin multiplicador da NaN, R-DEALS-22: no 'arreglarlo'), lost: resta de amount de stage === 'lost' } usando solo los valores LITERALES 'won' y 'lost', nunca dealPipelineStatuses (R-DEALS-20). range = { min: Math.min(0, ...lost), max: Math.max(0, ...won + pending) } como el reduce original (con NaN el resultado es NaN). (2) DealsChartComponent: datos = from('deals').select('*').gte('created_at', CHART_CUTOFF).order('created_at', { ascending: true }).range(0, 99) (R-DEALS-23: los 100 más antiguos de la ventana; si hay más se pierden los más recientes; R-DEALS-24: sin filtro de archivados). Marcado: <h2>Upcoming Deal Revenue</h2> y un <svg> (alto 400 px, viewBox fijo) con una banda por mes; escala lineal de range.min * 1.2 a range.max * 1.2; por mes hasta tres <rect>: won (de 0 hacia arriba), pending (apilado encima de won) y lost (de 0 hacia abajo); NO pintar un <rect> si su valor es 0 o no finito, y si range.min o range.max no son finitos no pintar ningún <rect> (caracterización de nivo con NaN, ver open_items). Etiquetas de mes y marcadores con findDealLabel(stages, 'won') ?? 'Won' / 'lost' ?? 'Lost' como <text> del svg. Tooltip: en mouseenter de cada <rect> mostrar (fuera o dentro del svg, posicionado y con pointer-events: none) <div class=\"chart-tooltip\"><strong>{{ mes }}: </strong>&nbsp;{{ valor > 0 ? '+' : '' }}{{ valor.toLocaleString(navigator.languages?.[0] ?? 'en-US', { style: 'currency', currency }) }}</div> y QUITARLO del DOM en mouseleave (el adaptador lee strong.parentElement.innerText, p. ej. 'Feb: +$1,000.00' o 'Feb: -$400.00', y espera a que se desmonte). (3) DashboardPage en escritorio: rejilla con columna central y columna derecha; en la central, en este orden, <app-deals-chart> solo si api.countAll() > 0 (Dashboard.tsx:57) y una sección <h2>Latest Activity</h2> (solo el encabezado: el registro de actividad pertenece al módulo dashboard/activity; R-DEALS-22 comprueba que el panel muestra 'Latest Activity'); en la derecha el <app-tasks-panel> actual, SIN cambios (sigue después del gráfico en el DOM y no contiene <rect>). Móvil sin cambios. NO crear el widget 'Deals Pipeline' ni ninguna consulta de deals ordenada por last_seen (R-DEALS-18/19: el widget no está montado en el original). (4) deals-chart-data.spec.ts: won 700+300 y lost 250+150 -> +1000/-400; pendientes 10000/1000/100/10 -> 2583; etapa personalizada -> pending NaN; pipeline statuses ignorados.",
+      "check": "cd apps/angular && npx ng test --watch=false && npm run build",
+      "status": "done"
+    },
+    {
+      "id": 19,
+      "title": "Crear la ficha mínima de empresa con la pestaña de deals",
+      "files": [
+        "apps/angular/src/app/companies/companies-api.service.ts",
+        "apps/angular/src/app/companies/company-show-page.component.ts",
+        "apps/angular/src/app/app.routes.ts"
+      ],
+      "rules": [
+        "R-DEALS-32",
+        "R-DEALS-51",
+        "R-DEALS-70"
+      ],
+      "instructions": "Port mínimo de companies/CompanyShow.tsx:95-194 y DealsIterator (solo lo que exige R-DEALS-70). Ruta 'companies/:id/show' hija del shell. CompaniesApiService: getSummary(id) = from('companies_summary').select('*').eq('id', id).single(); dealsOf(companyId) = from('deals').select('*').eq('company_id', companyId).order('name', { ascending: true }).range(0, 24). Página (escritorio): <h5>{{ name }}</h5> y un role=tablist con, en orden, role=tab 'Activity', role=tab de contactos con texto nb_contacts === 0 ? 'No contact' : (nb_contacts === 1 ? '1 contact' : `${nb_contacts} contacts`), y SOLO si nb_deals es mayor que 0 un role=tab con texto nb_deals === 1 ? '1 deal' : `${nb_deals} deals` (R-DEALS-70). nb_deals se lee siempre de la vista companies_summary, nunca se calcula en el cliente (R-DEALS-32: cuenta también archivados). Pestañas seleccionables con aria-selected; el panel de deals lista cada deal como enlace a '#/deals/:id/show' con nombre y, en una segunda línea, `${etiqueta de etapa}` + (amount != null ? ', ' + formatCompactAmount : '') + (categorías ? ', ' + formatDealCategories : ''). Los paneles Activity y Contacts quedan vacíos (módulo companies). La página no borra empresas; la cascada empresa -> deals -> notas es de la base (R-DEALS-51).",
+      "check": "cd apps/angular && npm run build",
+      "status": "pending"
+    },
+    {
+      "id": 20,
+      "title": "Completar el adaptador Angular de los tests de reglas para deals",
+      "files": [
+        "rule-tests/ui/adapters/angular.ts"
+      ],
+      "rules": [
+        "R-DEALS-01",
+        "R-DEALS-02",
+        "R-DEALS-04",
+        "R-DEALS-05",
+        "R-DEALS-06",
+        "R-DEALS-07",
+        "R-DEALS-08",
+        "R-DEALS-09",
+        "R-DEALS-10",
+        "R-DEALS-11",
+        "R-DEALS-12",
+        "R-DEALS-13",
+        "R-DEALS-14",
+        "R-DEALS-15",
+        "R-DEALS-16",
+        "R-DEALS-17",
+        "R-DEALS-18",
+        "R-DEALS-20",
+        "R-DEALS-21",
+        "R-DEALS-22",
+        "R-DEALS-23",
+        "R-DEALS-24",
+        "R-DEALS-34",
+        "R-DEALS-45",
+        "R-DEALS-47",
+        "R-DEALS-48",
+        "R-DEALS-49",
+        "R-DEALS-76",
+        "R-DEALS-77",
+        "R-DEALS-78",
+        "R-DEALS-79",
+        "R-DEALS-80",
+        "R-DEALS-81",
+        "R-DEALS-82",
+        "R-DEALS-83"
+      ],
+      "instructions": "Funciones de deals que necesita el adaptador Angular (tests.json modules.deals.adapter_functions_for_angular): openBoard, openNewDealForm, openDeal, openEditDeal, boardColumn, dealCard, moveCard, fillDealForm, saveDealForm, dragAndCancel, dropInPlace, openSettings, removeSettingsItem, addSettingsItem, togglePipelineStatus, saveSettings, openDashboard, dashboardText, chartTooltips, importDealsCsv. Los pasos 5-18 reproducen el contrato DOM de React para TODAS ellas (rutas hash, roles, nombres, h3 -> '../..', Space/flechas/Escape, clases button-remove-<campo>-<n>/button-add-<campo>, names <campo>.<n>.label, svg con <rect> y <strong> del tooltip, diálogo con input[type=file], heading 'Upcoming tasks' en el panel), así que la implementación prevista es HEREDARLAS de reactAdapter: mantener `export const angularAdapter: Adapter = { ...reactAdapter, name: 'angular' }` y añadir encima un comentario que liste estas 20 funciones agrupadas (deals, settings, dashboard, import) con, para cada grupo, el contrato DOM de la app Angular del que dependen y el paso del plan que lo construye. Solo si el paso 21 demuestra que un elemento no se puede alcanzar igual que en React, sobrescribir ESA función aquí (misma firma de la interfaz Adapter de react.ts), con un comentario que explique por qué, y anotarlo en el resultado del paso. No modificar react.ts, index.ts, deals-support.ts ni ningún spec.",
+      "check": "npx tsc --noEmit -p rule-tests/tsconfig.json || npx playwright test -c rule-tests/playwright.angular.config.ts --list deals",
+      "status": "done"
+    },
+    {
+      "id": 21,
+      "title": "Ejecutar los tests UI de deals contra Angular, corregir diferencias y comprobar que tasks no regresa",
+      "files": [
+        "apps/angular/src/app/**",
+        "rule-tests/ui/adapters/angular.ts"
+      ],
+      "rules": [
+        "R-DEALS-01",
+        "R-DEALS-02",
+        "R-DEALS-04",
+        "R-DEALS-05",
+        "R-DEALS-06",
+        "R-DEALS-07",
+        "R-DEALS-08",
+        "R-DEALS-09",
+        "R-DEALS-10",
+        "R-DEALS-11",
+        "R-DEALS-12",
+        "R-DEALS-13",
+        "R-DEALS-14",
+        "R-DEALS-15",
+        "R-DEALS-16",
+        "R-DEALS-17",
+        "R-DEALS-18",
+        "R-DEALS-20",
+        "R-DEALS-21",
+        "R-DEALS-22",
+        "R-DEALS-23",
+        "R-DEALS-24",
+        "R-DEALS-25",
+        "R-DEALS-26",
+        "R-DEALS-27",
+        "R-DEALS-28",
+        "R-DEALS-29",
+        "R-DEALS-30",
+        "R-DEALS-34",
+        "R-DEALS-35",
+        "R-DEALS-36",
+        "R-DEALS-37",
+        "R-DEALS-38",
+        "R-DEALS-39",
+        "R-DEALS-40",
+        "R-DEALS-42",
+        "R-DEALS-43",
+        "R-DEALS-44",
+        "R-DEALS-45",
+        "R-DEALS-46",
+        "R-DEALS-47",
+        "R-DEALS-48",
+        "R-DEALS-49",
+        "R-DEALS-53",
+        "R-DEALS-55",
+        "R-DEALS-56",
+        "R-DEALS-59",
+        "R-DEALS-60",
+        "R-DEALS-64",
+        "R-DEALS-70",
+        "R-DEALS-74",
+        "R-DEALS-75",
+        "R-DEALS-76",
+        "R-DEALS-77",
+        "R-DEALS-78",
+        "R-DEALS-79",
+        "R-DEALS-80",
+        "R-DEALS-81",
+        "R-DEALS-82",
+        "R-DEALS-83",
+        "R-DEALS-84",
+        "R-DEALS-85",
+        "R-DEALS-86"
+      ],
+      "instructions": "Con el Supabase local en marcha, arrancar la app en segundo plano (`cd apps/angular && npm start`, puerto 4200; salida redirigida a /tmp, nunca dentro del repositorio). Desde la raíz: `npx playwright test -c rule-tests/playwright.angular.config.ts --project=ui-desktop deals` y después `--project=ui-mobile deals` (en móvil todos los tests de deals se saltan por diseño). Resultados en /tmp/rule-tests-results. Esperado: todos los tests UI de deals pasan en escritorio (se permite un reintento por los timeouts locales de auth). Corregir los fallos en el código Angular, no en los tests. Causas típicas: un texto duplicado que rompe un localizador estricto (dos 'Save', dos 'Clear value', otro h2 dentro del diálogo, otro h3 en la página del tablero, otro combobox en <main>), un toast que intercepta un clic, el foco perdido durante el arrastre por teclado, una petición enviada con HEAD en lugar de GET (R-DEALS-86), un <rect> en un icono después del gráfico, o 'type=search' en la búsqueda. Solo si un elemento no puede alcanzarse como en React, sobrescribir esa función en rule-tests/ui/adapters/angular.ts con el motivo (paso 20). Después ejecutar los tests UI de tasks para detectar regresiones de los cambios compartidos (SelectCombobox, toast, layout, guard): `npx playwright test -c rule-tests/playwright.angular.config.ts --project=ui-desktop --project=ui-mobile tasks`; deben seguir como en el paso 14 de tasks (desktop 19 passed + 1 skipped, mobile 20 passed). Anotar en `result` los totales.",
+      "check": "npx playwright test -c rule-tests/playwright.angular.config.ts --project=ui-desktop --project=ui-mobile",
+      "result": "deals ui-desktop: 83 passed, 0 failed (1.8m, 0 fixes needed). deals ui-mobile: 83 skipped (by design, deals is desktop-only). tasks ui-desktop+ui-mobile: 39 passed, 1 skipped (same as the step 14 baseline: desktop 19 + 1 skipped, mobile 20 passed). Coordinator run without project filter (deals+tasks): 156 passed, 84 skipped, 0 failed.",
+      "status": "done"
+    },
+    {
+      "id": 22,
+      "title": "Verificar las reglas de base de datos, contabilizar las reglas solo-demo y preparar el informe",
+      "files": [],
+      "rules": [
+        "R-DEALS-03",
+        "R-DEALS-19",
+        "R-DEALS-31",
+        "R-DEALS-32",
+        "R-DEALS-33",
+        "R-DEALS-35",
+        "R-DEALS-37",
+        "R-DEALS-39",
+        "R-DEALS-41",
+        "R-DEALS-46",
+        "R-DEALS-50",
+        "R-DEALS-51",
+        "R-DEALS-52",
+        "R-DEALS-54",
+        "R-DEALS-57",
+        "R-DEALS-58",
+        "R-DEALS-61",
+        "R-DEALS-62",
+        "R-DEALS-63",
+        "R-DEALS-65",
+        "R-DEALS-66",
+        "R-DEALS-67",
+        "R-DEALS-68",
+        "R-DEALS-69",
+        "R-DEALS-70",
+        "R-DEALS-71",
+        "R-DEALS-72",
+        "R-DEALS-73",
+        "R-DEALS-87",
+        "R-DEALS-88"
+      ],
+      "instructions": "Sin código. (1) Estas reglas viven en el backend compartido (constraints NOT NULL y de rango, columnas nulas, arrays sin FK, cascadas, trigger de sales_id, RLS, vistas companies_summary y activity_log, índice parcial y global_search, trigger + Edge Function de limpieza de adjuntos, Edge Function merge_contacts, ausencia de trigger de updated_at y de columna last_seen en deals), que la migración no toca: comprobar que `git status --porcelain supabase/ src/` no muestra cambios hechos por la migración. Repasar en el diff de apps/angular que la app no las reimplementa ni las contornea: siempre envía sales_id (R-DEALS-54), no valida stage, categories ni contact_ids contra configuración o contactos (R-DEALS-03/46/50/87), no escribe updated_at salvo en la importación (R-DEALS-72), no borra notas ni archivos ni renumera al borrar (R-DEALS-51/61/62/63/88), no escribe actividad (R-DEALS-33/66/67/68), no ordena deals por last_seen (R-DEALS-19), lee nb_deals de la vista (R-DEALS-32/70), no restringe por responsable más allá de los filtros (R-DEALS-57) y no llama a global_search ni a merge_contacts desde deals (R-DEALS-31 y R-DEALS-52 siguen servidas por el backend; la fusión de contactos, cuando se migre, invocará la Edge Function según stack.json). (2) Ejecutar `npx playwright test -c rule-tests/playwright.angular.config.ts --project=db deals` (no depende de la app, confirma que el backend compartido sigue cumpliendo; R-DEALS-52 incluye el test de paridad del defecto). (3) Reglas solo-demo (R-DEALS-58, R-DEALS-65, R-DEALS-69 parte FakeRest, R-DEALS-71, R-DEALS-73 traducción FakeRest): no hay proveedor de demo en Angular (decisión en `decisions`); ejecutar `npx vitest run -c rule-tests/unit/vitest.config.ts` para confirmar que el original sigue en 10/10 y contabilizarlas como 'No aplica a Angular (solo modo demo de React)'. La sintaxis de filtros PostgREST de R-DEALS-73 sí se reproduce en el paso 3. (4) Anotar en `result`: totales db, UI (paso 21) y unit original, con el recuento 83 verificables contra Angular + 5 no aplicables = 88, y recordar que el informe final de la migración debe incluir la sección 'Defectos encontrados en el original' con R-DEALS-52 (campo defect de rules.json, que se conserva sin cambios).",
+      "check": "npx playwright test -c rule-tests/playwright.angular.config.ts --project=db deals && npx vitest run -c rule-tests/unit/vitest.config.ts",
+      "result": "db: 26 passed, 0 failed (deals.db.spec.ts + deals.attachments.db.spec.ts; includes the R-DEALS-52 parity test through the merge_contacts Edge Function). unit (React FakeRest original, demo-only rules): 10 passed, 0 failed. Accounting: 83 rules verifiable against Angular (UI or db) + 5 demo-only not applicable (R-DEALS-58, R-DEALS-65, R-DEALS-69, R-DEALS-71, R-DEALS-73) = 88. git status supabase/ src/: no changes.",
+      "status": "done"
+    }
+  ],
+  "coverage": {
+    "R-DEALS-01": [
+      5,
+      10,
+      20,
+      21
+    ],
+    "R-DEALS-02": [
+      10,
+      20,
+      21
+    ],
+    "R-DEALS-03": [
+      3,
+      10,
+      22
+    ],
+    "R-DEALS-04": [
+      1,
+      6,
+      17,
+      20,
+      21
+    ],
+    "R-DEALS-05": [
+      2,
+      6,
+      20,
+      21
+    ],
+    "R-DEALS-06": [
+      2,
+      6,
+      20,
+      21
+    ],
+    "R-DEALS-07": [
+      2,
+      3,
+      6,
+      20,
+      21
+    ],
+    "R-DEALS-08": [
+      4,
+      10,
+      20,
+      21
+    ],
+    "R-DEALS-09": [
+      4,
+      10,
+      20,
+      21
+    ],
+    "R-DEALS-10": [
+      4,
+      9,
+      20,
+      21
+    ],
+    "R-DEALS-11": [
+      4,
+      9,
+      20,
+      21
+    ],
+    "R-DEALS-12": [
+      4,
+      9,
+      20,
+      21
+    ],
+    "R-DEALS-13": [
+      4,
+      9,
+      20,
+      21
+    ],
+    "R-DEALS-14": [
+      3,
+      4,
+      9,
+      20,
+      21
+    ],
+    "R-DEALS-15": [
+      11,
+      20,
+      21
+    ],
+    "R-DEALS-16": [
+      2,
+      6,
+      20,
+      21
+    ],
+    "R-DEALS-17": [
+      1,
+      17,
+      20,
+      21
+    ],
+    "R-DEALS-18": [
+      18,
+      20,
+      21
+    ],
+    "R-DEALS-19": [
+      18,
+      22
+    ],
+    "R-DEALS-20": [
+      18,
+      20,
+      21
+    ],
+    "R-DEALS-21": [
+      18,
+      20,
+      21
+    ],
+    "R-DEALS-22": [
+      18,
+      20,
+      21
+    ],
+    "R-DEALS-23": [
+      18,
+      20,
+      21
+    ],
+    "R-DEALS-24": [
+      18,
+      20,
+      21
+    ],
+    "R-DEALS-25": [
+      12,
+      21
+    ],
+    "R-DEALS-26": [
+      3,
+      6,
+      8,
+      21
+    ],
+    "R-DEALS-27": [
+      3,
+      8,
+      21
+    ],
+    "R-DEALS-28": [
+      4,
+      12,
+      21
+    ],
+    "R-DEALS-29": [
+      4,
+      12,
+      21
+    ],
+    "R-DEALS-30": [
+      12,
+      21
+    ],
+    "R-DEALS-31": [
+      22
+    ],
+    "R-DEALS-32": [
+      19,
+      22
+    ],
+    "R-DEALS-33": [
+      22
+    ],
+    "R-DEALS-34": [
+      17,
+      20,
+      21
+    ],
+    "R-DEALS-35": [
+      10,
+      21,
+      22
+    ],
+    "R-DEALS-36": [
+      10,
+      21
+    ],
+    "R-DEALS-37": [
+      6,
+      10,
+      15,
+      21,
+      22
+    ],
+    "R-DEALS-38": [
+      10,
+      21
+    ],
+    "R-DEALS-39": [
+      2,
+      6,
+      10,
+      12,
+      15,
+      21,
+      22
+    ],
+    "R-DEALS-40": [
+      2,
+      10,
+      21
+    ],
+    "R-DEALS-41": [
+      10,
+      22
+    ],
+    "R-DEALS-42": [
+      2,
+      12,
+      21
+    ],
+    "R-DEALS-43": [
+      2,
+      12,
+      21
+    ],
+    "R-DEALS-44": [
+      2,
+      12,
+      21
+    ],
+    "R-DEALS-45": [
+      1,
+      5,
+      10,
+      17,
+      20,
+      21
+    ],
+    "R-DEALS-46": [
+      2,
+      6,
+      12,
+      21,
+      22
+    ],
+    "R-DEALS-47": [
+      17,
+      20,
+      21
+    ],
+    "R-DEALS-48": [
+      17,
+      20,
+      21
+    ],
+    "R-DEALS-49": [
+      5,
+      10,
+      20,
+      21
+    ],
+    "R-DEALS-50": [
+      10,
+      22
+    ],
+    "R-DEALS-51": [
+      11,
+      19,
+      22
+    ],
+    "R-DEALS-52": [
+      22
+    ],
+    "R-DEALS-53": [
+      10,
+      21
+    ],
+    "R-DEALS-54": [
+      10,
+      15,
+      22
+    ],
+    "R-DEALS-55": [
+      10,
+      11,
+      21
+    ],
+    "R-DEALS-56": [
+      5,
+      7,
+      21
+    ],
+    "R-DEALS-57": [
+      3,
+      22
+    ],
+    "R-DEALS-58": [
+      22
+    ],
+    "R-DEALS-59": [
+      13,
+      21
+    ],
+    "R-DEALS-60": [
+      13,
+      21
+    ],
+    "R-DEALS-61": [
+      13,
+      22
+    ],
+    "R-DEALS-62": [
+      13,
+      22
+    ],
+    "R-DEALS-63": [
+      13,
+      22
+    ],
+    "R-DEALS-64": [
+      13,
+      21
+    ],
+    "R-DEALS-65": [
+      22
+    ],
+    "R-DEALS-66": [
+      10,
+      22
+    ],
+    "R-DEALS-67": [
+      13,
+      22
+    ],
+    "R-DEALS-68": [
+      12,
+      22
+    ],
+    "R-DEALS-69": [
+      22
+    ],
+    "R-DEALS-70": [
+      19,
+      21,
+      22
+    ],
+    "R-DEALS-71": [
+      22
+    ],
+    "R-DEALS-72": [
+      3,
+      22
+    ],
+    "R-DEALS-73": [
+      3,
+      22
+    ],
+    "R-DEALS-74": [
+      3,
+      7,
+      21
+    ],
+    "R-DEALS-75": [
+      3,
+      7,
+      21
+    ],
+    "R-DEALS-76": [
+      15,
+      16,
+      20,
+      21
+    ],
+    "R-DEALS-77": [
+      15,
+      20,
+      21
+    ],
+    "R-DEALS-78": [
+      15,
+      20,
+      21
+    ],
+    "R-DEALS-79": [
+      15,
+      20,
+      21
+    ],
+    "R-DEALS-80": [
+      15,
+      20,
+      21
+    ],
+    "R-DEALS-81": [
+      15,
+      20,
+      21
+    ],
+    "R-DEALS-82": [
+      3,
+      15,
+      20,
+      21
+    ],
+    "R-DEALS-83": [
+      15,
+      16,
+      20,
+      21
+    ],
+    "R-DEALS-84": [
+      14,
+      21
+    ],
+    "R-DEALS-85": [
+      3,
+      6,
+      21
+    ],
+    "R-DEALS-86": [
+      8,
+      21
+    ],
+    "R-DEALS-87": [
+      2,
+      6,
+      22
+    ],
+    "R-DEALS-88": [
+      4,
+      11,
+      12,
+      22
+    ]
+  },
+  "not_applicable_to_angular": {
+    "rules": [
+      "R-DEALS-58",
+      "R-DEALS-65",
+      "R-DEALS-69",
+      "R-DEALS-71",
+      "R-DEALS-73"
+    ],
+    "reason": "Solo observables con el proveedor FakeRest (modo demo) de React; la app Angular no tiene proveedor de demo. Se colocan en el paso 22 (contabilidad, sin código) y se cuentan como 'No aplica a Angular'. R-DEALS-69 y R-DEALS-73 tienen además una parte Supabase que sí se conserva (vista activity_log sin límites; sintaxis de filtros del paso 3), pero sus tests solo cubren la parte FakeRest."
+  },
+  "final_report_notes": [
+    "Sección obligatoria 'Defectos encontrados en el original': R-DEALS-52 (supabase/functions/merge_contacts/index.ts:132), reproducido por paridad al reutilizar la misma Edge Function; resumen tomado del campo defect de rules.json.",
+    "Recuento del módulo: 88 reglas = 83 verificables contra Angular (tests db + e2e) + 5 no aplicables (solo modo demo de React)."
+  ],
+  "unplaced_rules": [],
+  "approval": {
+    "approved_on": "2026-12-07",
+    "auto": true,
+    "answers": [
+      {
+        "rule": "R-DEALS-75",
+        "answer": "Enunciado ajustado en rules.json a lo que hace el código: cada palabra se busca por separado en nombre y descripción."
+      },
+      {
+        "rule": "R-DEALS-22",
+        "answer": "Aceptado: ocultar todas las barras del gráfico cuando el rango no es finito (paridad)."
+      },
+      {
+        "rule": "R-DEALS-27",
+        "answer": "Antes del paso 4, el rule-tester acota el test a los datos que crea (su prefijo de token) y confirma que sigue pasando en React. La regla no cambia."
+      },
+      {
+        "rule": "(ninguna regla)",
+        "answer": "Las funciones sin regla quedan fuera; se listan en el informe final en \"Fuera de alcance\"."
+      },
+      {
+        "rule": "(logo de Ajustes)",
+        "answer": "Aceptado; se lista como diferencia conocida en el informe final."
+      }
+    ]
+  }
+}
