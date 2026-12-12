@@ -1,3 +1,46 @@
+# Atomic CRM → Angular: an agent-driven migration case study
+
+> **This fork is a case study, not the official Atomic CRM.** The original is
+> [marmelab/atomic-crm](https://github.com/marmelab/atomic-crm) (MIT, © Marmelab). Everything after commit
+> `3db4d5b` on the `angular-migration` branch is mine.
+
+**The scenario:** a newly arrived engineer inherits a system with no specification and has to migrate its
+frontend from React to Angular **without breaking any business rule**. The work is done with Claude Code
+agents through [spec-archaeologist](https://github.com/mvergaracid/spec-archaeologist), a plugin I built
+for this purpose and installed here with `npx`, the way any user would.
+
+**How the agents are directed:** each module goes through onboarding (rules extracted with `file:line`
+evidence and reviewed by a verifier on a stronger model), a comprehension quiz I answer myself, one test
+per rule written against the React original, a plan, implementation in Angular and a traceability check.
+Agents can propose; scope changes and parity decisions are recorded as human decisions.
+
+| Module | Rules | Result | Cost (API-equivalent USD) |
+|---|---|---|---|
+| tasks | 21 | 21/21 preserved | ~3.9 onboarding + ~21 migration |
+| deals | 88 | 83/83 in-scope preserved, 5 demo-mode rules out of scope by my decision | ~10.2 onboarding + ~25.2 migration |
+| contacts | 73 | onboarding done, migration pending | ~8.9 onboarding |
+
+The per-rule tests, run against the real Postgres, found **a real bug in the original**: merging two
+contacts leaves the deleted contact in deals' `contact_ids`, because the Edge Function compares `bigint[]`
+values that the driver returns as text with a number. It is kept for parity and reported in the deals
+migration report.
+
+**Where to look** (generated documents are in Spanish):
+
+- `archaeology/rules.json`: every business rule, with evidence, confidence and verification status.
+- `archaeology/traceability.json`: rule → React → Angular → test, per module.
+- `archaeology/index.html`, `migration-*.html`, `understanding-*.html`: onboarding summary, migration
+  reports and my before/after comprehension results.
+- `archaeology/uml/`: Mermaid diagrams traceable to the rules.
+- `rule-tests/`: one test per rule, run against both apps.
+- `apps/angular/`: the migrated app (Angular 22, standalone components and signals, same Supabase).
+- `metrics/runs.jsonl`, `metrics/costs.jsonl`: cost of every run, per agent and model.
+- Decision log: [spec-archaeologist/docs/04-bitacora.html](https://github.com/mvergaracid/spec-archaeologist/blob/main/docs/04-bitacora.html).
+
+The original Atomic CRM README follows.
+
+---
+
 # Atomic CRM
 
 A full-featured CRM built with React, shadcn-admin-kit, and Supabase.
