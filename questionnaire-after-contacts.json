@@ -1,0 +1,109 @@
+{
+  "questionnaire": "after",
+  "system": "atomic-crm",
+  "module": "contacts",
+  "date": "2026-12-12T15:18:21.641Z",
+  "language": "es",
+  "condition": "Answered with the onboarding summary, glossary, UML diagrams and rules open (review.html), without reading the source code. Question 2 may be biased: Claude stated its answer in the conversation before the questionnaire.",
+  "summary": {
+    "correct": 3,
+    "partial": 5,
+    "incorrect": 1,
+    "no_answer": 1,
+    "fairly_sure": 9,
+    "dont_know": 1,
+    "fairly_sure_and_correct": 3
+  },
+  "answers": [
+    {
+      "n": 1,
+      "answer": "con empresa es opcional, n estado (cold, warm, hot, in-contract) y dos fechas: first_seen (alta) y last_seen (última actividad, que hacen avanzar las notas)",
+      "confidence": "fairly_sure",
+      "grade": "partial",
+      "rules": "R-CONTACTS-18, R-CONTACTS-19, R-CONTACTS-20, R-CONTACTS-02",
+      "equivalent_before": 1,
+      "feedback": "Empresa opcional: correcto (company_id admite null). El resto describe atributos del contacto (estado, fechas), no relaciones. Faltó: el responsable (sales_id) es obligatorio en el formulario y, si llega nulo, la base asigna el vendedor del usuario; tareas y notas cuelgan del contacto con clave foránea y se borran en cascada; los deals lo referencian en el arreglo contact_ids, sin clave foránea; las etiquetas son un arreglo de ids en tags."
+    },
+    {
+      "n": 2,
+      "answer": "Borrar una empresa borra todos sus contactos, y con ellos sus tareas y notas.",
+      "confidence": "fairly_sure",
+      "grade": "partial",
+      "rules": "R-CONTACTS-18, R-CONTACTS-19, R-CONTACTS-20",
+      "equivalent_before": 3,
+      "feedback": "Empresa → contactos → tareas y notas en cascada: correcto. Faltó la tercera parte de la pregunta, los deals: borrar un contacto no lo quita de contact_ids (no hay clave foránea ni trigger), así que el deal queda apuntando a un contacto inexistente. Sesgo: la respuesta repite literalmente una frase que Claude escribió en la conversación antes del cuestionario."
+    },
+    {
+      "n": 3,
+      "answer": "Cualquier usuario autenticado puede leer, crear, modificar y eliminar cualquier contacto, deal, nota de deal o tarea: las políticas RLS no restringen por responsable ni por rol.",
+      "confidence": "fairly_sure",
+      "grade": "correct",
+      "rules": "R-CONTACTS-21, R-CONTACTS-32",
+      "equivalent_before": 4,
+      "feedback": "Correcto. Faltó de nuevo lo que cambia con el administrador: solo el filtro de responsable de la lista, que a un administrador le ofrece hasta 10 vendedores además de «Yo»."
+    },
+    {
+      "n": 4,
+      "answer": "cold, warm,hot,in_contract, cambia desde el panel lateral, una importaciòn lo crea en caso no exista y puede tomar cualquier valor, no lo valida,lo vi desde el schema uml",
+      "confidence": "fairly_sure",
+      "grade": "partial",
+      "rules": "R-CONTACTS-12, R-CONTACTS-13, R-CONTACTS-23",
+      "equivalent_before": 7,
+      "feedback": "Valores, cambio desde el panel lateral e importación sin validar: correcto. Faltó: los valores son los noteStatuses de la configuración (editables en Ajustes, con esos cuatro por defecto) más «None», que guarda una cadena vacía; un contacto creado a mano nace sin estado (null); y la forma más habitual de cambiarlo es añadir una nota con estado, que copia ese estado al contacto. El valor es in-contract, con guion."
+    },
+    {
+      "n": 5,
+      "answer": "no se valida,lo vi desde el uml",
+      "confidence": "fairly_sure",
+      "grade": "incorrect",
+      "rules": "R-CONTACTS-41, R-CONTACTS-44",
+      "equivalent_before": 9,
+      "feedback": "La empresa inexistente sí se trata: se busca por nombre recortado y, si no existe, se crea (una sola vez aunque se repita en el archivo). Una fecha no interpretable lanza un error al construir la fila y hace fallar todo su lote de 10 filas: las anteriores del lote pueden quedar guardadas y las siguientes no se crean. «No se valida» es cierto para los valores del contacto (R-CONTACTS-45), no para estas dos situaciones. En deals esta misma pregunta ya tenía la empresa bien."
+    },
+    {
+      "n": 6,
+      "answer": "",
+      "confidence": "dont_know",
+      "grade": "no_answer",
+      "rules": "R-CONTACTS-15, R-CONTACTS-14, R-CONTACTS-16, R-CONTACTS-22, R-CONTACTS-23, R-CONTACTS-24, R-CONTACTS-25",
+      "equivalent_before": 10,
+      "feedback": "Base de datos: sales_id si falta, email en minúsculas, avatar (Gravatar o favicon), last_seen al insertar una nota (solo si es posterior) y, en la vista contacts_summary, company_name y nb_tasks (tareas sin done_date). Frontend: first_seen y last_seen al crear, tags vacío, last_seen y estado al añadir una nota. Estaba en la sección «Quién calcula qué» del resumen."
+    },
+    {
+      "n": 7,
+      "answer": "ambos tienen el mismo valor al crear el contacto y last_seen cambia cuando se crea una nueva nota, lo vi en las reglas",
+      "confidence": "fairly_sure",
+      "grade": "correct",
+      "rules": "R-CONTACTS-04, R-CONTACTS-22, R-CONTACTS-23, R-CONTACTS-28",
+      "equivalent_before": null,
+      "feedback": "Correcto. Matiz: lo adelantan dos mecanismos al añadir una nota. El cliente lo pone a la hora actual y el trigger lo lleva a la fecha de la nota solo si es posterior (y nada si last_seen es null). La fusión también lo cambia, quedándose con el más reciente. Es el orden por defecto de la lista."
+    },
+    {
+      "n": 8,
+      "answer": "Fusionar dos contactos es irreversible: en una transacción, las tareas, notas y deals del perdedor pasan al ganador, los datos del ganador prevalecen salvo que sean nulos y el perdedor se borra., desde las reglas",
+      "confidence": "fairly_sure",
+      "grade": "partial",
+      "rules": "R-CONTACTS-50, R-CONTACTS-51, R-CONTACTS-52, R-CONTACTS-55",
+      "equivalent_before": null,
+      "feedback": "Transacción, reasignación, prevalencia del ganador y borrado: correcto. Faltó lo que más confunde: en el diálogo, el contacto que estás viendo es el perdedor, el que se borra, y el elegido es el que se conserva. Tampoco mencionó que emails, teléfonos y etiquetas se unen sin duplicados ni que last_seen toma el más reciente."
+    },
+    {
+      "n": 9,
+      "answer": "La búsqueda de la lista une cada palabra con OR: basta con que una palabra coincida en una columna. La búsqueda global, en cambio, exige todas las palabras como prefijo, lo vi en las notas",
+      "confidence": "fairly_sure",
+      "grade": "correct",
+      "rules": "R-CONTACTS-26, R-CONTACTS-27",
+      "equivalent_before": null,
+      "feedback": "Correcto. Concretando: la lista compara por subcadena en nombre, apellido, empresa, título, email, teléfono y background, así que «Ana López» trae también a todas las «Mariana» y a cualquier López. La global ignora tildes y ordena por relevancia."
+    },
+    {
+      "n": 10,
+      "answer": "Es un interruptor: si todos los seleccionados ya la tienen, la quita de todos., lo vi en las reglas",
+      "confidence": "fairly_sure",
+      "grade": "partial",
+      "rules": "R-CONTACTS-36",
+      "equivalent_before": null,
+      "feedback": "La segunda mitad, correcta. Faltó la primera: si solo algunos la tienen, se añade a los que no la tienen y no se quita a nadie."
+    }
+  ]
+}

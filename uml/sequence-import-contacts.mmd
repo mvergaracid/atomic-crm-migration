@@ -1,0 +1,31 @@
+%%{init: {"flowchart": {"curve": "linear"}}}%%
+%% rules: R-CONTACTS-08, R-CONTACTS-14, R-CONTACTS-16, R-CONTACTS-40, R-CONTACTS-41, R-CONTACTS-42, R-CONTACTS-43, R-CONTACTS-44, R-CONTACTS-45
+sequenceDiagram
+    actor U as Usuario
+    participant UI as DataImportButton / useContactImport
+    participant DP as Data provider
+    participant DB as Supabase (contacts, companies, tags)
+    U->>UI: Sube un CSV de contactos
+    Note over UI: papaparse aplica dynamicTyping salvo en las columnas de telefono (R-CONTACTS-45)
+    UI->>UI: Fija el instante de importacion para first_seen y last_seen vacios (R-CONTACTS-43)
+    loop Cada lote de 10 filas (R-CONTACTS-44)
+        UI->>DP: resuelve empresas por nombre recortado con cache compartida (R-CONTACTS-41)
+        DP->>DB: SELECT companies y create de las desconocidas una sola vez
+        UI->>DP: resuelve etiquetas separadas por comas, ignora vacias (R-CONTACTS-42)
+        DP->>DB: create tags inexistentes con color f9f9f9
+        loop Cada fila del lote
+            UI->>UI: email_jsonb y phone_jsonb desde email_work, home, other y phone_work, home, other, sin columnas vacias (R-CONTACTS-40)
+            UI->>UI: Responsable el usuario que importa, la columna avatar se ignora (R-CONTACTS-43)
+            UI->>UI: No valida genero, estado, newsletter, linkedin ni email (R-CONTACTS-45)
+            UI->>DP: create contacts
+            DP->>DB: INSERT contacts
+            DB->>DB: Minusculas en emails y avatar automatico (R-CONTACTS-14, R-CONTACTS-16)
+            alt El backend rechaza la fila
+                DB-->>UI: error registrado en consola, las demas filas siguen (R-CONTACTS-44)
+            else Correcta
+                DB-->>UI: contacto creado, cuenta como importado
+            end
+        end
+    end
+    Note over UI: Un error sincrono (fecha no interpretable o celda numerica en company o tags) o un fallo al resolver empresas o etiquetas cuenta todo el lote como error (R-CONTACTS-44, R-CONTACTS-43)
+    Note over UI: El tipo de email y telefono viene fijado por la columna, la BD no lo restringe (R-CONTACTS-08)

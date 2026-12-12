@@ -1,0 +1,29 @@
+%%{init: {"flowchart": {"curve": "linear"}}}%%
+%% rules: R-CONTACTS-24, R-CONTACTS-25, R-CONTACTS-26, R-CONTACTS-27, R-CONTACTS-28, R-CONTACTS-29, R-CONTACTS-30, R-CONTACTS-31, R-CONTACTS-32, R-CONTACTS-33, R-CONTACTS-34
+sequenceDiagram
+    actor U as Usuario
+    participant UI as ContactList / ContactListFilter
+    participant DP as Data provider
+    participant DB as Supabase (contacts_summary)
+    U->>UI: Abre la lista de contactos
+    UI->>DP: getList contacts, 25 por pagina, orden last_seen descendente (R-CONTACTS-28)
+    Note over UI: En escritorio ordena por first_name, last_name o last_seen (R-CONTACTS-29)
+    DP->>DB: SELECT contacts_summary con company_name, email_fts, phone_fts y nb_tasks (R-CONTACTS-24, R-CONTACTS-25)
+    DB-->>UI: pagina de contactos
+    opt Filtros de la lista
+        U->>UI: Ultima actividad en cinco tramos (R-CONTACTS-30)
+        U->>UI: Estado, etiqueta (10 primeras), con tareas pendientes y responsable (R-CONTACTS-31, R-CONTACTS-32)
+    end
+    opt Busqueda por texto q solo en escritorio (R-CONTACTS-33)
+        U->>UI: Escribe el texto
+        UI->>DP: getList con q
+        DP->>DB: ilike en nombre, apellido, empresa, titulo, email, telefono y background con OR por palabra (R-CONTACTS-26)
+    end
+    alt Sin contactos y sin filtros
+        UI-->>U: Pantalla vacia con invitacion a crear o importar (R-CONTACTS-34)
+    else Sin resultados con filtros
+        UI-->>U: Mensaje de lista vacia (R-CONTACTS-34)
+    else Hay resultados
+        UI-->>U: Filas de contactos
+    end
+    Note over DP: La busqueda global usa el indice de texto completo con prefijos y maximo 200 resultados (R-CONTACTS-27)

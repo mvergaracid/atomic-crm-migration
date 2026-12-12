@@ -1,0 +1,26 @@
+%%{init: {"flowchart": {"curve": "linear"}}}%%
+%% rules: R-CONTACTS-35, R-CONTACTS-36, R-CONTACTS-37, R-CONTACTS-38
+sequenceDiagram
+    actor U as Usuario
+    participant UI as ContactList / BulkTagButton
+    participant DP as Data provider
+    participant DB as Supabase (contacts, tags)
+    U->>UI: Selecciona contactos en la lista de escritorio (R-CONTACTS-35)
+    Note over UI: El boton de etiquetar solo aparece con al menos un contacto seleccionado (R-CONTACTS-35)
+    U->>UI: Elige una etiqueta o crea una nueva en el dialogo
+    opt Etiqueta nueva
+        UI->>DP: create tags
+        DP->>DB: INSERT tags, se aplica a toda la seleccion (R-CONTACTS-36)
+    end
+    UI->>UI: Si algun contacto no tiene la etiqueta la anade solo a los que no la tienen, si todos la tienen la quita de todos (R-CONTACTS-36)
+    UI->>DP: update contacts de cada contacto afectado
+    DP->>DB: UPDATE contacts.tags
+    alt Todas las actualizaciones tienen exito
+        DB-->>UI: ok
+        UI-->>U: Notifica el recuento, cierra el dialogo y vacia la seleccion (R-CONTACTS-36)
+    else Alguna falla
+        DB-->>UI: error
+        UI-->>U: Muestra un error y conserva la seleccion, lo ya hecho no se revierte (R-CONTACTS-36)
+    end
+    Note over UI: En la ficha el selector ofrece solo las etiquetas que el contacto aun no tiene, quitar una solo la desvincula (R-CONTACTS-38)
+    Note over DB: Al borrar una etiqueta el trigger la quita del array tags de todos los contactos (R-CONTACTS-37)

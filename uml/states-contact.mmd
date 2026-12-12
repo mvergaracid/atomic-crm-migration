@@ -1,0 +1,39 @@
+%%{init: {"flowchart": {"curve": "linear"}}}%%
+%% rules: R-CONTACTS-12, R-CONTACTS-13, R-CONTACTS-19, R-CONTACTS-23, R-CONTACTS-45, R-CONTACTS-50, R-CONTACTS-58
+stateDiagram-v2
+    [*] --> SinEstado : R-CONTACTS-13
+    SinEstado --> ConEstado : R-CONTACTS-12
+    SinEstado --> ConEstado : R-CONTACTS-23
+    SinEstado --> Vacio : R-CONTACTS-12
+    ConEstado --> ConEstado : R-CONTACTS-12
+    ConEstado --> ConEstado : R-CONTACTS-23
+    ConEstado --> Vacio : R-CONTACTS-12
+    Vacio --> ConEstado : R-CONTACTS-12
+    Vacio --> ConEstado : R-CONTACTS-23
+    SinEstado --> [*] : R-CONTACTS-19
+    ConEstado --> [*] : R-CONTACTS-19
+    Vacio --> [*] : R-CONTACTS-19
+    ConEstado --> [*] : R-CONTACTS-50
+    state ConEstado {
+        cold
+        warm
+        hot
+        in_contract
+    }
+    note right of SinEstado
+        status nulo: el formulario de alta no ofrece el campo (R-CONTACTS-13)
+        Se fija desde el panel lateral (R-CONTACTS-12) o al anadir una nota con estado (R-CONTACTS-23)
+    end note
+    note right of ConEstado
+        Valores por defecto de noteStatuses: cold, warm, hot, in-contract (R-CONTACTS-12)
+        Cambiar desde el panel lateral guarda de inmediato y no hace nada si el valor es igual (R-CONTACTS-12)
+        Una importacion CSV puede crear el contacto con cualquier valor, no se valida (R-CONTACTS-45)
+    end note
+    note right of Vacio
+        Opcion None: guarda cadena vacia, distinta de nulo (R-CONTACTS-12)
+        Elegir None en un contacto sin estado tambien dispara la actualizacion (R-CONTACTS-12)
+    end note
+    note left of ConEstado
+        Borrar un contacto es posible desde el panel de edicion de escritorio o la hoja movil (R-CONTACTS-58)
+        La fusion borra el contacto perdedor (R-CONTACTS-50)
+    end note

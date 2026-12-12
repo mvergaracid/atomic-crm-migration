@@ -13,6 +13,7 @@
         <a href="glossary.html">Glosario</a>
         <a href="questionnaire-tasks.html">Cuestionario tasks</a>
         <a href="questionnaire-deals.html">Cuestionario deals</a>
+        <a href="questionnaire-contacts.html">Cuestionario contacts</a>
       </nav>
     </header>
     <main>
@@ -21,7 +22,7 @@
         Terminos del dominio y su significado tal como aparecen en el codigo.
         Cada termino indica el archivo y la linea donde aparece. Rutas relativas
         a la raiz del repositorio. Alcance: los modulos <strong>tasks</strong> y
-        <strong>deals</strong> con detalle completo; el resto de terminos, a
+        <strong>deals</strong> y <strong>contacts</strong> con detalle completo; el resto de terminos, a
         nivel de modulo.
       </p>
 
@@ -638,6 +639,260 @@
               <td>
                 supabase/functions/mcp/index.ts:370;
                 src/components/atomic-crm/root/defaultConfiguration.ts:33
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h2>Contactos (modulo contacts)</h2>
+      <div class="table">
+        <table>
+          <thead>
+            <tr>
+              <th>Termino</th>
+              <th>Significado en el codigo</th>
+              <th>Donde aparece (archivo:linea)</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>Contacto (contact)</td>
+              <td>
+                Persona de la que se hace seguimiento. Recurso REST
+                <code>contacts</code>, tabla <code>public.contacts</code>.
+              </td>
+              <td>
+                src/components/atomic-crm/types.ts:87;
+                supabase/schemas/01_tables.sql:36-54;
+                src/components/atomic-crm/root/CRM.tsx:266;
+                src/components/atomic-crm/contacts/index.tsx:7-14
+              </td>
+            </tr>
+            <tr>
+              <td>Ficha de contacto (show)</td>
+              <td>
+                Pantalla de un contacto con pestanas de tareas y notas. Ruta
+                <code>/contacts/:id/show</code>.
+              </td>
+              <td>
+                src/components/atomic-crm/contacts/ContactShow.tsx:185, 317, 324, 327;
+                src/components/atomic-crm/contacts/index.tsx:9;
+                src/components/atomic-crm/contacts/ContactListContent.tsx:126
+              </td>
+            </tr>
+            <tr>
+              <td>Lista de contactos movil</td>
+              <td>
+                Variante movil de la lista de contactos, montada como recurso
+                movil con ficha y nota anidada.
+              </td>
+              <td>
+                src/components/atomic-crm/root/CRM.tsx:341-346;
+                src/components/atomic-crm/contacts/ContactList.tsx
+              </td>
+            </tr>
+            <tr>
+              <td>Fusion de contactos (merge)</td>
+              <td>
+                Combina dos contactos duplicados en uno: el perdedor se
+                elimina y sus tareas, notas y deals pasan al ganador. El
+                frontend invoca la edge function <code>merge_contacts</code>.
+                Existe tambien la funcion SQL con el mismo nombre.
+              </td>
+              <td>
+                src/components/atomic-crm/contacts/ContactMergeButton.tsx:31, 74;
+                src/components/atomic-crm/providers/supabase/dataProvider.ts:256-267;
+                supabase/functions/merge_contacts/index.ts:79-151;
+                supabase/schemas/02_functions.sql:314-460
+              </td>
+            </tr>
+            <tr>
+              <td>Contacto perdedor y ganador (loser_id, winner_id)</td>
+              <td>
+                Roles en la fusion. El perdedor es el contacto que se borra; el
+                ganador es el que conserva el registro y recibe los datos.
+              </td>
+              <td>
+                src/components/atomic-crm/contacts/ContactMergeButton.tsx:74;
+                supabase/schemas/02_functions.sql:314, 460;
+                supabase/functions/merge_contacts/index.ts:145-151
+              </td>
+            </tr>
+            <tr>
+              <td>Candidatos a duplicado</td>
+              <td>
+                Contactos con el mismo nombre y apellido que se ofrecen como
+                destino de la fusion.
+              </td>
+              <td>src/components/atomic-crm/contacts/ContactMergeButton.tsx:78-80</td>
+            </tr>
+            <tr>
+              <td>Importacion CSV de contactos</td>
+              <td>
+                Carga de contactos desde CSV con resolucion de empresas y
+                etiquetas. Usa el CSV de ejemplo <code>contacts_export.csv</code>.
+              </td>
+              <td>
+                src/components/atomic-crm/contacts/useContactImport.tsx:31, 107, 140;
+                src/components/atomic-crm/contacts/ContactList.tsx:92;
+                src/components/atomic-crm/dataImport/useImportableResources.ts:30-31
+              </td>
+            </tr>
+            <tr>
+              <td>Exportacion CSV de contactos</td>
+              <td>
+                Descarga la lista de contactos como fichero <code>contacts.csv</code>.
+              </td>
+              <td>
+                src/components/atomic-crm/contacts/ContactList.tsx:93, 159-203
+                (downloadCSV en :201-202)
+              </td>
+            </tr>
+            <tr>
+              <td>Exportacion vCard</td>
+              <td>
+                Descarga de un contacto en formato vCard (text/vcard), desde la
+                ficha lateral.
+              </td>
+              <td>
+                src/components/atomic-crm/contacts/ExportVCardButton.tsx:7, 55;
+                src/components/atomic-crm/contacts/ContactAside.tsx:73;
+                src/components/atomic-crm/contacts/contactModel.ts:169
+              </td>
+            </tr>
+            <tr>
+              <td>Avatar (avatar)</td>
+              <td>
+                Imagen del contacto guardada como jsonb con forma <code>{src}</code>.
+                Puede venir de entrada manual o de Gravatar.
+              </td>
+              <td>
+                supabase/schemas/01_tables.sql:43;
+                src/components/atomic-crm/contacts/Avatar.tsx:10;
+                src/components/atomic-crm/contacts/ContactInputs.tsx:38
+              </td>
+            </tr>
+            <tr>
+              <td>Gravatar (get_avatar_for_email)</td>
+              <td>
+                Funcion que busca avatar en Gravatar a partir del email. Se
+                llama al guardar el contacto si no tiene avatar.
+              </td>
+              <td>
+                supabase/schemas/02_functions.sql:56-86;
+                supabase/schemas/04_triggers.sql:42-44
+              </td>
+            </tr>
+            <tr>
+              <td>Trigger 20_contact_saved (handle_contact_saved)</td>
+              <td>
+                Trigger antes de insertar o actualizar contactos que rellena el
+                avatar desde el primer email con Gravatar.
+              </td>
+              <td>
+                supabase/schemas/04_triggers.sql:42-44;
+                supabase/schemas/02_functions.sql:212-247
+              </td>
+            </tr>
+            <tr>
+              <td>Emails y telefonos (email_jsonb, phone_jsonb)</td>
+              <td>
+                Listas JSON de emails y telefonos del contacto. Los emails se
+                pasan a minusculas antes de guardar.
+              </td>
+              <td>
+                supabase/schemas/01_tables.sql:52-53;
+                supabase/schemas/04_triggers.sql:37-39;
+                supabase/schemas/02_functions.sql:466
+              </td>
+            </tr>
+            <tr>
+              <td>Etiquetas de contacto (tags)</td>
+              <td>
+                Array de ids de etiquetas del contacto. Se asignan en lote desde
+                la lista y se limpian al borrar una etiqueta.
+              </td>
+              <td>
+                supabase/schemas/01_tables.sql:48;
+                src/components/atomic-crm/contacts/BulkTagButton.tsx:28;
+                supabase/schemas/02_functions.sql:282
+              </td>
+            </tr>
+            <tr>
+              <td>Estado de contacto (status)</td>
+              <td>
+                Campo de estado del contacto, elegido con un selector que reutiliza
+                el de notas.
+              </td>
+              <td>
+                supabase/schemas/01_tables.sql:47;
+                src/components/atomic-crm/contacts/ContactInputs.tsx:22, 237
+              </td>
+            </tr>
+            <tr>
+              <td>Genero de contacto (gender, contactGender)</td>
+              <td>
+                Catalogo cerrado de opciones de genero con etiquetas traducibles.
+              </td>
+              <td>
+                src/components/atomic-crm/contacts/contactModel.ts:33, 45, 63;
+                src/components/atomic-crm/contacts/ContactInputs.tsx:68
+              </td>
+            </tr>
+            <tr>
+              <td>Primer y ultimo contacto (first_seen, last_seen)</td>
+              <td>
+                Fechas de primer y ultimo contacto. El ultimo se actualiza al
+                crear una nota de contacto.
+              </td>
+              <td>
+                supabase/schemas/01_tables.sql:44-45;
+                supabase/schemas/02_functions.sql:202-207;
+                supabase/schemas/08_search.sql:92
+              </td>
+            </tr>
+            <tr>
+              <td>Empresa del contacto (company_id)</td>
+              <td>
+                Empresa a la que pertenece el contacto. Si se borra la empresa,
+                se borran sus contactos.
+              </td>
+              <td>
+                supabase/schemas/01_tables.sql:49, 149-150;
+                src/components/atomic-crm/contacts/ContactInputs.tsx:90
+              </td>
+            </tr>
+            <tr>
+              <td>Vista contacts_summary (contactos)</td>
+              <td>
+                Vista de lectura de contactos con nombre de empresa y nb_tasks
+                (tareas abiertas). La lectura de contactos en Supabase usa esta vista.
+              </td>
+              <td>
+                supabase/schemas/03_views.sql:102-128;
+                supabase/schemas/06_grants.sql:121-123;
+                src/components/atomic-crm/providers/supabase/dataProvider.ts:61-62, 88-89
+              </td>
+            </tr>
+            <tr>
+              <td>Busqueda de contactos (fts)</td>
+              <td>
+                Columna de texto generada para buscar contactos. Alimenta la
+                busqueda global.
+              </td>
+              <td>
+                supabase/schemas/08_search.sql:51, 80, 142-149
+              </td>
+            </tr>
+            <tr>
+              <td>Contactos recientes</td>
+              <td>
+                Lista local de contactos vistos recientemente.
+              </td>
+              <td>
+                src/components/atomic-crm/contacts/useRecentContacts.ts:13;
+                src/components/atomic-crm/contacts/ContactShow.tsx:34
               </td>
             </tr>
           </tbody>

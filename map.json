@@ -2,7 +2,7 @@
   "generated_by": "cartographer",
   "reference": ["src", "supabase"],
   "language": "es",
-  "scope_note": "Mapa completo a nivel de modulo. Detalle exhaustivo (rutas, recursos, tablas, triggers, dependencias) para los modulos tasks y deals. Las dependencias de otros modulos se listan solo donde una busqueda deterministica (grep de imports y recursos) las confirmo; el resto figura como no verificado.",
+  "scope_note": "Mapa completo a nivel de modulo. Detalle exhaustivo (rutas, recursos, tablas, triggers, dependencias) para los modulos tasks, deals y contacts. Las dependencias de otros modulos se listan solo donde una busqueda deterministica (grep de imports y recursos) las confirmo; el resto figura como no verificado.",
   "modules": [
     {
       "name": "tasks",
@@ -201,13 +201,425 @@
     {
       "name": "contacts",
       "path": "src/components/atomic-crm/contacts",
-      "purpose": "Gestion de contactos: lista, ficha, creacion, edicion, importacion CSV, exportacion y fusion.",
-      "data_resources": [
-        "contacts",
-        "contacts_summary (vista)",
-        "tasks (pestana)"
+      "purpose": "Gestion de contactos: lista (escritorio y movil), ficha con pestanas de tareas y notas, creacion y edicion, importacion y exportacion CSV, exportacion vCard, avatar y fusion de duplicados.",
+      "files": [
+        "src/components/atomic-crm/contacts/index.tsx",
+        "src/components/atomic-crm/contacts/contactModel.ts",
+        "src/components/atomic-crm/contacts/ContactList.tsx",
+        "src/components/atomic-crm/contacts/ContactListContent.tsx",
+        "src/components/atomic-crm/contacts/ContactListFilter.tsx",
+        "src/components/atomic-crm/contacts/ContactShow.tsx",
+        "src/components/atomic-crm/contacts/ContactAside.tsx",
+        "src/components/atomic-crm/contacts/ContactBackgroundInfo.tsx",
+        "src/components/atomic-crm/contacts/ContactPersonalInfo.tsx",
+        "src/components/atomic-crm/contacts/ContactTasksList.tsx",
+        "src/components/atomic-crm/contacts/ContactCreate.tsx",
+        "src/components/atomic-crm/contacts/ContactCreateSheet.tsx",
+        "src/components/atomic-crm/contacts/ContactEdit.tsx",
+        "src/components/atomic-crm/contacts/ContactEditSheet.tsx",
+        "src/components/atomic-crm/contacts/ContactEmpty.tsx",
+        "src/components/atomic-crm/contacts/ContactInputs.tsx",
+        "src/components/atomic-crm/contacts/ContactMergeButton.tsx",
+        "src/components/atomic-crm/contacts/ExportVCardButton.tsx",
+        "src/components/atomic-crm/contacts/BulkTagButton.tsx",
+        "src/components/atomic-crm/contacts/TagsList.tsx",
+        "src/components/atomic-crm/contacts/TagsListEdit.tsx",
+        "src/components/atomic-crm/contacts/Avatar.tsx",
+        "src/components/atomic-crm/contacts/AutocompleteContactInput.tsx",
+        "src/components/atomic-crm/contacts/useContactImport.tsx",
+        "src/components/atomic-crm/contacts/useRecentContacts.ts",
+        "src/components/atomic-crm/contacts/contacts_export.csv"
       ],
-      "dependencies_on_other_modules": "tasks (ver tasks.dependencies_on_other_modules)"
+      "tests": [
+        "src/components/atomic-crm/contacts/AutocompleteContactInput.test.tsx",
+        "src/components/atomic-crm/contacts/ContactCreate.test.tsx",
+        "src/components/atomic-crm/contacts/ContactEdit.test.tsx",
+        "src/components/atomic-crm/contacts/ContactList.test.tsx",
+        "src/components/atomic-crm/contacts/ContactShow.test.tsx",
+        "src/components/atomic-crm/contacts/ContactCreate.stories.tsx",
+        "src/components/atomic-crm/contacts/ContactEdit.stories.tsx",
+        "src/components/atomic-crm/contacts/ContactEdit.mobile.stories.tsx",
+        "src/components/atomic-crm/contacts/ContactList.stories.tsx",
+        "src/components/atomic-crm/contacts/ContactList.mobile.stories.tsx",
+        "src/components/atomic-crm/contacts/ContactShow.stories.tsx",
+        "src/components/atomic-crm/contacts/ContactShow.mobile.stories.tsx"
+      ],
+      "data_resources": {
+        "rest_resource": "contacts (escritura en public.contacts; lectura en Supabase via la vista contacts_summary: src/components/atomic-crm/providers/supabase/dataProvider.ts:61-62, 88-89, 392)",
+        "related_rest_resources": [
+          "contact_notes (src/components/atomic-crm/root/CRM.tsx:268; src/components/atomic-crm/contacts/ContactShow.tsx:185, 317)",
+          "tasks (pestana de tareas: src/components/atomic-crm/contacts/ContactAside.tsx:7-8; src/components/atomic-crm/contacts/ContactTasksList.tsx:6-7)"
+        ],
+        "db_table": {
+          "name": "public.contacts",
+          "defined_in": "supabase/schemas/01_tables.sql:36-54",
+          "columns": [
+            "id",
+            "first_name",
+            "last_name",
+            "gender",
+            "title",
+            "background",
+            "avatar (jsonb, forma {src})",
+            "first_seen",
+            "last_seen",
+            "has_newsletter",
+            "status",
+            "tags (bigint[])",
+            "company_id",
+            "sales_id",
+            "linkedin_url",
+            "email_jsonb",
+            "phone_jsonb"
+          ],
+          "foreign_keys": [
+            "contacts_company_id_fkey -> companies(id) on update cascade on delete cascade (supabase/schemas/01_tables.sql:149-150); borrar una empresa borra sus contactos",
+            "contacts_sales_id_fkey -> sales(id) (supabase/schemas/01_tables.sql:152-153)"
+          ],
+          "indexes": [
+            "contacts_company_id_idx btree (supabase/schemas/01_tables.sql:191)",
+            "contacts_fts_idx GIN (supabase/schemas/08_search.sql:80)",
+            "contacts_first_seen_idx btree (first_seen desc) (supabase/schemas/08_search.sql:92)"
+          ],
+          "fts_column": "fts tsvector generado (supabase/schemas/08_search.sql:51)",
+          "rls": [
+            "RLS habilitado (supabase/schemas/05_policies.sql:8)",
+            "Enable read access for authenticated users, select using true (supabase/schemas/05_policies.sql:26)",
+            "Enable insert for authenticated users only, with check true (supabase/schemas/05_policies.sql:27)",
+            "Enable update for authenticated users only, using true with check true (supabase/schemas/05_policies.sql:28)",
+            "Contact Delete Policy, delete using true (supabase/schemas/05_policies.sql:29)"
+          ],
+          "grants": "all para anon, authenticated, service_role (supabase/schemas/06_grants.sql:73-75); secuencia contacts_id_seq (supabase/schemas/06_grants.sql:138-140)"
+        },
+        "contact_notes_table": {
+          "name": "public.contact_notes",
+          "defined_in": "supabase/schemas/01_tables.sql:56",
+          "fks": [
+            "contactNotes_contact_id_fkey -> contacts(id) on update cascade on delete cascade (supabase/schemas/01_tables.sql:155-156)"
+          ],
+          "indexes": [
+            "contact_notes_contact_id_idx btree (supabase/schemas/01_tables.sql:190)",
+            "contact_notes_fts_idx GIN (supabase/schemas/08_search.sql:83)"
+          ],
+          "rls": [
+            "RLS habilitado (supabase/schemas/05_policies.sql:9)",
+            "select, insert, update y delete para authenticated (supabase/schemas/05_policies.sql:32-35)"
+          ],
+          "grants": "all para anon, authenticated, service_role (supabase/schemas/06_grants.sql:77-79)"
+        },
+        "triggers": [
+          {
+            "name": "set_contact_sales_id_trigger",
+            "event": "before insert on public.contacts",
+            "function": "public.set_sales_id_default()",
+            "defined_in": "supabase/schemas/04_triggers.sql:11-13; funcion en supabase/schemas/02_functions.sql:483"
+          },
+          {
+            "name": "10_lowercase_contact_emails",
+            "event": "before insert or update on public.contacts",
+            "function": "public.lowercase_email_jsonb()",
+            "defined_in": "supabase/schemas/04_triggers.sql:37-39; funcion en supabase/schemas/02_functions.sql:466"
+          },
+          {
+            "name": "20_contact_saved",
+            "event": "before insert or update on public.contacts (corre despues de 10_lowercase_contact_emails)",
+            "function": "public.handle_contact_saved()",
+            "defined_in": "supabase/schemas/04_triggers.sql:42-44; funcion en supabase/schemas/02_functions.sql:212-247",
+            "behavior": "sale sin cambios si avatar ya no es nulo, si en UPDATE email_jsonb no cambio, o si no hay emails (02_functions.sql:220-232); si no, llama a get_avatar_for_email por cada email y guarda {src} con el primero que devuelva URL (02_functions.sql:234-246)"
+          },
+          {
+            "name": "set_contact_notes_sales_id_trigger",
+            "event": "before insert on public.contact_notes",
+            "function": "public.set_sales_id_default()",
+            "defined_in": "supabase/schemas/04_triggers.sql:15-17"
+          },
+          {
+            "name": "on_public_contact_notes_created_or_updated",
+            "event": "after insert on public.contact_notes",
+            "function": "public.handle_contact_note_created_or_updated()",
+            "defined_in": "supabase/schemas/04_triggers.sql:47-50; funcion en supabase/schemas/02_functions.sql:202-207 (actualiza contacts.last_seen en :207)"
+          },
+          {
+            "name": "on_contact_notes_attachments_updated_delete_note_attachments",
+            "event": "after update on public.contact_notes",
+            "function": "public.cleanup_note_attachments()",
+            "defined_in": "supabase/schemas/04_triggers.sql:52-56"
+          },
+          {
+            "name": "on_contact_notes_deleted_delete_note_attachments",
+            "event": "after delete on public.contact_notes",
+            "function": "public.cleanup_note_attachments()",
+            "defined_in": "supabase/schemas/04_triggers.sql:58-60"
+          }
+        ],
+        "views": [
+          {
+            "name": "public.contacts_summary",
+            "defined_in": "supabase/schemas/03_views.sql:102-128 (security_invoker on)",
+            "columns": "todas las columnas de contacts, mas email_fts (03_views.sql:121), phone_fts (:122), company_name (:123) y nb_tasks (:124)",
+            "usage": "nb_tasks = count(distinct t.id) filter (where t.done_date is null), con left join tasks (03_views.sql:126) y companies (:127)",
+            "grants": "all para anon, authenticated, service_role (supabase/schemas/06_grants.sql:121-123)"
+          }
+        ],
+        "views_using_contacts": [
+          {
+            "name": "public.companies_summary",
+            "usage": "nb_contacts = count(distinct co.id), con left join contacts on c.id = co.company_id (supabase/schemas/03_views.sql:96, 99)",
+            "defined_in": "supabase/schemas/03_views.sql:74"
+          },
+          {
+            "name": "public.activity_log",
+            "usage": "ramas de contacto creado y de nota de contacto creada (supabase/schemas/03_views.sql:31, 44-45)",
+            "defined_in": "supabase/schemas/03_views.sql:6"
+          }
+        ],
+        "functions": [
+          {
+            "name": "merge_contacts(loser_id, winner_id) (SQL)",
+            "defined_in": "supabase/schemas/02_functions.sql:314-460",
+            "usage": "reasigna tasks (:341), contact_notes (:344) y deals.contact_ids (:346-356); fusiona email_jsonb (:366-397), phone_jsonb (:400-430) y tags (:435-436); actualiza el ganador con COALESCE (:441-455; avatar en :442); borra el perdedor (:460). Grants en supabase/schemas/06_grants.sql:60-62. No hay llamada rpc('merge_contacts') en src: el frontend invoca la edge function (ver edge_functions)."
+          },
+          {
+            "name": "get_avatar_for_email(email)",
+            "defined_in": "supabase/schemas/02_functions.sql:56-86",
+            "usage": "construye la URL de Gravatar con d=404 y la devuelve si extensions.http_get responde 200 (02_functions.sql:70-75). Grants en supabase/schemas/06_grants.sql:17-19"
+          },
+          {
+            "name": "handle_contact_saved()",
+            "defined_in": "supabase/schemas/02_functions.sql:212-247",
+            "usage": "funcion del trigger 20_contact_saved (ver triggers)"
+          },
+          {
+            "name": "global_search",
+            "usage": "rama 'contacts' por fts sobre nombre (supabase/schemas/08_search.sql:142-149) y rama 'contact_notes' (:172-178); el nombre del contacto tambien se resuelve dentro de las ramas de tasks (:163) y contact_notes (:173)"
+          }
+        ]
+      },
+      "edge_functions": [
+        {
+          "file": "supabase/functions/merge_contacts/index.ts:79-151",
+          "usage": "fusion en transaccion Kysely: reasigna tasks (:108-111), contact_notes (:115), deals.contact_ids (:122-138), actualiza el ganador y borra el perdedor (:145-151). Avatar del ganador si tiene src, si no el del perdedor (:53-56). Handler Deno.serve en :161; mensaje de error en :183"
+        },
+        {
+          "file": "supabase/functions/_shared/db.ts",
+          "usage": "tipo ContactsTable importado por supabase/functions/merge_contacts/index.ts:3 (no leido en detalle)"
+        }
+      ],
+      "frontend_provider_logic": [
+        {
+          "file": "src/components/atomic-crm/providers/supabase/dataProvider.ts",
+          "lines": "61-62, 88-89, 392, 256-267, 317-318, 351",
+          "usage": "lectura de contacts desde contacts_summary; mergeContacts invoca la edge function 'merge_contacts' (:257-258) y lanza 'Failed to merge contacts' en error (:266-267); beforeSave de contact_notes (:317-318); bloques de recurso contacts (:351) y contacts_summary (:392)"
+        },
+        {
+          "file": "src/components/atomic-crm/providers/fakerest/dataProvider.ts",
+          "lines": "28, 64, 180-182, 329-330",
+          "usage": "avatar de contacto en FakeRest (getContactAvatar importado en :28; processContactAvatar en :64); ignora ids de contacts inexistentes como PostgREST (:180-182); mergeContacts delega en commons (:329-330)"
+        },
+        {
+          "file": "src/components/atomic-crm/providers/commons/mergeContacts.ts",
+          "lines": "12",
+          "usage": "implementacion FakeRest de la fusion (export mergeContacts en :12); reasigna tareas y deals segun los mapas de tasks y deals (lineas 31-48 y 73-96, no releidas en este pase)"
+        },
+        {
+          "file": "src/components/atomic-crm/providers/commons/getContactAvatar.ts",
+          "lines": "22",
+          "usage": "avatar de contacto en FakeRest (export getContactAvatar en :22; export hash en getContactAvatar.ts)"
+        }
+      ],
+      "csv_import": {
+        "hook": "src/components/atomic-crm/contacts/useContactImport.tsx:31 (useContactImport); esquema ContactImportSchema en :9-22 (incluye avatar en :22); creacion via dataProvider.create(\"contacts\") en :107; parseo de etiquetas parseTags en :140; resolucion de empresas con useCompanyResolver (importado en :7)",
+        "entry_points": [
+          "src/components/atomic-crm/contacts/ContactList.tsx:92 (DataImportButton resource=\"contacts\")",
+          "src/components/atomic-crm/contacts/ContactEmpty.tsx:8 (DataImportButton)",
+          "src/components/atomic-crm/root/CRM.tsx:262 (ruta /import, ImportPage)",
+          "src/components/atomic-crm/dataImport/useImportableResources.ts:3-4, 30-31 (recurso importable 'contacts' con CSV de ejemplo contacts_export.csv)",
+          "src/components/atomic-crm/misc/useImportFromJson.ts:328-339 (validacion de genero en importacion JSON; importa contactGender desde contacts/contactModel.ts)"
+        ]
+      },
+      "csv_export": {
+        "file": "src/components/atomic-crm/contacts/ContactList.tsx:93 (ExportButton con exporter) y :159-203 (exporter)",
+        "usage": "mapea los registros a filas (:168) y genera el CSV con jsonExport y downloadCSV(csv, \"contacts\") (:201-202)"
+      },
+      "vcard_export": {
+        "file": "src/components/atomic-crm/contacts/ExportVCardButton.tsx:7 (componente); tipo MIME text/vcard;charset=utf-8 en :55; etiqueta resources.contacts.action.export_vcard en :77",
+        "mounted_in": "src/components/atomic-crm/contacts/ContactAside.tsx:16, 73",
+        "format_note": "src/components/atomic-crm/contacts/contactModel.ts:169 comenta el formato vCard 3.0 con foto en base64"
+      },
+      "avatar": {
+        "storage": "public.contacts.avatar jsonb con forma {src} (supabase/schemas/01_tables.sql:43; supabase/schemas/02_functions.sql:246)",
+        "automatic_source": "Gravatar mediante el trigger 20_contact_saved y get_avatar_for_email (supabase/schemas/02_functions.sql:56-86, 212-247; supabase/schemas/04_triggers.sql:42-44)",
+        "manual_input": "src/components/atomic-crm/contacts/ContactInputs.tsx:38 (campo Avatar en el formulario)",
+        "fakerest": "src/components/atomic-crm/providers/commons/getContactAvatar.ts:22; src/components/atomic-crm/providers/fakerest/dataProvider.ts:64",
+        "component": "src/components/atomic-crm/contacts/Avatar.tsx:10 (props record, width, height, title; usa ShadcnAvatar de components/ui/avatar, :4-5)",
+        "used_in": [
+          "src/components/atomic-crm/contacts/ContactShow.tsx:129, 282; src/components/atomic-crm/contacts/ContactListContent.tsx:129, 257",
+          "src/components/atomic-crm/dashboard/HotContacts.tsx:15, 87; src/components/atomic-crm/deals/ContactList.tsx:4, 14; src/components/atomic-crm/misc/ContactOption.tsx:3, 13",
+          "src/components/atomic-crm/activity/ActivityLogContactCreated.tsx:5, 29; src/components/atomic-crm/activity/ActivityLogContactNoteCreated.tsx:6, 17-19"
+        ]
+      },
+      "ui_routes": [
+        {
+          "route": "/contacts (lista escritorio)",
+          "defined_in": "src/components/atomic-crm/root/CRM.tsx:266 (Resource contacts); src/components/atomic-crm/contacts/index.tsx:8 (list: ContactList)"
+        },
+        {
+          "route": "/contacts (lista movil)",
+          "defined_in": "src/components/atomic-crm/root/CRM.tsx:341-344 (list=ContactListMobile, show=ContactShow); ContactListMobile importado en :58"
+        },
+        {
+          "route": "/contacts/create",
+          "defined_in": "src/components/atomic-crm/contacts/index.tsx:11 (create: ContactCreate)"
+        },
+        {
+          "route": "/contacts/:id (edicion; ruta por defecto de react-admin)",
+          "defined_in": "src/components/atomic-crm/contacts/index.tsx:10 (edit: ContactEdit)"
+        },
+        {
+          "route": "/contacts/:id/show (ficha)",
+          "defined_in": "src/components/atomic-crm/contacts/index.tsx:9 (show: ContactShow); enlaces en src/components/atomic-crm/contacts/ContactListContent.tsx:126, 254"
+        },
+        {
+          "route": "/contacts/:id/notes/:noteId",
+          "defined_in": "src/components/atomic-crm/root/CRM.tsx:346 (NoteShowPage dentro del Resource movil)"
+        }
+      ],
+      "main_components": [
+        {
+          "name": "ContactList",
+          "file": "src/components/atomic-crm/contacts/ContactList.tsx:92-93, 159",
+          "role": "lista de escritorio con boton de importacion (:92), exportacion CSV (:93) y exporter (:159); ContactListMobile en el mismo archivo"
+        },
+        {
+          "name": "ContactListContent / ContactListContentMobile",
+          "file": "src/components/atomic-crm/contacts/ContactListContent.tsx:26, 178",
+          "role": "filas con seleccion, enlace a /contacts/:id/show (:126, 254), avatar y estado vacio"
+        },
+        {
+          "name": "ContactListFilter / ContactListFilterSummary",
+          "file": "src/components/atomic-crm/contacts/ContactListFilter.tsx:20, 166",
+          "role": "filtros de lista; filtro por responsable con AccountManagerFilter (:18)"
+        },
+        {
+          "name": "ContactShow",
+          "file": "src/components/atomic-crm/contacts/ContactShow.tsx:185, 317, 324, 327",
+          "role": "ficha con pestanas; notas con NoteCreate y NotesIterator (reference contacts, :324, :327); avatar (:129, 282); recientes via useTrackRecentContact (:34)"
+        },
+        {
+          "name": "ContactAside",
+          "file": "src/components/atomic-crm/contacts/ContactAside.tsx:18, 73-74",
+          "role": "panel lateral con tareas (AddTask y TasksIterator, :7-8), exportacion vCard (:73) y boton de fusion (:74)"
+        },
+        {
+          "name": "ContactMergeButton",
+          "file": "src/components/atomic-crm/contacts/ContactMergeButton.tsx:31, 74, 80, 105",
+          "role": "dialogo de fusion: busca candidatos por nombre y apellido (:78-80), llama dataProvider.mergeContacts(perdedor, ganador) (:74), redirige a /contacts/:ganador/show (:152)"
+        },
+        {
+          "name": "ContactCreate / ContactCreateSheet",
+          "file": "src/components/atomic-crm/contacts/ContactCreate.tsx:12; src/components/atomic-crm/contacts/ContactCreateSheet.tsx:19",
+          "role": "creacion en pagina y en hoja lateral"
+        },
+        {
+          "name": "ContactEdit / ContactEditSheet",
+          "file": "src/components/atomic-crm/contacts/ContactEdit.tsx:14; src/components/atomic-crm/contacts/ContactEditSheet.tsx:26",
+          "role": "edicion en pagina y en hoja lateral"
+        },
+        {
+          "name": "ContactInputs / ContactStatusSelector",
+          "file": "src/components/atomic-crm/contacts/ContactInputs.tsx:32, 237",
+          "role": "campos del formulario: genero (:68-73), empresa (:90), avatar (:38), estado con StatusSelector de notes (:22)"
+        },
+        {
+          "name": "ContactEmpty",
+          "file": "src/components/atomic-crm/contacts/ContactEmpty.tsx:12",
+          "role": "estado vacio con boton de importacion (:8)"
+        },
+        {
+          "name": "ContactPersonalInfo / ContactBackgroundInfo / ContactTasksList",
+          "file": "src/components/atomic-crm/contacts/ContactPersonalInfo.tsx; src/components/atomic-crm/contacts/ContactBackgroundInfo.tsx:13; src/components/atomic-crm/contacts/ContactTasksList.tsx",
+          "role": "bloques de la ficha: datos personales (genero en :56), antecedentes, tareas con TaskCreateSheet y TasksListByDueDate (:6-7)"
+        },
+        {
+          "name": "BulkTagButton",
+          "file": "src/components/atomic-crm/contacts/BulkTagButton.tsx:28",
+          "role": "etiquetado masivo de contactos seleccionados; usa tags/TagForm, useCreateTag y useTags (:21-23)"
+        },
+        {
+          "name": "TagsList / TagsListEdit",
+          "file": "src/components/atomic-crm/contacts/TagsList.tsx; src/components/atomic-crm/contacts/TagsListEdit.tsx",
+          "role": "lista y edicion de etiquetas del contacto (ReferenceArrayField, TagsList.tsx:2)"
+        },
+        {
+          "name": "useContactImport",
+          "file": "src/components/atomic-crm/contacts/useContactImport.tsx:31",
+          "role": "importacion CSV de contactos (ver csv_import)"
+        },
+        {
+          "name": "useRecentContacts",
+          "file": "src/components/atomic-crm/contacts/useRecentContacts.ts:13",
+          "role": "contactos vistos recientemente (usado por ContactShow.tsx:34)"
+        },
+        {
+          "name": "ExportVCardButton",
+          "file": "src/components/atomic-crm/contacts/ExportVCardButton.tsx:7",
+          "role": "descarga vCard del contacto (ver vcard_export)"
+        },
+        {
+          "name": "AutocompleteContactInput",
+          "file": "src/components/atomic-crm/contacts/AutocompleteContactInput.tsx:20",
+          "role": "selector de contacto reutilizable (usado por src/components/atomic-crm/deals/DealInputs.tsx:14)"
+        },
+        {
+          "name": "Avatar",
+          "file": "src/components/atomic-crm/contacts/Avatar.tsx:10",
+          "role": "avatar del contacto (ver avatar)"
+        },
+        {
+          "name": "contactModel",
+          "file": "src/components/atomic-crm/contacts/contactModel.ts:33, 45, 63, 169",
+          "role": "catalogo de generos (contactGender en :45), etiquetas por defecto (:33), traduccion de etiquetas (:63) y comentario de formato vCard (:169)"
+        }
+      ],
+      "type_and_config": {
+        "type": "src/components/atomic-crm/types.ts:87 (Contact)",
+        "config": [
+          "src/components/atomic-crm/contacts/contactModel.ts:45 (contactGender; usado en ContactInputs.tsx:68 y ContactPersonalInfo.tsx:56)",
+          "src/components/atomic-crm/contacts/contactModel.ts:3 (importa Contact y ContactGender desde types.ts)"
+        ]
+      },
+      "dependencies_on_other_modules": [
+        "tasks: ContactAside.tsx:7-8 (AddTask, TasksIterator); ContactTasksList.tsx:6-7 (TasksListByDueDate, TaskCreateSheet)",
+        "notes: ContactShow.tsx:23-24 (NoteCreate, NotesIterator, NoteCreateSheet); ContactInputs.tsx:22 (StatusSelector)",
+        "companies: ContactInputs.tsx:25 (AutocompleteCompanyInput); ContactShow.tsx:22 (CompanyAvatar)",
+        "misc: ContactAside.tsx:13; ContactBackgroundInfo.tsx:9; ContactInputs.tsx:21; ContactListContent.tsx:20-21; ContactListFilter.tsx:13, 15, 17; ContactEmpty.tsx:7; ContactMergeButton.tsx:29; ContactShow.tsx:35; ContactList.tsx:34 (InfinitePagination); AutocompleteContactInput.tsx:10 (ContactOption)",
+        "sales: ContactBackgroundInfo.tsx:10 (useGetSalesName); ContactListFilter.tsx:18 (AccountManagerFilter)",
+        "tags: BulkTagButton.tsx:21-23",
+        "root: ContactListFilter.tsx:14 (useConfigurationContext)",
+        "layout: ContactCreate.tsx:5 (FormToolbar); ContactEdit.tsx:7 (FormToolbar); ContactList.tsx:33, 35, 36 (TopToolbar, MobileHeader, MobileContent)",
+        "filters: ContactListFilter.tsx:12 (FilterCategory)",
+        "dataImport: ContactList.tsx:24 (DataImportButton); ContactEmpty.tsx:8 (DataImportButton); useContactImport.tsx:5-7 (createEachRow, fetchRecordsWithCache, useCompanyResolver)",
+        "providers: ContactMergeButton.tsx:74 llama dataProvider.mergeContacts -> providers/supabase/dataProvider.ts:256-267 y providers/fakerest/dataProvider.ts:329-330"
+      ],
+      "used_by_other_modules": [
+        "activity: ActivityLogContactCreated.tsx:5; ActivityLogContactNoteCreated.tsx:6",
+        "companies: CompanyCard.tsx:12; CompanyContactsMobile.tsx:5; CompanyShow.tsx:28",
+        "dashboard: HotContacts.tsx:15",
+        "deals: deals/ContactList.tsx:4; deals/DealInputs.tsx:14 (AutocompleteContactInput), segun el mapa de deals",
+        "misc: ContactOption.tsx:3",
+        "dataImport: useImportableResources.ts:3-4, 7",
+        "root: CRM.tsx:19, 58-59, 266, 341-344"
+      ],
+      "not_verified": [
+        "Contenido de ContactInputs.tsx, ContactShow.tsx, ContactListFilter.tsx y ContactPersonalInfo.tsx mas alla de las lineas citadas (solo estructura)",
+        "Campos que fusiona la edge function merge_contacts distintos de avatar (index.ts:145-151 no leido en detalle); la funcion SQL fusiona emails, telefonos y etiquetas (02_functions.sql:366-436)",
+        "Diferencia de precedencia del avatar entre la edge function (index.ts:53-56: ganador si tiene src) y la funcion SQL (02_functions.sql:442: COALESCE(ganador, perdedor)); no se evalua cual es la regla deseada",
+        "Exports de contactModel.ts (no confirmados por grep; solo lineas citadas)",
+        "Tipo ContactsTable en supabase/functions/_shared/db.ts (no leido)",
+        "Reglas de permiso por rol en formularios y listas de contactos (no leidas)",
+        "providers/supabase/dataProvider.ts:351 y :392: contenido de los bloques de recurso (solo lineas)"
+      ],
+      "verified_by": "Grep sobre src/components/atomic-crm (contacts, contact_notes, avatar, merge_contacts, mergeContacts, functions.invoke, imports desde contacts) y sobre supabase/schemas (contacts, contact_notes, contacts_summary, merge_contacts, avatar, get_avatar_for_email); lectura directa de supabase/schemas/01_tables.sql:36-56, 02_functions.sql:56-86, 202-247, 314-460 (parcial), 03_views.sql:102-128, 04_triggers.sql:8-60, 06_grants.sql (lineas citadas), supabase/functions/merge_contacts/index.ts (parcial), src/components/atomic-crm/root/CRM.tsx:336-347, src/components/atomic-crm/contacts/index.tsx y los archivos citados"
     },
     {
       "name": "dashboard",
@@ -698,6 +1110,6 @@
     "frontend_modules": 22,
     "backend_modules": 2,
     "total_modules": 24,
-    "glossary_terms": 65
+    "glossary_terms": 86
   }
 }

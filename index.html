@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Onboarding · Atomic CRM · tasks y deals</title>
+    <title>Onboarding · Atomic CRM · tasks, deals y contacts</title>
     <link rel="stylesheet" href="style.css" />
   </head>
   <body>
@@ -13,40 +13,43 @@
         <a href="glossary.html">Glosario</a>
         <a href="questionnaire-tasks.html">Cuestionario tasks</a>
         <a href="questionnaire-deals.html">Cuestionario deals</a>
+        <a href="questionnaire-contacts.html">Cuestionario contacts</a>
         <a href="migration-tasks.html">Migración tasks</a>
+        <a href="migration-deals.html">Migración deals</a>
       </nav>
     </header>
     <main>
-      <h1>Atomic CRM · tareas y oportunidades</h1>
+      <h1>Atomic CRM · tareas, oportunidades y contactos</h1>
       <p class="lede">
         Atomic CRM es un CRM en React + Supabase para gestionar contactos,
         empresas, oportunidades de venta (deals) en un tablero Kanban, notas y
         tareas de seguimiento. Este documento resume lo que hay que saber de los
-        módulos <strong>tasks</strong> y <strong>deals</strong> antes de
-        tocarlos o migrarlos a Angular: 109 reglas de negocio extraídas del
-        código y verificadas una a una contra su evidencia (commit
-        <code>3db4d5be</code>).
+        módulos <strong>tasks</strong>, <strong>deals</strong> y
+        <strong>contacts</strong> antes de tocarlos o migrarlos a Angular: 182
+        reglas de negocio extraídas del código y verificadas una a una contra su
+        evidencia (commit <code>3db4d5be</code>).
       </p>
 
       <div class="cards">
         <div class="card">
-          <strong>109 reglas</strong><br />tasks 21 · deals 88<br />73
-          explícitas, 36 implícitas
+          <strong>182 reglas</strong><br />tasks 21 · deals 88 · contacts 73<br />135
+          explícitas, 47 implícitas
         </div>
         <div class="card">
-          <strong>Verificación</strong><br />83 confirmadas, 26 ajustadas, 0
+          <strong>Verificación</strong><br />136 confirmadas, 46 ajustadas, 0
           descartadas
         </div>
         <div class="card">
-          <strong>12 diagramas</strong><br />tasks 5 · deals 7 (clases, estados
-          y secuencias)
+          <strong>22 diagramas</strong><br />tasks 5 · deals 7 · contacts 10
+          (clases, estados y secuencias)
         </div>
         <div class="card">
-          <strong>24 módulos</strong><br />mapeados; tasks y deals en detalle
+          <strong>24 módulos</strong><br />mapeados; tasks, deals y contacts en
+          detalle
         </div>
       </div>
 
-      <h2>Qué es una tarea y qué es un deal</h2>
+      <h2>Qué es una tarea, un deal y un contacto</h2>
       <p>
         Una <strong>tarea</strong> es un seguimiento pendiente sobre un
         <strong>contacto</strong>: texto, tipo (email, demo, llamada...), fecha
@@ -65,6 +68,18 @@
         (<code>archived_at</code>), lo que lo saca del tablero sin cambiar su
         etapa. Tiene notas propias (<code>deal_notes</code>) con adjuntos.
       </p>
+      <p>
+        Un <strong>contacto</strong> es una persona, opcionalmente ligada a una
+        <strong>empresa</strong>, con varios emails y teléfonos tipados (Work,
+        Home, Other), un <strong>responsable</strong> (<code>sales_id</code>),
+        etiquetas, un <strong>estado</strong> (cold, warm, hot, in-contract) y
+        dos fechas: <code>first_seen</code> (alta) y <code>last_seen</code>
+        (última actividad, que hacen avanzar las notas). Se lee desde la vista
+        <code>contacts_summary</code>, que añade <code>company_name</code> y
+        <code>nb_tasks</code>, y se escribe en la tabla <code>contacts</code>.
+        Se puede importar y exportar en CSV, exportar a vCard y
+        <strong>fusionar</strong> con otro contacto.
+      </p>
 
       <h2>Módulos del sistema</h2>
       <div class="table">
@@ -73,7 +88,7 @@
             <tr>
               <th>Módulo</th>
               <th>Propósito</th>
-              <th>Relación con tasks / deals</th>
+              <th>Relación con tasks / deals / contacts</th>
             </tr>
           </thead>
           <tbody>
@@ -94,8 +109,11 @@
               <td>—</td>
             </tr>
             <tr>
-              <td>contacts</td>
-              <td>Contactos: lista, ficha, importación CSV, fusión.</td>
+              <td><strong>contacts</strong></td>
+              <td>
+                Lista con filtros, ficha, alta/edición, etiquetas, importación y
+                exportación CSV, vCard, fusión.
+              </td>
               <td>
                 Tareas en la ficha; <code>nb_tasks</code>; la fusión reasigna
                 tareas y sustituye contactos en <code>contact_ids</code> de
@@ -195,29 +213,43 @@
           </thead>
           <tbody>
             <tr>
-              <td>R-DEALS-57<br />R-TASKS-19</td>
+              <td>R-DEALS-57<br />R-TASKS-19<br />R-CONTACTS-21</td>
               <td>
                 Cualquier usuario autenticado puede leer, crear, modificar y
-                eliminar cualquier deal, nota de deal o tarea: las políticas RLS
-                no restringen por responsable ni por rol.
+                eliminar cualquier contacto, deal, nota de deal o tarea: las
+                políticas RLS no restringen por responsable ni por rol.
               </td>
               <td>confirmada</td>
             </tr>
             <tr>
-              <td>R-DEALS-51</td>
               <td>
-                Eliminar una empresa elimina en cascada sus deals, y eliminar un
-                deal elimina sus notas.
+                R-DEALS-51<br />R-CONTACTS-18<br />R-CONTACTS-19<br />R-TASKS-05
               </td>
-              <td>confirmada</td>
+              <td>
+                Eliminar una empresa elimina en cascada sus deals y sus
+                contactos; eliminar un contacto elimina sus tareas y notas;
+                eliminar un deal elimina sus notas.
+              </td>
+              <td>confirmada / ajustada</td>
             </tr>
             <tr>
-              <td>R-TASKS-05</td>
+              <td>R-CONTACTS-50<br />R-CONTACTS-51</td>
               <td>
-                Toda tarea pertenece a un contacto; al eliminar el contacto, sus
-                tareas se eliminan en cascada.
+                Fusionar dos contactos es irreversible: en una transacción, las
+                tareas, notas y deals del perdedor pasan al ganador, los datos
+                del ganador prevalecen salvo que sean nulos y el perdedor se
+                borra.
               </td>
-              <td>confirmada</td>
+              <td>ajustada</td>
+            </tr>
+            <tr>
+              <td>R-CONTACTS-22<br />R-CONTACTS-23</td>
+              <td>
+                <code>last_seen</code> (última actividad) lo hacen avanzar las
+                notas: la base lo adelanta al insertar una nota y la interfaz lo
+                pone a «ahora» y copia el estado elegido en la nota.
+              </td>
+              <td>ajustada / confirmada</td>
             </tr>
             <tr>
               <td>R-DEALS-04<br />R-DEALS-05</td>
@@ -256,21 +288,13 @@
               <td>confirmada</td>
             </tr>
             <tr>
-              <td>R-TASKS-07</td>
+              <td>R-TASKS-07<br />R-TASKS-09</td>
               <td>
                 Una tarea está completada cuando <code>done_date</code> no es
-                nulo; se muestra tachada.
+                nulo (se muestra tachada); las listas agrupan por vencimiento en
+                hora local: vencidas, hoy, mañana, esta semana y más adelante.
               </td>
-              <td>confirmada</td>
-            </tr>
-            <tr>
-              <td>R-TASKS-09</td>
-              <td>
-                Las listas de tareas agrupan por vencimiento (hora local):
-                vencidas (antes de hoy), hoy, mañana, esta semana y más
-                adelante.
-              </td>
-              <td>ajustada</td>
+              <td>confirmada / ajustada</td>
             </tr>
             <tr>
               <td>R-DEALS-20<br />R-DEALS-21</td>
@@ -420,6 +444,75 @@
               </td>
               <td>R-TASKS-13</td>
             </tr>
+            <tr>
+              <td>
+                Que borrar un contacto lo quita de los deals donde aparece.
+              </td>
+              <td>
+                Su id queda en <code>contact_ids</code> de los deals (sin clave
+                foránea ni limpieza); solo la fusión reemplaza esos ids.
+              </td>
+              <td>R-CONTACTS-20</td>
+            </tr>
+            <tr>
+              <td>Que la empresa de un contacto es solo un vínculo.</td>
+              <td>
+                Borrar una empresa borra en cascada todos sus contactos (y con
+                ellos sus tareas y notas).
+              </td>
+              <td>R-CONTACTS-18, R-CONTACTS-19</td>
+            </tr>
+            <tr>
+              <td>Que buscar «Ana López» exige ambas palabras.</td>
+              <td>
+                La búsqueda de la lista une cada palabra con OR: basta con que
+                una palabra coincida en una columna. La búsqueda global, en
+                cambio, exige todas las palabras como prefijo.
+              </td>
+              <td>R-CONTACTS-26, R-CONTACTS-27</td>
+            </tr>
+            <tr>
+              <td>Que fusionar y exportar a vCard están en la ficha.</td>
+              <td>
+                Solo aparecen en el panel lateral de la pantalla de
+                <strong>edición</strong> de escritorio; ni la ficha ni el móvil
+                los ofrecen.
+              </td>
+              <td>R-CONTACTS-58</td>
+            </tr>
+            <tr>
+              <td>Que etiquetar en lote siempre añade la etiqueta.</td>
+              <td>
+                Es un interruptor: si todos los seleccionados ya la tienen, la
+                quita de todos.
+              </td>
+              <td>R-CONTACTS-36</td>
+            </tr>
+            <tr>
+              <td>Que la importación CSV es todo o nada, o fila a fila.</td>
+              <td>
+                Va en lotes de 10: un rechazo del backend afecta a una fila,
+                pero una fecha ilegible hace fallar el lote entero, con parte ya
+                guardada.
+              </td>
+              <td>R-CONTACTS-44</td>
+            </tr>
+            <tr>
+              <td>Que el estado «None» deja el estado en nulo.</td>
+              <td>
+                Guarda una cadena vacía; un contacto recién creado, en cambio,
+                nace con estado nulo porque el alta no ofrece el campo.
+              </td>
+              <td>R-CONTACTS-12, R-CONTACTS-13</td>
+            </tr>
+            <tr>
+              <td>Que la demo (FakeRest) se comporta como producción.</td>
+              <td>
+                La fusión en FakeRest no reasigna los deals al ganador: siguen
+                apuntando al contacto borrado.
+              </td>
+              <td>R-CONTACTS-59</td>
+            </tr>
           </tbody>
         </table>
       </div>
@@ -494,6 +587,62 @@
               <td>
                 Crear solo desplaza los deals de la lista cargada (filtrada);
                 arrastrar consulta la etapa sin filtros e incluye archivados.
+              </td>
+            </tr>
+            <tr>
+              <td>
+                <code>first_seen</code> del contacto: alta (R-CONTACTS-04)
+              </td>
+              <td>
+                <code>last_seen</code> del contacto: última actividad
+                (R-CONTACTS-22, R-CONTACTS-23)
+              </td>
+              <td>
+                Ambos se fijan a «ahora» al crear; solo <code>last_seen</code>
+                avanza después, con cada nota. La lista ordena y filtra por
+                <code>last_seen</code> (R-CONTACTS-28, R-CONTACTS-30).
+              </td>
+            </tr>
+            <tr>
+              <td>
+                Avance de <code>last_seen</code> en la base (R-CONTACTS-22)
+              </td>
+              <td>
+                Avance de <code>last_seen</code> en la interfaz (R-CONTACTS-23)
+              </td>
+              <td>
+                El trigger usa la fecha de la nota, solo si es posterior y nunca
+                si era nulo; la interfaz pone la hora actual sin comparar. Un
+                cliente que no sea la interfaz (API, MCP) solo obtiene el
+                comportamiento del trigger.
+              </td>
+            </tr>
+            <tr>
+              <td>Búsqueda de la lista de contactos (R-CONTACTS-26)</td>
+              <td>Búsqueda global (R-CONTACTS-27)</td>
+              <td>
+                La lista usa <code>ilike</code> por subcadena con OR entre
+                palabras; la global usa texto completo, por prefijo, exige todas
+                las palabras e ignora tildes.
+              </td>
+            </tr>
+            <tr>
+              <td>
+                Fusión por la edge function (R-CONTACTS-50, R-CONTACTS-51)
+              </td>
+              <td>Función SQL <code>merge_contacts</code> (R-CONTACTS-54)</td>
+              <td>
+                La interfaz usa la edge function; la función SQL sigue expuesta
+                por RPC y difiere: <code>first_seen</code> más antiguo, avatar y
+                LinkedIn por <code>COALESCE</code>, orden no conservado.
+              </td>
+            </tr>
+            <tr>
+              <td>Contacto perdedor de la fusión (R-CONTACTS-55)</td>
+              <td>Contacto ganador (R-CONTACTS-55)</td>
+              <td>
+                El contacto desde el que se abre el diálogo es el que se borra;
+                el que se elige como destino es el que se conserva.
               </td>
             </tr>
           </tbody>
@@ -625,8 +774,251 @@
                 FakeRest sí se renueva.
               </td>
             </tr>
+            <tr>
+              <td>Fusión de contactos destructiva y poco protegida</td>
+              <td>R-CONTACTS-50, R-CONTACTS-54 (implícita)</td>
+              <td>
+                La edge function borra el contacto si
+                <code>loserId == winnerId</code> (solo la interfaz lo evita), y
+                la función SQL alternativa sigue invocable por RPC con otra
+                semántica.
+              </td>
+            </tr>
+            <tr>
+              <td>Referencias colgantes en deals</td>
+              <td>R-CONTACTS-20 (implícita, 0,65)</td>
+              <td>
+                Borrar un contacto deja su id en <code>contact_ids</code>; la
+                migración no debe asumir integridad referencial.
+              </td>
+            </tr>
+            <tr>
+              <td>Importación CSV sin validación y con lotes</td>
+              <td>
+                R-CONTACTS-43, R-CONTACTS-44, R-CONTACTS-45 (implícita, 0,7)
+              </td>
+              <td>
+                Los valores no se validan y papaparse convierte celdas a número
+                o booleano; un error síncrono tumba un lote de 10 a medio
+                guardar.
+              </td>
+            </tr>
+            <tr>
+              <td>Avatar calculado en la base con red</td>
+              <td>R-CONTACTS-16, R-CONTACTS-17, R-CONTACTS-61</td>
+              <td>
+                El trigger llama a Gravatar y favicons; ante una excepción
+                guarda el texto «ERROR» como <code>src</code>. FakeRest lo
+                calcula en el cliente con otras reglas.
+              </td>
+            </tr>
+            <tr>
+              <td>Exportación vCard frágil</td>
+              <td>R-CONTACTS-47, R-CONTACTS-49 (implícita, 0,6)</td>
+              <td>
+                Una respuesta 404 del avatar se incrusta como foto; un email o
+                teléfono sin tipo hace fallar la exportación.
+              </td>
+            </tr>
+            <tr>
+              <td>Validación solo en el formulario de contacto</td>
+              <td>R-CONTACTS-08, R-CONTACTS-09, R-CONTACTS-13 (0,7)</td>
+              <td>
+                Los tipos Work/Home/Other y el formato de LinkedIn solo los
+                exige el formulario (y la expresión de LinkedIn deja pasar un
+                punto sin escapar); la base y la importación JSON aceptan
+                cualquier cosa.
+              </td>
+            </tr>
+            <tr>
+              <td>FakeRest diverge en contactos</td>
+              <td>R-CONTACTS-59, R-CONTACTS-61 a R-CONTACTS-64</td>
+              <td>
+                Fusión no transaccional y sin reasignar deals, contadores a
+                mano, avatar con <code>src</code> indefinido. Validar contra
+                Supabase.
+              </td>
+            </tr>
           </tbody>
         </table>
+      </div>
+
+      <h2>Quién calcula qué</h2>
+      <p>
+        Cada valor derivado o automático y la capa que lo fija. Si la migración
+        mueve un cálculo de capa (por ejemplo, de la interfaz a un servicio),
+        los clientes que no pasan por esa capa (API, MCP, importación) cambian
+        de comportamiento.
+      </p>
+      <div class="table">
+        <table>
+          <thead>
+            <tr>
+              <th>Valor</th>
+              <th>Capa</th>
+              <th>Detalle</th>
+              <th>Regla</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>Responsable (<code>sales_id</code>) de un contacto nuevo</td>
+              <td>UI + base de datos</td>
+              <td>
+                El formulario lo inicializa con el usuario; si llega nulo, un
+                trigger asigna el vendedor del usuario autenticado.
+              </td>
+              <td>R-CONTACTS-03, R-CONTACTS-15</td>
+            </tr>
+            <tr>
+              <td><code>first_seen</code> y <code>last_seen</code> al crear</td>
+              <td>UI (FakeRest: acceso a datos)</td>
+              <td>
+                Reloj del cliente; en FakeRest solo si no vienen informados. La
+                base no tiene valor por defecto.
+              </td>
+              <td>R-CONTACTS-04, R-CONTACTS-62</td>
+            </tr>
+            <tr>
+              <td><code>last_seen</code> al añadir una nota</td>
+              <td>Base de datos + UI</td>
+              <td>
+                Trigger con la fecha de la nota (si es posterior y no nulo) y,
+                además, la interfaz con la hora actual.
+              </td>
+              <td>R-CONTACTS-22, R-CONTACTS-23</td>
+            </tr>
+            <tr>
+              <td>Estado del contacto al añadir una nota</td>
+              <td>UI</td>
+              <td>La interfaz copia el estado elegido en la nota.</td>
+              <td>R-CONTACTS-23</td>
+            </tr>
+            <tr>
+              <td>Emails en minúsculas</td>
+              <td>Base de datos</td>
+              <td>Trigger antes de insertar o actualizar.</td>
+              <td>R-CONTACTS-14</td>
+            </tr>
+            <tr>
+              <td>Filas de email/teléfono vacías → <code>null</code></td>
+              <td>UI</td>
+              <td>Se descartan antes de guardar; sin filas, se guarda null.</td>
+              <td>R-CONTACTS-05</td>
+            </tr>
+            <tr>
+              <td>Nombre y apellido desde el email</td>
+              <td>UI</td>
+              <td>Solo si ambos están vacíos al salir del campo email.</td>
+              <td>R-CONTACTS-10</td>
+            </tr>
+            <tr>
+              <td>Avatar</td>
+              <td>Base de datos (FakeRest: acceso a datos)</td>
+              <td>
+                Trigger con Gravatar o favicon; FakeRest lo calcula en el
+                cliente y puede guardar <code>src</code> indefinido.
+              </td>
+              <td>R-CONTACTS-16, R-CONTACTS-17, R-CONTACTS-61</td>
+            </tr>
+            <tr>
+              <td><code>company_name</code> del contacto</td>
+              <td>Base de datos (vista) / FakeRest: acceso a datos</td>
+              <td>
+                <code>contacts_summary</code> lo une; FakeRest lo copia al
+                guardar.
+              </td>
+              <td>R-CONTACTS-24, R-CONTACTS-62</td>
+            </tr>
+            <tr>
+              <td><code>nb_tasks</code> del contacto</td>
+              <td>Base de datos (vista) / FakeRest: contadores</td>
+              <td>Solo tareas sin <code>done_date</code>.</td>
+              <td>R-CONTACTS-25, R-TASKS-16, R-CONTACTS-63</td>
+            </tr>
+            <tr>
+              <td><code>nb_deals</code> de la empresa</td>
+              <td>Base de datos (vista)</td>
+              <td>Incluye deals archivados.</td>
+              <td>R-DEALS-32</td>
+            </tr>
+            <tr>
+              <td>Etiquetas al crear un contacto</td>
+              <td>UI</td>
+              <td>Siempre lista vacía, venga lo que venga del formulario.</td>
+              <td>R-CONTACTS-04</td>
+            </tr>
+            <tr>
+              <td>Quitar una etiqueta borrada de los contactos</td>
+              <td>Base de datos</td>
+              <td>Trigger al borrar la etiqueta.</td>
+              <td>R-CONTACTS-37</td>
+            </tr>
+            <tr>
+              <td>Orden de la lista de contactos</td>
+              <td>UI (parámetro de consulta)</td>
+              <td><code>last_seen</code> descendente, 25 por página.</td>
+              <td>R-CONTACTS-28</td>
+            </tr>
+            <tr>
+              <td>Responsable y fechas de los contactos importados</td>
+              <td>UI (importador)</td>
+              <td>
+                El usuario que importa; fechas vacías = instante de inicio de la
+                importación.
+              </td>
+              <td>R-CONTACTS-43</td>
+            </tr>
+            <tr>
+              <td>Campos del contacto fusionado</td>
+              <td>Edge function (FakeRest: UI)</td>
+              <td>
+                Prevalece el ganador salvo nulos; <code>last_seen</code> el más
+                reciente; emails, teléfonos y etiquetas unidos.
+              </td>
+              <td>R-CONTACTS-51, R-CONTACTS-52, R-CONTACTS-59</td>
+            </tr>
+            <tr>
+              <td>Contactos vistos recientemente</td>
+              <td>UI (almacenamiento local)</td>
+              <td>Máximo 5, últimas 24 horas, sin duplicados.</td>
+              <td>R-CONTACTS-65</td>
+            </tr>
+            <tr>
+              <td><code>index</code> de un deal nuevo o arrastrado</td>
+              <td>UI / acceso a datos</td>
+              <td>Entra con 0 y reindexa en el cliente; la base no ordena.</td>
+              <td>R-DEALS-08, R-DEALS-11</td>
+            </tr>
+            <tr>
+              <td><code>archived_at</code> del deal</td>
+              <td>UI</td>
+              <td>Reloj del cliente.</td>
+              <td>R-DEALS-25</td>
+            </tr>
+            <tr>
+              <td>Nuevo vencimiento al posponer una tarea</td>
+              <td>UI</td>
+              <td>Ahora + 1 o + 7 días, guardado como fecha UTC.</td>
+              <td>R-TASKS-13</td>
+            </tr>
+            <tr>
+              <td>Ingresos ponderados del gráfico</td>
+              <td>UI</td>
+              <td>Literales won/lost y pesos fijos por etapa.</td>
+              <td>R-DEALS-20, R-DEALS-21</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="note">
+        <strong>Restricciones en una sola capa.</strong> Solo en el formulario:
+        tipos Work/Home/Other y formato de LinkedIn de un contacto
+        (R-CONTACTS-08, R-CONTACTS-09), empresa e importe de un deal
+        (R-DEALS-37, R-DEALS-39). Solo en la interfaz: que el perdedor y el
+        ganador de una fusión sean distintos (R-CONTACTS-50). La base acepta
+        etapas de deal arbitrarias (R-DEALS-03) y contactos sin empresa
+        (R-CONTACTS-18).
       </div>
 
       <h2>Diagramas · tasks</h2>
@@ -1019,6 +1411,394 @@ sequenceDiagram
         R-DEALS-07, 16, 18 a 24, 32 a 34, 42 a 44, 47, 48, 52, 55, 56, 58, 65,
         68, 69, 71 a 75, 84, 86 y 87. De tasks: R-TASKS-10, 17 y 18.
       </p>
+
+      <h2>Diagramas · contacts</h2>
+
+      <h3>Modelo de clases</h3>
+      <div class="diagram">
+        <pre class="mermaid">
+%% rules: R-CONTACTS-01, R-CONTACTS-02, R-CONTACTS-04, R-CONTACTS-05, R-CONTACTS-08, R-CONTACTS-09, R-CONTACTS-11, R-CONTACTS-12, R-CONTACTS-13, R-CONTACTS-14, R-CONTACTS-15, R-CONTACTS-16, R-CONTACTS-17, R-CONTACTS-18, R-CONTACTS-19, R-CONTACTS-20, R-CONTACTS-21, R-CONTACTS-22, R-CONTACTS-24, R-CONTACTS-25, R-CONTACTS-27, R-CONTACTS-37, R-CONTACTS-42, R-CONTACTS-60, R-CONTACTS-65
+classDiagram
+    class Contact {
+        +id
+        +first_name : obligatorio en el formulario (R-CONTACTS-01)
+        +last_name : obligatorio en el formulario (R-CONTACTS-01)
+        +gender : male, female, nonbinary (R-CONTACTS-11)
+        +title
+        +background
+        +avatar : jsonb con src, calculado por trigger (R-CONTACTS-16)
+        +first_seen : fecha del cliente al crear (R-CONTACTS-04)
+        +last_seen : fecha del cliente al crear (R-CONTACTS-04)
+        +has_newsletter
+        +status : nulo, vacio o noteStatus (R-CONTACTS-12, R-CONTACTS-13)
+        +tags : List~bigint~ sin FK (R-CONTACTS-37)
+        +company_id : nulo permitido (R-CONTACTS-18)
+        +sales_id : obligatorio en el formulario, trigger si falta (R-CONTACTS-02, R-CONTACTS-15)
+        +linkedin_url : http o https y linkedin.com (R-CONTACTS-09)
+        +email_jsonb : List~EmailEntry~ en minusculas (R-CONTACTS-14)
+        +phone_jsonb : List~PhoneEntry~ sin validar formato (R-CONTACTS-08)
+    }
+    class EmailEntry {
+        +email
+        +type : Work, Home, Other solo en la UI (R-CONTACTS-08)
+    }
+    class PhoneEntry {
+        +number
+        +type : Work, Home, Other solo en la UI (R-CONTACTS-08)
+    }
+    class AvatarContacto {
+        +src : Gravatar o favicon o texto ERROR (R-CONTACTS-17)
+        +iniciales : respaldo en la UI (R-CONTACTS-60)
+    }
+    class ContactNote {
+        +id
+        +contact_id
+        +sales_id
+        +date
+        +status
+    }
+    class Task {
+        +contact_id
+        +done_date
+    }
+    class Company {
+        +id
+    }
+    class Sales {
+        +id
+        +disabled
+    }
+    class Tag {
+        +id
+        +name
+        +color : por defecto en importacion f9f9f9 (R-CONTACTS-42)
+    }
+    class Deal {
+        +contact_ids : List~bigint~ sin FK (R-CONTACTS-20)
+    }
+    class ContactsSummary {
+        +company_name
+        +email_fts
+        +phone_fts
+        +nb_tasks : solo tareas sin done_date (R-CONTACTS-25)
+    }
+    class BusquedaGlobal {
+        +fts : nombre peso A, titulo, background, emails, telefonos (R-CONTACTS-27)
+    }
+    class ContactosRecientes {
+        +maximo : 5 contactos de las ultimas 24 horas (R-CONTACTS-65)
+    }
+    Company "0..1" --&gt; "0..*" Contact : tiene, borrado en cascada (R-CONTACTS-18)
+    Sales "1" --&gt; "0..*" Contact : responsable (R-CONTACTS-02, R-CONTACTS-15)
+    Contact "1" --&gt; "0..*" ContactNote : tiene, borrado en cascada (R-CONTACTS-19)
+    Contact "1" --&gt; "0..*" Task : tiene, borrado en cascada (R-CONTACTS-19)
+    Contact "1" *-- "0..*" EmailEntry : email_jsonb (R-CONTACTS-08)
+    Contact "1" *-- "0..*" PhoneEntry : phone_jsonb (R-CONTACTS-08)
+    Contact "1" *-- "0..1" AvatarContacto : avatar (R-CONTACTS-16, R-CONTACTS-60)
+    Contact ..&gt; Tag : tags sin FK, el trigger quita la etiqueta borrada (R-CONTACTS-37)
+    Deal ..&gt; Contact : contact_ids sin integridad, borrar no limpia (R-CONTACTS-20)
+    ContactNote ..&gt; Contact : al insertar adelanta last_seen si es posterior (R-CONTACTS-22)
+    ContactsSummary ..&gt; Contact : lectura de lista y ficha, la escritura va a contacts (R-CONTACTS-24)
+    ContactsSummary ..&gt; Task : cuenta tareas pendientes (R-CONTACTS-25)
+    BusquedaGlobal ..&gt; Contact : indexa (R-CONTACTS-27)
+    ContactosRecientes ..&gt; Contact : recuerda las fichas abiertas (R-CONTACTS-65)
+    note for Contact "Triggers BEFORE: minusculas en emails (R-CONTACTS-14), luego avatar (R-CONTACTS-16). RLS using true para todo usuario autenticado (R-CONTACTS-21)"
+    note for Contact "El formulario de alta no ofrece status, nace nulo (R-CONTACTS-13). Filas de email y telefono nulas se descartan antes de guardar (R-CONTACTS-05)"
+  </pre>
+      </div>
+
+      <h3>Estados de un contacto</h3>
+      <div class="diagram">
+        <pre class="mermaid">
+%% rules: R-CONTACTS-12, R-CONTACTS-13, R-CONTACTS-19, R-CONTACTS-23, R-CONTACTS-45, R-CONTACTS-50, R-CONTACTS-58
+stateDiagram-v2
+    [*] --&gt; SinEstado : R-CONTACTS-13
+    SinEstado --&gt; ConEstado : R-CONTACTS-12
+    SinEstado --&gt; ConEstado : R-CONTACTS-23
+    SinEstado --&gt; Vacio : R-CONTACTS-12
+    ConEstado --&gt; ConEstado : R-CONTACTS-12
+    ConEstado --&gt; ConEstado : R-CONTACTS-23
+    ConEstado --&gt; Vacio : R-CONTACTS-12
+    Vacio --&gt; ConEstado : R-CONTACTS-12
+    Vacio --&gt; ConEstado : R-CONTACTS-23
+    SinEstado --&gt; [*] : R-CONTACTS-19
+    ConEstado --&gt; [*] : R-CONTACTS-19
+    Vacio --&gt; [*] : R-CONTACTS-19
+    ConEstado --&gt; [*] : R-CONTACTS-50
+    state ConEstado {
+        cold
+        warm
+        hot
+        in_contract
+    }
+    note right of SinEstado
+        status nulo: el formulario de alta no ofrece el campo (R-CONTACTS-13)
+        Se fija desde el panel lateral (R-CONTACTS-12) o al anadir una nota con estado (R-CONTACTS-23)
+    end note
+    note right of ConEstado
+        Valores por defecto de noteStatuses: cold, warm, hot, in-contract (R-CONTACTS-12)
+        Cambiar desde el panel lateral guarda de inmediato y no hace nada si el valor es igual (R-CONTACTS-12)
+        Una importacion CSV puede crear el contacto con cualquier valor, no se valida (R-CONTACTS-45)
+    end note
+    note right of Vacio
+        Opcion None: guarda cadena vacia, distinta de nulo (R-CONTACTS-12)
+        Elegir None en un contacto sin estado tambien dispara la actualizacion (R-CONTACTS-12)
+    end note
+    note left of ConEstado
+        Borrar un contacto es posible desde el panel de edicion de escritorio o la hoja movil (R-CONTACTS-58)
+        La fusion borra el contacto perdedor (R-CONTACTS-50)
+    end note
+  </pre>
+      </div>
+
+      <h3>Crear un contacto</h3>
+      <div class="diagram">
+        <pre class="mermaid">
+%% rules: R-CONTACTS-01, R-CONTACTS-02, R-CONTACTS-03, R-CONTACTS-04, R-CONTACTS-05, R-CONTACTS-07, R-CONTACTS-08, R-CONTACTS-09, R-CONTACTS-10, R-CONTACTS-13, R-CONTACTS-14, R-CONTACTS-15, R-CONTACTS-16, R-CONTACTS-17, R-CONTACTS-21, R-CONTACTS-61, R-CONTACTS-62
+sequenceDiagram
+    actor U as Usuario
+    participant UI as ContactCreate / ContactCreateSheet / ContactInputs
+    participant DP as Data provider
+    participant DB as Supabase (contacts)
+    U-&gt;&gt;UI: Abre el alta de contacto
+    UI-&gt;&gt;UI: Valores iniciales, responsable el usuario, una fila de email y una de telefono con tipo Work, genero male (R-CONTACTS-03)
+    Note over UI: El formulario no ofrece el campo estado (R-CONTACTS-13)
+    U-&gt;&gt;UI: Escribe un email y sale del campo
+    UI-&gt;&gt;UI: Si nombre y apellido estan vacios los deduce de la parte local del email (R-CONTACTS-10)
+    U-&gt;&gt;UI: Completa y envia el formulario
+    UI-&gt;&gt;UI: Valida nombre y apellido obligatorios (R-CONTACTS-01) y responsable obligatorio (R-CONTACTS-02)
+    UI-&gt;&gt;UI: Valida formato de email (R-CONTACTS-07), linkedin_url (R-CONTACTS-09) y tipo Work, Home u Other (R-CONTACTS-08)
+    UI-&gt;&gt;UI: Descarta filas de email y telefono nulas, si no queda ninguna guarda null (R-CONTACTS-05)
+    UI-&gt;&gt;UI: first_seen y last_seen con la hora actual del cliente y tags vacias (R-CONTACTS-04)
+    UI-&gt;&gt;DP: create contacts
+    DP-&gt;&gt;DB: INSERT contacts (RLS using true) (R-CONTACTS-21)
+    opt Sin sales_id
+        DB-&gt;&gt;DB: set_sales_id_default asigna el vendedor del usuario autenticado (R-CONTACTS-15)
+    end
+    DB-&gt;&gt;DB: Trigger 10 pasa a minusculas los emails (R-CONTACTS-14)
+    DB-&gt;&gt;DB: Trigger 20 calcula el avatar si no hay y hay emails, Gravatar o favicon (R-CONTACTS-16, R-CONTACTS-17)
+    DB--&gt;&gt;DP: contacto creado
+    DP--&gt;&gt;UI: registro creado
+    UI--&gt;&gt;U: Muestra el contacto
+    Note over DP: En FakeRest el cliente fija las fechas si faltan y copia company_name (R-CONTACTS-62) y calcula el avatar (R-CONTACTS-61)
+  </pre>
+      </div>
+
+      <h3>Listar, filtrar y buscar</h3>
+      <div class="diagram">
+        <pre class="mermaid">
+%% rules: R-CONTACTS-24, R-CONTACTS-25, R-CONTACTS-26, R-CONTACTS-27, R-CONTACTS-28, R-CONTACTS-29, R-CONTACTS-30, R-CONTACTS-31, R-CONTACTS-32, R-CONTACTS-33, R-CONTACTS-34
+sequenceDiagram
+    actor U as Usuario
+    participant UI as ContactList / ContactListFilter
+    participant DP as Data provider
+    participant DB as Supabase (contacts_summary)
+    U-&gt;&gt;UI: Abre la lista de contactos
+    UI-&gt;&gt;DP: getList contacts, 25 por pagina, orden last_seen descendente (R-CONTACTS-28)
+    Note over UI: En escritorio ordena por first_name, last_name o last_seen (R-CONTACTS-29)
+    DP-&gt;&gt;DB: SELECT contacts_summary con company_name, email_fts, phone_fts y nb_tasks (R-CONTACTS-24, R-CONTACTS-25)
+    DB--&gt;&gt;UI: pagina de contactos
+    opt Filtros de la lista
+        U-&gt;&gt;UI: Ultima actividad en cinco tramos (R-CONTACTS-30)
+        U-&gt;&gt;UI: Estado, etiqueta (10 primeras), con tareas pendientes y responsable (R-CONTACTS-31, R-CONTACTS-32)
+    end
+    opt Busqueda por texto q solo en escritorio (R-CONTACTS-33)
+        U-&gt;&gt;UI: Escribe el texto
+        UI-&gt;&gt;DP: getList con q
+        DP-&gt;&gt;DB: ilike en nombre, apellido, empresa, titulo, email, telefono y background con OR por palabra (R-CONTACTS-26)
+    end
+    alt Sin contactos y sin filtros
+        UI--&gt;&gt;U: Pantalla vacia con invitacion a crear o importar (R-CONTACTS-34)
+    else Sin resultados con filtros
+        UI--&gt;&gt;U: Mensaje de lista vacia (R-CONTACTS-34)
+    else Hay resultados
+        UI--&gt;&gt;U: Filas de contactos
+    end
+    Note over DP: La busqueda global usa el indice de texto completo con prefijos y maximo 200 resultados (R-CONTACTS-27)
+  </pre>
+      </div>
+
+      <h3>Añadir una nota a un contacto</h3>
+      <div class="diagram">
+        <pre class="mermaid">
+%% rules: R-CONTACTS-12, R-CONTACTS-19, R-CONTACTS-21, R-CONTACTS-22, R-CONTACTS-23, R-CONTACTS-68
+sequenceDiagram
+    actor U as Usuario
+    participant UI as ContactShow / NoteCreate / NoteCreateSheet
+    participant DP as Data provider
+    participant DB as Supabase (contact_notes, contacts)
+    U-&gt;&gt;UI: Abre la ficha del contacto
+    Note over UI: Sin notas, escritorio muestra el formulario y movil un boton que abre la hoja (R-CONTACTS-68)
+    U-&gt;&gt;UI: Escribe la nota, elige un estado y envia
+    UI-&gt;&gt;DP: create contact_notes
+    DP-&gt;&gt;DB: INSERT contact_notes (RLS para usuarios autenticados) (R-CONTACTS-21)
+    DB-&gt;&gt;DB: Trigger AFTER INSERT adelanta contacts.last_seen a la fecha de la nota si es posterior (R-CONTACTS-22)
+    Note over DB: Si last_seen del contacto es nulo la comparacion da nulo y no se actualiza, una actualizacion de la nota no dispara el trigger (R-CONTACTS-22)
+    DB--&gt;&gt;DP: nota creada
+    DP--&gt;&gt;UI: nota creada
+    UI-&gt;&gt;DP: update contacts con last_seen igual a la fecha actual y status igual al elegido (R-CONTACTS-23)
+    DP-&gt;&gt;DB: UPDATE contacts sin comparar con el last_seen anterior (R-CONTACTS-23)
+    DB--&gt;&gt;UI: contacto actualizado
+    UI--&gt;&gt;U: Notas por fecha descendente de 25 en 25 (R-CONTACTS-68)
+    Note over DB: Si se borra el contacto se borran en cascada sus notas (R-CONTACTS-19)
+    Note over UI: El estado se puede cambiar tambien desde el panel lateral, de inmediato y en modo optimista (R-CONTACTS-12)
+  </pre>
+      </div>
+
+      <h3>Etiquetar en lote</h3>
+      <div class="diagram">
+        <pre class="mermaid">
+%% rules: R-CONTACTS-35, R-CONTACTS-36, R-CONTACTS-37, R-CONTACTS-38
+sequenceDiagram
+    actor U as Usuario
+    participant UI as ContactList / BulkTagButton
+    participant DP as Data provider
+    participant DB as Supabase (contacts, tags)
+    U-&gt;&gt;UI: Selecciona contactos en la lista de escritorio (R-CONTACTS-35)
+    Note over UI: El boton de etiquetar solo aparece con al menos un contacto seleccionado (R-CONTACTS-35)
+    U-&gt;&gt;UI: Elige una etiqueta o crea una nueva en el dialogo
+    opt Etiqueta nueva
+        UI-&gt;&gt;DP: create tags
+        DP-&gt;&gt;DB: INSERT tags, se aplica a toda la seleccion (R-CONTACTS-36)
+    end
+    UI-&gt;&gt;UI: Si algun contacto no tiene la etiqueta la anade solo a los que no la tienen, si todos la tienen la quita de todos (R-CONTACTS-36)
+    UI-&gt;&gt;DP: update contacts de cada contacto afectado
+    DP-&gt;&gt;DB: UPDATE contacts.tags
+    alt Todas las actualizaciones tienen exito
+        DB--&gt;&gt;UI: ok
+        UI--&gt;&gt;U: Notifica el recuento, cierra el dialogo y vacia la seleccion (R-CONTACTS-36)
+    else Alguna falla
+        DB--&gt;&gt;UI: error
+        UI--&gt;&gt;U: Muestra un error y conserva la seleccion, lo ya hecho no se revierte (R-CONTACTS-36)
+    end
+    Note over UI: En la ficha el selector ofrece solo las etiquetas que el contacto aun no tiene, quitar una solo la desvincula (R-CONTACTS-38)
+    Note over DB: Al borrar una etiqueta el trigger la quita del array tags de todos los contactos (R-CONTACTS-37)
+  </pre>
+      </div>
+
+      <h3>Importar contactos desde CSV</h3>
+      <div class="diagram">
+        <pre class="mermaid">
+%% rules: R-CONTACTS-08, R-CONTACTS-14, R-CONTACTS-16, R-CONTACTS-40, R-CONTACTS-41, R-CONTACTS-42, R-CONTACTS-43, R-CONTACTS-44, R-CONTACTS-45
+sequenceDiagram
+    actor U as Usuario
+    participant UI as DataImportButton / useContactImport
+    participant DP as Data provider
+    participant DB as Supabase (contacts, companies, tags)
+    U-&gt;&gt;UI: Sube un CSV de contactos
+    Note over UI: papaparse aplica dynamicTyping salvo en las columnas de telefono (R-CONTACTS-45)
+    UI-&gt;&gt;UI: Fija el instante de importacion para first_seen y last_seen vacios (R-CONTACTS-43)
+    loop Cada lote de 10 filas (R-CONTACTS-44)
+        UI-&gt;&gt;DP: resuelve empresas por nombre recortado con cache compartida (R-CONTACTS-41)
+        DP-&gt;&gt;DB: SELECT companies y create de las desconocidas una sola vez
+        UI-&gt;&gt;DP: resuelve etiquetas separadas por comas, ignora vacias (R-CONTACTS-42)
+        DP-&gt;&gt;DB: create tags inexistentes con color f9f9f9
+        loop Cada fila del lote
+            UI-&gt;&gt;UI: email_jsonb y phone_jsonb desde email_work, home, other y phone_work, home, other, sin columnas vacias (R-CONTACTS-40)
+            UI-&gt;&gt;UI: Responsable el usuario que importa, la columna avatar se ignora (R-CONTACTS-43)
+            UI-&gt;&gt;UI: No valida genero, estado, newsletter, linkedin ni email (R-CONTACTS-45)
+            UI-&gt;&gt;DP: create contacts
+            DP-&gt;&gt;DB: INSERT contacts
+            DB-&gt;&gt;DB: Minusculas en emails y avatar automatico (R-CONTACTS-14, R-CONTACTS-16)
+            alt El backend rechaza la fila
+                DB--&gt;&gt;UI: error registrado en consola, las demas filas siguen (R-CONTACTS-44)
+            else Correcta
+                DB--&gt;&gt;UI: contacto creado, cuenta como importado
+            end
+        end
+    end
+    Note over UI: Un error sincrono (fecha no interpretable o celda numerica en company o tags) o un fallo al resolver empresas o etiquetas cuenta todo el lote como error (R-CONTACTS-44, R-CONTACTS-43)
+    Note over UI: El tipo de email y telefono viene fijado por la columna, la BD no lo restringe (R-CONTACTS-08)
+  </pre>
+      </div>
+
+      <h3>Exportar a CSV</h3>
+      <div class="diagram">
+        <pre class="mermaid">
+%% rules: R-CONTACTS-24, R-CONTACTS-35, R-CONTACTS-39
+sequenceDiagram
+    actor U as Usuario
+    participant UI as ContactList / ExportButton
+    participant DP as Data provider
+    participant DB as Supabase (contacts_summary)
+    U-&gt;&gt;UI: Pulsa exportar, con o sin contactos seleccionados (R-CONTACTS-35)
+    UI-&gt;&gt;DP: getList contacts
+    DP-&gt;&gt;DB: SELECT contacts_summary (R-CONTACTS-24)
+    DB--&gt;&gt;UI: contactos
+    UI-&gt;&gt;UI: Agrega company, sales y tags separadas por coma y espacio (R-CONTACTS-39)
+    UI-&gt;&gt;UI: Agrega email_work, home, other y phone_work, home, other con el primero de cada tipo (R-CONTACTS-39)
+    UI-&gt;&gt;UI: Serializa email_jsonb y phone_jsonb como texto JSON y elimina email_fts y phone_fts (R-CONTACTS-39)
+    UI--&gt;&gt;U: Descarga el archivo contacts (R-CONTACTS-39)
+  </pre>
+      </div>
+
+      <h3>Exportar a vCard</h3>
+      <div class="diagram">
+        <pre class="mermaid">
+%% rules: R-CONTACTS-46, R-CONTACTS-47, R-CONTACTS-48, R-CONTACTS-49, R-CONTACTS-58
+sequenceDiagram
+    actor U as Usuario
+    participant UI as ContactAside / ExportVCardButton
+    participant IMG as Servidor de la imagen de avatar
+    U-&gt;&gt;UI: Pulsa exportar a vCard en el panel de edicion de escritorio (R-CONTACTS-58)
+    UI-&gt;&gt;UI: Construye la tarjeta 3.0 con N, FN, TITLE, ORG, EMAIL, TEL, URL y NOTE con CRLF (R-CONTACTS-46)
+    Note over UI: Si un email o telefono no tiene tipo la exportacion falla (R-CONTACTS-49)
+    opt El contacto tiene avatar.src
+        UI-&gt;&gt;IMG: fetch de la imagen
+        alt Error de red o CORS
+            IMG--&gt;&gt;UI: excepcion, se omite la foto (R-CONTACTS-47)
+        else Respuesta HTTP, incluso de error
+            IMG--&gt;&gt;UI: cuerpo y tipo MIME, no se comprueba response.ok (R-CONTACTS-47)
+            UI-&gt;&gt;UI: PHOTO en base64 plegada a 75 caracteres, PNG si no hay tipo (R-CONTACTS-47)
+        end
+    end
+    UI--&gt;&gt;U: Descarga first_name_last_name.vcf con tipo text/vcard (R-CONTACTS-48)
+  </pre>
+      </div>
+
+      <h3>Fusionar contactos</h3>
+      <div class="diagram">
+        <pre class="mermaid">
+%% rules: R-CONTACTS-20, R-CONTACTS-50, R-CONTACTS-51, R-CONTACTS-52, R-CONTACTS-53, R-CONTACTS-54, R-CONTACTS-55, R-CONTACTS-56, R-CONTACTS-57, R-CONTACTS-58, R-CONTACTS-59
+sequenceDiagram
+    actor U as Usuario
+    participant UI as ContactAside / ContactMergeButton
+    participant DP as Data provider
+    participant EF as Edge function merge_contacts
+    participant DB as Supabase (contacts, tasks, contact_notes, deals)
+    U-&gt;&gt;UI: Abre el dialogo de fusion desde el panel de edicion de escritorio (R-CONTACTS-58)
+    UI-&gt;&gt;DP: getList contacts con el mismo nombre y apellido, hasta 10, sin el propio contacto (R-CONTACTS-55)
+    DP--&gt;&gt;UI: candidato sugerido y preseleccionado
+    Note over UI: El contacto actual es el perdedor y el destino es el ganador (R-CONTACTS-55)
+    UI--&gt;&gt;U: Boton deshabilitado hasta elegir destino, aviso de operacion irreversible y lista de lo que se reasigna (R-CONTACTS-56)
+    U-&gt;&gt;UI: Confirma la fusion
+    UI-&gt;&gt;DP: mergeContacts(loserId, winnerId)
+    DP-&gt;&gt;EF: POST merge_contacts
+    EF-&gt;&gt;EF: Exige usuario autenticado, 405 si no es POST, 400 si falta un id (R-CONTACTS-53)
+    EF-&gt;&gt;DB: BEGIN con rol authenticated, se aplica RLS (R-CONTACTS-50, R-CONTACTS-53)
+    EF-&gt;&gt;DB: UPDATE tasks y contact_notes del perdedor hacia el ganador (R-CONTACTS-50)
+    EF-&gt;&gt;DB: UPDATE deals.contact_ids sustituye el id sin duplicados (R-CONTACTS-50)
+    EF-&gt;&gt;EF: Campos escalares con prioridad al ganador, last_seen el mas reciente (R-CONTACTS-51)
+    EF-&gt;&gt;EF: Une emails, telefonos y etiquetas sin duplicados (R-CONTACTS-52)
+    EF-&gt;&gt;DB: UPDATE del ganador con los datos fusionados
+    EF-&gt;&gt;DB: DELETE del perdedor
+    alt Algo falla
+        DB--&gt;&gt;EF: error, ROLLBACK de todo
+        EF--&gt;&gt;DP: 500 con el mensaje
+        DP--&gt;&gt;UI: Failed to merge contacts
+        UI--&gt;&gt;U: Notifica el error y permanece en el dialogo (R-CONTACTS-57)
+    else Correcto
+        EF-&gt;&gt;DB: COMMIT
+        EF--&gt;&gt;DP: ok
+        DP--&gt;&gt;UI: fusion completada
+        UI--&gt;&gt;U: Notifica exito y redirige a la ficha del ganador (R-CONTACTS-57)
+    end
+    Note over EF: No impide loserId igual a winnerId, en ese caso borra el contacto, solo la UI lo evita (R-CONTACTS-50)
+    Note over DB: Borrar un contacto sin fusionar no limpia deals.contact_ids (R-CONTACTS-20)
+    Note over DP: La funcion SQL merge_contacts no la usa la UI pero sigue invocable por RPC (R-CONTACTS-54)
+    Note over DP: En FakeRest la fusion no es transaccional y no reasigna los negocios (R-CONTACTS-59)
+  </pre>
+      </div>
     </main>
     <script type="module">
       import mermaid from "https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs";

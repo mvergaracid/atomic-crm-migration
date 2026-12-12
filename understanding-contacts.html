@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Comprensión antes y después · contacts</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="site">
+  <nav>
+    <a class="brand" href="index.html">Atomic CRM · onboarding</a>
+    <a href="index.html">Resumen</a>
+    <a href="glossary.html">Glosario</a>
+    <a href="review.html">Revisión</a>
+    <a href="understanding-tasks.html">Comprensión · tasks</a>
+    <a href="understanding-deals.html">Comprensión · deals</a>
+    <a href="understanding-contacts.html" aria-current="page">Comprensión · contacts</a>
+  </nav>
+</header>
+<main>
+  <h1>Comprensión antes y después · contacts</h1>
+  <p class="lede">Cuestionario inicial (sin mirar nada) frente al cuestionario final de contacts, respondido con el resumen, el glosario, los UML y las reglas abiertos, sin leer el código. Corregido contra las reglas verificadas.</p>
+
+  <div class="cards">
+    <div class="card"><div class="figure">3 · 5 · 1</div><p>correctas · parciales · incorrectas, más 1 sin respuesta (deals: 5 · 4 · 1; tasks: 3 · 5 · 2)</p></div>
+    <div class="card"><div class="figure">3 / 9</div><p>respuestas «bastante seguro» del todo correctas (deals: 5 / 9; tasks: 3 / 9)</p></div>
+    <div class="card"><div class="figure">2 → 1</div><p>preguntas equivalentes sin respuesta: dos antes, una después</p></div>
+  </div>
+
+  <h2>Preguntas equivalentes</h2>
+  <div class="table"><table>
+    <thead><tr><th class="num">Inicial</th><th class="num">Final</th><th>Qué cambió</th><th>Resultado</th></tr></thead>
+    <tbody>
+<tr><td class="num">4</td><td class="num">3</td><td>Antes: «solo un rol superior, como supervisor» (bastante seguro) → incorrecta. Después: no hay roles en los datos → correcta. Ya lo había aprendido en deals.</td><td>mejora</td></tr>
+<tr><td class="num">7</td><td class="num">4</td><td>Antes: sin respuesta. Después: los cuatro valores y el cambio desde el panel lateral, pero no que vienen de la configuración, que un contacto nace sin estado ni que una nota con estado lo cambia. Primera vez que esta pregunta se puede calificar.</td><td>mejora parcial</td></tr>
+<tr><td class="num">1</td><td class="num">1</td><td>Antes: sin respuesta. Después: empresa opcional, correcto; el resto son atributos, no relaciones.</td><td>mejora parcial</td></tr>
+<tr><td class="num">3</td><td class="num">2</td><td>Antes: «se deben eliminar también» (supongo). Después: la cascada empresa → contactos → tareas y notas, pero no lo que pasa con los deals. Posible sesgo: repite una frase de Claude.</td><td>mejora parcial</td></tr>
+<tr><td class="num">9</td><td class="num">5</td><td>Antes: cómo debería ser (validar y cerrar el flujo). Después: «no se valida», que confunde la falta de validación de valores con la resolución de empresas. En deals había respondido bien la empresa.</td><td>sin mejora</td></tr>
+<tr><td class="num">10</td><td class="num">6</td><td>Antes: respuesta normativa («el backend debería calcular»). Después: sin respuesta, aunque el resumen ya trae la tabla «Quién calcula qué».</td><td>sin mejora</td></tr>
+    </tbody>
+  </table></div>
+
+  <h2>Cuestionario final, corregido</h2>
+  <div class="table"><table>
+    <thead><tr><th class="num">#</th><th>Respuesta</th><th>Seguridad</th><th>Nota</th><th>Corrección</th></tr></thead>
+    <tbody>
+<tr><td class="num">1</td><td>con empresa es opcional, n estado (cold, warm, hot, in-contract) y dos fechas: first_seen (alta) y last_seen (última actividad, que hacen avanzar las notas)</td><td>bastante seguro</td><td class="warning">parcial</td><td>Empresa opcional: correcto (company_id admite null). El resto describe atributos del contacto (estado, fechas), no relaciones. Faltó: el responsable (sales_id) es obligatorio en el formulario y, si llega nulo, la base asigna el vendedor del usuario; tareas y notas cuelgan del contacto con clave foránea y se borran en cascada; los deals lo referencian en el arreglo contact_ids, sin clave foránea; las etiquetas son un arreglo de ids en tags. <code>R-CONTACTS-18, R-CONTACTS-19, R-CONTACTS-20, R-CONTACTS-02</code></td></tr>
+<tr><td class="num">2</td><td>Borrar una empresa borra todos sus contactos, y con ellos sus tareas y notas.</td><td>bastante seguro</td><td class="warning">parcial</td><td>Empresa → contactos → tareas y notas en cascada: correcto. Faltó la tercera parte de la pregunta, los deals: borrar un contacto no lo quita de contact_ids (no hay clave foránea ni trigger), así que el deal queda apuntando a un contacto inexistente. Sesgo: la respuesta repite literalmente una frase que Claude escribió en la conversación antes del cuestionario. <code>R-CONTACTS-18, R-CONTACTS-19, R-CONTACTS-20</code></td></tr>
+<tr><td class="num">3</td><td>Cualquier usuario autenticado puede leer, crear, modificar y eliminar cualquier contacto, deal, nota de deal o tarea: las políticas RLS no restringen por responsable ni por rol.</td><td>bastante seguro</td><td class="ok">correcta</td><td>Correcto. Faltó de nuevo lo que cambia con el administrador: solo el filtro de responsable de la lista, que a un administrador le ofrece hasta 10 vendedores además de «Yo». <code>R-CONTACTS-21, R-CONTACTS-32</code></td></tr>
+<tr><td class="num">4</td><td>cold, warm,hot,in_contract, cambia desde el panel lateral, una importaciòn lo crea en caso no exista y puede tomar cualquier valor, no lo valida,lo vi desde el schema uml</td><td>bastante seguro</td><td class="warning">parcial</td><td>Valores, cambio desde el panel lateral e importación sin validar: correcto. Faltó: los valores son los noteStatuses de la configuración (editables en Ajustes, con esos cuatro por defecto) más «None», que guarda una cadena vacía; un contacto creado a mano nace sin estado (null); y la forma más habitual de cambiarlo es añadir una nota con estado, que copia ese estado al contacto. El valor es in-contract, con guion. <code>R-CONTACTS-12, R-CONTACTS-13, R-CONTACTS-23</code></td></tr>
+<tr><td class="num">5</td><td>no se valida,lo vi desde el uml</td><td>bastante seguro</td><td class="error">incorrecta</td><td>La empresa inexistente sí se trata: se busca por nombre recortado y, si no existe, se crea (una sola vez aunque se repita en el archivo). Una fecha no interpretable lanza un error al construir la fila y hace fallar todo su lote de 10 filas: las anteriores del lote pueden quedar guardadas y las siguientes no se crean. «No se valida» es cierto para los valores del contacto (R-CONTACTS-45), no para estas dos situaciones. En deals esta misma pregunta ya tenía la empresa bien. <code>R-CONTACTS-41, R-CONTACTS-44</code></td></tr>
+<tr><td class="num">6</td><td><em>(sin respuesta)</em></td><td>no sé</td><td class="error">sin respuesta</td><td>Base de datos: sales_id si falta, email en minúsculas, avatar (Gravatar o favicon), last_seen al insertar una nota (solo si es posterior) y, en la vista contacts_summary, company_name y nb_tasks (tareas sin done_date). Frontend: first_seen y last_seen al crear, tags vacío, last_seen y estado al añadir una nota. Estaba en la sección «Quién calcula qué» del resumen. <code>R-CONTACTS-15, R-CONTACTS-14, R-CONTACTS-16, R-CONTACTS-22, R-CONTACTS-23, R-CONTACTS-24, R-CONTACTS-25</code></td></tr>
+<tr><td class="num">7</td><td>ambos tienen el mismo valor al crear el contacto y last_seen cambia cuando se crea una nueva nota, lo vi en las reglas</td><td>bastante seguro</td><td class="ok">correcta</td><td>Correcto. Matiz: lo adelantan dos mecanismos al añadir una nota. El cliente lo pone a la hora actual y el trigger lo lleva a la fecha de la nota solo si es posterior (y nada si last_seen es null). La fusión también lo cambia, quedándose con el más reciente. Es el orden por defecto de la lista. <code>R-CONTACTS-04, R-CONTACTS-22, R-CONTACTS-23, R-CONTACTS-28</code></td></tr>
+<tr><td class="num">8</td><td>Fusionar dos contactos es irreversible: en una transacción, las tareas, notas y deals del perdedor pasan al ganador, los datos del ganador prevalecen salvo que sean nulos y el perdedor se borra., desde las reglas</td><td>bastante seguro</td><td class="warning">parcial</td><td>Transacción, reasignación, prevalencia del ganador y borrado: correcto. Faltó lo que más confunde: en el diálogo, el contacto que estás viendo es el perdedor, el que se borra, y el elegido es el que se conserva. Tampoco mencionó que emails, teléfonos y etiquetas se unen sin duplicados ni que last_seen toma el más reciente. <code>R-CONTACTS-50, R-CONTACTS-51, R-CONTACTS-52, R-CONTACTS-55</code></td></tr>
+<tr><td class="num">9</td><td>La búsqueda de la lista une cada palabra con OR: basta con que una palabra coincida en una columna. La búsqueda global, en cambio, exige todas las palabras como prefijo, lo vi en las notas</td><td>bastante seguro</td><td class="ok">correcta</td><td>Correcto. Concretando: la lista compara por subcadena en nombre, apellido, empresa, título, email, teléfono y background, así que «Ana López» trae también a todas las «Mariana» y a cualquier López. La global ignora tildes y ordena por relevancia. <code>R-CONTACTS-26, R-CONTACTS-27</code></td></tr>
+<tr><td class="num">10</td><td>Es un interruptor: si todos los seleccionados ya la tienen, la quita de todos., lo vi en las reglas</td><td>bastante seguro</td><td class="warning">parcial</td><td>La segunda mitad, correcta. Faltó la primera: si solo algunos la tienen, se añade a los que no la tienen y no se quita a nadie. <code>R-CONTACTS-36</code></td></tr>
+    </tbody>
+  </table></div>
+
+  <h2>Lectura</h2>
+  <ul>
+    <li><strong>Quién calcula qué, tercera vez:</strong> la pregunta 6 falló en tasks, en deals y ahora queda sin respuesta, aunque esta vez el resumen trae la tabla pensada para ella. Es la séptima de diez secciones del resumen, después de Sorpresas, Reglas confundibles y Zonas de riesgo, y no se respondió consultándola: el problema ya no es el contenido sino dónde está. Conviene subirla junto a Sorpresas o enlazarla desde la pregunta.</li>
+    <li><strong>«No se valida» como respuesta comodín:</strong> en la 4 y la 5 «no lo valida» es cierto para los valores del contacto, pero no responde qué pasa con una empresa que no existe (se crea) ni con una fecha ilegible (falla el lote de 10). Es el par confundible de este módulo: no validar no es lo mismo que no procesar.</li>
+    <li><strong>Media respuesta, otra vez:</strong> cuatro de las cinco parciales contestan solo una parte de una pregunta compuesta: los deals al borrar (2), el caso «solo algunos» al etiquetar (10), quién es el perdedor en el diálogo de fusión (8) y de dónde salen los estados (4). Pasó lo mismo en deals.</li>
+    <li><strong>Las reglas sirven como documentación:</strong> las tres correctas sin sesgo (3, 7 y 9) y la parcial 8 se respondieron consultando reglas o notas, y la 9 recoge un ajuste de la verificación (OR por palabra). La consulta de los UML, en cambio, llevó a «no se valida» en la 4 y la 5.</li>
+    <li><strong>Calibración:</strong> empeoró. De 9 respuestas «bastante seguro», 3 fueron del todo correctas (5 / 9 en deals). Respondió con seguridad las partes que encontró, sin notar las que faltaban.</li>
+    <li><strong>Sesgo:</strong> antes del cuestionario, Claude (en el rol de constructor) comentó tres hallazgos del onboarding. La respuesta 2 repite uno de ellos literalmente, así que su mejora no cuenta como evidencia del resumen.</li>
+  </ul>
+</main>
+</body>
+</html>
