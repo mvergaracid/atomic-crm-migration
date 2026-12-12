@@ -965,15 +965,22 @@
     {
       "id": "R-DEALS-52",
       "module": "deals",
-      "statement": "Al fusionar dos contactos, en los deals que contenían al contacto perdedor este se sustituye por el ganador sin duplicados.",
+      "statement": "Al fusionar dos contactos desde la app (Edge Function merge_contacts), en los deals que contenían al contacto perdedor este NO se elimina de contact_ids: el ganador se añade al final, y si el deal ya contenía al ganador queda duplicado (p. ej. [loser, other] -> [loser, other, winner]; [winner, loser] -> [winner, loser, winner]). La función SQL merge_contacts, en cambio, sí sustituye al perdedor por el ganador sin duplicados.",
       "kind": "explicit",
       "evidence": [
+        "supabase/functions/merge_contacts/index.ts:122-139",
         "supabase/schemas/02_functions.sql:346-361",
         "src/components/atomic-crm/providers/commons/mergeContacts.ts:73-95"
       ],
       "confidence": 0.95,
       "source": "db",
-      "verification": "confirmed"
+      "verification": "adjusted",
+      "reason": "Paridad elegida por el usuario (opción a): la regla describe lo que hace hoy el original. Los tests de reglas (rule-tests/db/deals.db.spec.ts) lo fijan en las dos variantes.",
+      "defect": {
+        "is_defect": true,
+        "where": "supabase/functions/merge_contacts/index.ts:132",
+        "summary": "Defecto real del original: node-postgres devuelve los elementos bigint[] de contact_ids como texto, así que `id !== loserId` nunca coincide y el perdedor nunca se elimina; el Set tampoco deduplica el id del ganador (texto) frente a winnerId (número). Ningún test existente del repositorio lo cubre. Se reproduce por paridad; destacar en la sección \"Defectos encontrados en el original\" del informe de migración."
+      }
     },
     {
       "id": "R-DEALS-53",
@@ -1279,7 +1286,7 @@
     {
       "id": "R-DEALS-75",
       "module": "deals",
-      "statement": "En Supabase, la búsqueda de texto de deals busca el texto completo con ilike en nombre y descripción y además incluye los deals con alguna categoría cuyo valor o etiqueta configurada (o las categorías por defecto si no hay configuración) contiene, sin distinguir mayúsculas, alguna de las palabras buscadas.",
+      "statement": "En Supabase, la búsqueda de texto de deals divide el texto en palabras y busca cada palabra por separado con ilike en nombre y descripción (OR de todas las palabras), y además incluye los deals con alguna categoría cuyo valor o etiqueta configurada (o las categorías por defecto si no hay configuración) contiene, sin distinguir mayúsculas, alguna de las palabras buscadas.",
       "kind": "explicit",
       "evidence": [
         "src/components/atomic-crm/providers/supabase/dataProvider.ts:397-405",
@@ -1289,7 +1296,7 @@
       "confidence": 0.85,
       "source": "data",
       "verification": "adjusted",
-      "reason": "'Coincide' es en realidad inclusión de subcadena sin mayúsculas sobre cada palabra, con fallback a defaultDealCategories; nombre/descripción se buscan con la cadena completa."
+      "reason": "'Coincide' es en realidad inclusión de subcadena sin mayúsculas sobre cada palabra, con fallback a defaultDealCategories. Ajustado en la migración de deals (2026-12-07, aprobado por el usuario): ra-data-postgrest también divide en palabras los filtros ilike dentro de @or (node_modules/@raphiniert/ra-data-postgrest/esm/urlBuilder.js:95-98), así que nombre/descripción se buscan palabra por palabra, no con la cadena completa."
     },
     {
       "id": "R-DEALS-76",
@@ -1380,17 +1387,18 @@
     {
       "id": "R-DEALS-82",
       "module": "deals",
-      "statement": "Los deals importados se añaden al final de su etapa: reciben index consecutivos a partir del mayor index existente en esa etapa (incluidos los archivados) más 1, o 0 si está vacía, respetando el orden de las filas del CSV. Excepción en Supabase: el orden index DESC pone los NULL primero, así que si algún deal de la etapa tiene index NULL la numeración arranca en 0.",
+      "statement": "Los deals importados se añaden al final de su etapa: reciben index consecutivos a partir del mayor index existente en esa etapa (incluidos los archivados) más 1, o 0 si está vacía, respetando el orden de las filas del CSV. Los deals con index NULL se ignoran al calcular el mayor index: con un deal en NULL y otro en 9, los importados reciben 10 y 11; si todos los deals de la etapa tienen index NULL, la numeración arranca en 0.",
       "kind": "explicit",
       "evidence": [
         "src/components/atomic-crm/dataImport/useDealImport.ts:95-142",
+        "src/components/atomic-crm/providers/supabase/dataProvider.ts:33",
         "src/components/atomic-crm/dataImport/DataImportButton.test.tsx:246-276",
         "supabase/schemas/01_tables.sql:80"
       ],
       "confidence": 0.9,
       "source": "ui",
       "verification": "adjusted",
-      "reason": "lastIndexOf filtra solo por stage (incluye archivados) y ordena index DESC sin nullslast; en PostgreSQL un index NULL sale primero y `?? -1` reinicia en 0."
+      "reason": "Paridad elegida por el usuario (opción a). lastIndexOf (useDealImport.ts:135-142) pide 1 deal de la etapa ordenado por index DESC; el data provider de Supabase usa sortOrder 'asc,desc.nullslast' (dataProvider.ts:33), así que el NULL sale al final y gana el mayor index no nulo. La excepción anterior (NULL primero, arranca en 0) era incorrecta."
     },
     {
       "id": "R-DEALS-83",
@@ -1470,6 +1478,1025 @@
         "src/components/atomic-crm/deals/DealShow.tsx:82"
       ],
       "confidence": 0.5,
+      "source": "ui",
+      "verification": "confirmed"
+    },
+    {
+      "id": "R-CONTACTS-01",
+      "module": "contacts",
+      "statement": "El nombre y el apellido son obligatorios en el formulario de contacto (creación y edición).",
+      "kind": "explicit",
+      "evidence": [
+        "src/components/atomic-crm/contacts/ContactInputs.tsx:75",
+        "src/components/atomic-crm/contacts/ContactInputs.tsx:76"
+      ],
+      "confidence": 0.95,
+      "source": "ui",
+      "verification": "confirmed"
+    },
+    {
+      "id": "R-CONTACTS-02",
+      "module": "contacts",
+      "statement": "El responsable (sales_id) es obligatorio en el formulario de contacto. Las opciones son los vendedores no deshabilitados (disabled distinto de true), ordenados por apellido ascendente y mostrados como «Nombre Apellido».",
+      "kind": "explicit",
+      "evidence": [
+        "src/components/atomic-crm/contacts/ContactInputs.tsx:216-229"
+      ],
+      "confidence": 0.95,
+      "source": "ui",
+      "verification": "confirmed"
+    },
+    {
+      "id": "R-CONTACTS-03",
+      "module": "contacts",
+      "statement": "Un contacto nuevo (formulario de alta de escritorio o panel lateral ContactCreateSheet, usado en la navegación móvil, el estado vacío de la lista, el asistente del dashboard y el alta rápida desde el autocompletado de contactos) arranca con el responsable igual al usuario autenticado, una fila vacía de email y una fila vacía de teléfono (ambos con tipo «Work» por defecto) y el género «male» preseleccionado. En el panel lateral, los defaultValues del llamador (p. ej. nombre, apellido y company_id desde el autocompletado) se aplican por encima.",
+      "kind": "explicit",
+      "evidence": [
+        "src/components/atomic-crm/contacts/ContactCreate.tsx:28-32",
+        "src/components/atomic-crm/contacts/ContactCreateSheet.tsx:33-35",
+        "src/components/atomic-crm/contacts/contactModel.ts:5-6",
+        "src/components/atomic-crm/contacts/ContactInputs.tsx:73",
+        "src/components/atomic-crm/contacts/ContactInputs.tsx:168",
+        "src/components/atomic-crm/contacts/ContactInputs.tsx:193"
+      ],
+      "confidence": 0.95,
+      "source": "ui",
+      "verification": "adjusted",
+      "reason": "El panel ContactCreateSheet no es solo móvil: también se abre desde ContactEmpty, DashboardStepper y AutocompleteContactInput, que le pasa nombre/apellido/company_id (ContactCreateSheet.tsx:32-37, AutocompleteContactInput.tsx:61)."
+    },
+    {
+      "id": "R-CONTACTS-04",
+      "module": "contacts",
+      "statement": "Al crear un contacto desde la interfaz, first_seen y last_seen se fijan a la fecha y hora actuales del cliente y las etiquetas (tags) se inicializan siempre a una lista vacía, sin importar lo que traiga el formulario.",
+      "kind": "explicit",
+      "evidence": [
+        "src/components/atomic-crm/contacts/contactModel.ts:20-27",
+        "src/components/atomic-crm/contacts/ContactCreate.tsx:22",
+        "src/components/atomic-crm/contacts/ContactCreateSheet.tsx:38"
+      ],
+      "confidence": 0.95,
+      "source": "ui",
+      "verification": "confirmed"
+    },
+    {
+      "id": "R-CONTACTS-05",
+      "module": "contacts",
+      "statement": "Antes de guardar un contacto (alta o edición) se descartan las filas de email cuyo email es nulo y las filas de teléfono cuyo número es nulo; si no queda ninguna fila, el campo se guarda como null (no como lista vacía).",
+      "kind": "explicit",
+      "evidence": [
+        "src/components/atomic-crm/contacts/contactModel.ts:8-18",
+        "src/components/atomic-crm/contacts/contactModel.ts:29",
+        "src/components/atomic-crm/contacts/ContactEdit.tsx:21",
+        "src/components/atomic-crm/contacts/ContactCreate.test.tsx:19",
+        "src/components/atomic-crm/contacts/ContactCreate.test.tsx:58",
+        "src/components/atomic-crm/contacts/ContactEdit.test.tsx:32",
+        "src/components/atomic-crm/contacts/ContactEdit.test.tsx:69"
+      ],
+      "confidence": 0.95,
+      "source": "test",
+      "verification": "confirmed"
+    },
+    {
+      "id": "R-CONTACTS-06",
+      "module": "contacts",
+      "statement": "Al editar un contacto sin emails o sin teléfonos guardados, el formulario muestra igualmente una fila vacía de email y una de teléfono; los valores existentes se conservan tal cual.",
+      "kind": "explicit",
+      "evidence": [
+        "src/components/atomic-crm/contacts/ContactEdit.tsx:28-38",
+        "src/components/atomic-crm/contacts/ContactEdit.tsx:47",
+        "src/components/atomic-crm/contacts/ContactEdit.test.tsx:18",
+        "src/components/atomic-crm/contacts/ContactEdit.test.tsx:110"
+      ],
+      "confidence": 0.9,
+      "source": "ui",
+      "verification": "confirmed"
+    },
+    {
+      "id": "R-CONTACTS-07",
+      "module": "contacts",
+      "statement": "Cada email del formulario se valida con el formato de email estándar del framework; el número de teléfono no tiene ninguna validación de formato.",
+      "kind": "explicit",
+      "evidence": [
+        "src/components/atomic-crm/contacts/ContactInputs.tsx:158",
+        "src/components/atomic-crm/contacts/ContactInputs.tsx:180-186"
+      ],
+      "confidence": 0.85,
+      "source": "ui",
+      "verification": "confirmed"
+    },
+    {
+      "id": "R-CONTACTS-08",
+      "module": "contacts",
+      "statement": "En el formulario de contacto, el tipo de cada email y de cada teléfono solo puede elegirse entre «Work», «Home» u «Other». La base de datos no lo restringe (email_jsonb/phone_jsonb son jsonb libres) y la importación JSON guarda los arrays emails/phones tal cual, sin validar el tipo.",
+      "kind": "explicit",
+      "evidence": [
+        "src/components/atomic-crm/contacts/ContactInputs.tsx:99-112",
+        "src/components/atomic-crm/contacts/ContactInputs.tsx:162-170",
+        "src/components/atomic-crm/contacts/contactModel.ts:39-43"
+      ],
+      "confidence": 0.9,
+      "source": "ui",
+      "verification": "adjusted",
+      "reason": "La restricción es solo de la UI: no hay constraint en 01_tables.sql y useImportFromJson.ts:378-383 inserta los arrays sin validar el tipo."
+    },
+    {
+      "id": "R-CONTACTS-09",
+      "module": "contacts",
+      "statement": "El campo linkedin_url es opcional; si se informa debe ser una URL válida que empiece por http:// o https:// seguido de linkedin.com/ (con www. opcional). La expresión usa un punto sin escapar, por lo que dominios como «linkedinxcom» también pasarían.",
+      "kind": "explicit",
+      "evidence": [
+        "src/components/atomic-crm/misc/isLinkedInUrl.ts:1-21",
+        "src/components/atomic-crm/contacts/ContactInputs.tsx:198-202"
+      ],
+      "confidence": 0.9,
+      "source": "ui",
+      "verification": "confirmed"
+    },
+    {
+      "id": "R-CONTACTS-10",
+      "module": "contacts",
+      "statement": "Al salir del campo de email o pegar un email, si nombre y apellido están ambos vacíos, se rellenan a partir de la parte local del email separada por punto, con la primera letra en mayúscula (el apellido queda vacío si no hay punto). Si alguno de los dos ya tiene valor no se toca.",
+      "kind": "explicit",
+      "evidence": [
+        "src/components/atomic-crm/contacts/ContactInputs.tsx:114-138",
+        "src/components/atomic-crm/contacts/ContactInputs.tsx:159-160"
+      ],
+      "confidence": 0.9,
+      "source": "ui",
+      "verification": "confirmed"
+    },
+    {
+      "id": "R-CONTACTS-11",
+      "module": "contacts",
+      "statement": "El género de un contacto se elige entre «male», «female» y «nonbinary», mostrados con etiquetas por defecto He/Him, She/Her y They/Them.",
+      "kind": "explicit",
+      "evidence": [
+        "src/components/atomic-crm/contacts/contactModel.ts:33-37",
+        "src/components/atomic-crm/contacts/contactModel.ts:45-61",
+        "src/components/atomic-crm/contacts/ContactInputs.tsx:64-74"
+      ],
+      "confidence": 0.9,
+      "source": "ui",
+      "verification": "confirmed"
+    },
+    {
+      "id": "R-CONTACTS-12",
+      "module": "contacts",
+      "statement": "El estado de un contacto se elige entre los noteStatuses configurados (por defecto cold, warm, hot e in-contract) más una opción «None» que guarda una cadena vacía (no null). Cambiarlo desde el panel lateral lo guarda de inmediato en modo optimista y no hace nada si el valor elegido es igual al actual; si falla, se notifica el error.",
+      "kind": "explicit",
+      "evidence": [
+        "src/components/atomic-crm/contacts/ContactInputs.tsx:237-281",
+        "src/components/atomic-crm/root/defaultConfiguration.ts:48-53",
+        "src/components/atomic-crm/contacts/ContactShow.test.tsx:260"
+      ],
+      "confidence": 0.9,
+      "source": "ui",
+      "verification": "adjusted",
+      "reason": "StatusSelector ofrece una opción «None» que llama a setStatus con cadena vacía (StatusSelector.tsx:73, 88-90); como la cadena vacía es distinta de null, elegir None en un contacto sin estado también dispara la actualización."
+    },
+    {
+      "id": "R-CONTACTS-13",
+      "module": "contacts",
+      "statement": "El formulario de alta no ofrece el campo estado: un contacto creado a mano nace sin estado (null) hasta que alguien lo fije en el panel lateral o al añadir una nota con estado.",
+      "kind": "implicit",
+      "evidence": [
+        "src/components/atomic-crm/contacts/ContactInputs.tsx:57-232",
+        "src/components/atomic-crm/contacts/contactModel.ts:20-27",
+        "supabase/schemas/01_tables.sql:47"
+      ],
+      "confidence": 0.7,
+      "source": "ui",
+      "verification": "confirmed"
+    },
+    {
+      "id": "R-CONTACTS-14",
+      "module": "contacts",
+      "statement": "La base de datos convierte a minúsculas el email de cada elemento de email_jsonb antes de insertar o actualizar un contacto, y esto ocurre antes del cálculo del avatar.",
+      "kind": "explicit",
+      "evidence": [
+        "supabase/schemas/02_functions.sql:466-481",
+        "supabase/schemas/04_triggers.sql:36-39"
+      ],
+      "confidence": 0.95,
+      "source": "db",
+      "verification": "confirmed"
+    },
+    {
+      "id": "R-CONTACTS-15",
+      "module": "contacts",
+      "statement": "Si un contacto se inserta sin sales_id, la base de datos le asigna el vendedor asociado al usuario autenticado.",
+      "kind": "explicit",
+      "evidence": [
+        "supabase/schemas/04_triggers.sql:11-13",
+        "supabase/schemas/02_functions.sql:483-493"
+      ],
+      "confidence": 0.95,
+      "source": "db",
+      "verification": "confirmed"
+    },
+    {
+      "id": "R-CONTACTS-16",
+      "module": "contacts",
+      "statement": "Al guardar un contacto sin avatar, la base de datos calcula uno automáticamente: no hace nada si ya hay avatar, si en una actualización email_jsonb no cambió o si no hay emails; en otro caso prueba los emails en orden y guarda un avatar con src igual a la primera URL no nula.",
+      "kind": "explicit",
+      "evidence": [
+        "supabase/schemas/02_functions.sql:212-248",
+        "supabase/schemas/04_triggers.sql:41-44"
+      ],
+      "confidence": 0.95,
+      "source": "db",
+      "verification": "confirmed"
+    },
+    {
+      "id": "R-CONTACTS-17",
+      "module": "contacts",
+      "statement": "La URL de avatar de un email es la de Gravatar (hash SHA-256 del email, con d=404) si Gravatar responde 200; si no, el favicon del dominio del email (favicon.ico si responde 200, si no favicon.show), salvo dominios excluidos en favicons_excluded_domains, que no devuelven nada. Si ocurre cualquier excepción devuelve el texto «ERROR», que no es nulo y por tanto se guardaría como src del avatar.",
+      "kind": "explicit",
+      "evidence": [
+        "supabase/schemas/02_functions.sql:56-85",
+        "supabase/schemas/02_functions.sql:87-122",
+        "supabase/schemas/02_functions.sql:236-240"
+      ],
+      "confidence": 0.85,
+      "source": "db",
+      "verification": "confirmed"
+    },
+    {
+      "id": "R-CONTACTS-18",
+      "module": "contacts",
+      "statement": "Al borrar una empresa se borran también todos sus contactos (clave foránea contacts.company_id con on delete cascade), así que ningún contacto queda apuntando a una empresa borrada. company_id admite null: un contacto puede existir sin empresa.",
+      "kind": "explicit",
+      "evidence": [
+        "supabase/schemas/01_tables.sql:149-150"
+      ],
+      "confidence": 0.95,
+      "source": "db",
+      "verification": "adjusted",
+      "reason": "La frase «no quedan contactos sin empresa» era engañosa: company_id es nullable (01_tables.sql:49) y la empresa es opcional en el formulario."
+    },
+    {
+      "id": "R-CONTACTS-19",
+      "module": "contacts",
+      "statement": "Al borrar un contacto se borran en cascada sus tareas y sus notas.",
+      "kind": "explicit",
+      "evidence": [
+        "supabase/schemas/01_tables.sql:156",
+        "supabase/schemas/01_tables.sql:177"
+      ],
+      "confidence": 0.95,
+      "source": "db",
+      "verification": "confirmed"
+    },
+    {
+      "id": "R-CONTACTS-20",
+      "module": "contacts",
+      "statement": "Borrar un contacto no lo quita de los arrays contact_ids de los negocios: contact_ids no tiene clave foránea ni trigger de limpieza, solo la fusión de contactos reemplaza esos identificadores.",
+      "kind": "implicit",
+      "evidence": [
+        "supabase/schemas/01_tables.sql:70",
+        "supabase/schemas/02_functions.sql:346-361",
+        "supabase/functions/merge_contacts/index.ts:122-140"
+      ],
+      "confidence": 0.65,
+      "source": "db",
+      "verification": "confirmed"
+    },
+    {
+      "id": "R-CONTACTS-21",
+      "module": "contacts",
+      "statement": "Cualquier usuario autenticado puede leer, crear, modificar y borrar cualquier contacto: las políticas RLS son «using true» y no distinguen propietario ni rol.",
+      "kind": "explicit",
+      "evidence": [
+        "supabase/schemas/05_policies.sql:8",
+        "supabase/schemas/05_policies.sql:26-29"
+      ],
+      "confidence": 0.95,
+      "source": "db",
+      "verification": "confirmed"
+    },
+    {
+      "id": "R-CONTACTS-22",
+      "module": "contacts",
+      "statement": "Al insertar una nota de contacto (no al actualizarla), la base de datos adelanta el last_seen del contacto a la fecha de la nota, pero solo si es posterior al last_seen actual; si el last_seen del contacto es null, la comparación da null y no se actualiza.",
+      "kind": "explicit",
+      "evidence": [
+        "supabase/schemas/02_functions.sql:202-210",
+        "supabase/schemas/04_triggers.sql:46-49"
+      ],
+      "confidence": 0.95,
+      "source": "db",
+      "verification": "adjusted",
+      "reason": "La condición contacts.last_seen < new.date (02_functions.sql:207) es nula cuando last_seen es null, así que esos contactos nunca reciben la actualización; el trigger es solo AFTER INSERT (04_triggers.sql:47-49)."
+    },
+    {
+      "id": "R-CONTACTS-23",
+      "module": "contacts",
+      "statement": "Al añadir una nota a un contacto desde la interfaz, el cliente actualiza además el last_seen del contacto a la fecha actual (sin comparar con el anterior) y su estado con el estado elegido en la nota.",
+      "kind": "explicit",
+      "evidence": [
+        "src/components/atomic-crm/notes/NoteCreate.tsx:86-98",
+        "src/components/atomic-crm/notes/NoteCreateSheet.tsx:51-54"
+      ],
+      "confidence": 0.9,
+      "source": "ui",
+      "verification": "confirmed"
+    },
+    {
+      "id": "R-CONTACTS-24",
+      "module": "contacts",
+      "statement": "La lista y la ficha de contactos se leen desde la vista contacts_summary (que añade company_name, email_fts, phone_fts y nb_tasks), mientras que las escrituras van a la tabla contacts.",
+      "kind": "explicit",
+      "evidence": [
+        "src/components/atomic-crm/providers/supabase/dataProvider.ts:61-62",
+        "src/components/atomic-crm/providers/supabase/dataProvider.ts:88-89",
+        "supabase/schemas/03_views.sql:102-128"
+      ],
+      "confidence": 0.95,
+      "source": "data",
+      "verification": "confirmed"
+    },
+    {
+      "id": "R-CONTACTS-25",
+      "module": "contacts",
+      "statement": "nb_tasks de un contacto cuenta solo las tareas sin fecha de finalización (done_date nulo); las tareas hechas no cuentan.",
+      "kind": "explicit",
+      "evidence": [
+        "supabase/schemas/03_views.sql:124-126"
+      ],
+      "confidence": 0.95,
+      "source": "db",
+      "verification": "confirmed"
+    },
+    {
+      "id": "R-CONTACTS-26",
+      "module": "contacts",
+      "statement": "La búsqueda de texto de la lista (parámetro q) en Supabase compara con ilike (subcadena, *palabra*), combinando con OR, first_name, last_name, company_name, title, el email (email_fts), el teléfono (phone_fts) y background, sobre la vista contacts_summary. ra-data-postgrest parte q en palabras por espacios y cada palabra genera su propia condición dentro del mismo OR: basta con que una sola palabra coincida en una sola columna. La configuración de contacts_summary, que solo lista nombre y apellido, no se aplica porque la petición se reescribe a contacts_summary después del callback de contacts y el proveedor base no lleva callbacks.",
+      "kind": "implicit",
+      "evidence": [
+        "src/components/atomic-crm/providers/supabase/dataProvider.ts:351-362",
+        "src/components/atomic-crm/providers/supabase/dataProvider.ts:392-396",
+        "src/components/atomic-crm/providers/supabase/dataProvider.ts:431-455",
+        "src/components/atomic-crm/providers/supabase/dataProvider.ts:61-62"
+      ],
+      "confidence": 0.75,
+      "source": "data",
+      "verification": "adjusted",
+      "reason": "Comprobado el callback y la reescritura (dataProvider.ts:61-62, 351-362, 431-459). Se añade la semántica real de q con varias palabras: node_modules/@raphiniert/ra-data-postgrest/lib/urlBuilder.js:98-100 parte el término por espacios y lo une con OR, no con AND."
+    },
+    {
+      "id": "R-CONTACTS-27",
+      "module": "contacts",
+      "statement": "La búsqueda global de contactos usa un índice de texto completo sobre nombre y apellido (peso A), título, background, emails y teléfonos; ignora tildes y mayúsculas, parte por cualquier carácter no alfanumérico, exige que todas las palabras coincidan como prefijo y ordena por relevancia (los nombres pesan más), con un máximo de 200 resultados por recurso.",
+      "kind": "explicit",
+      "evidence": [
+        "supabase/schemas/08_search.sql:20-39",
+        "supabase/schemas/08_search.sql:51-59",
+        "supabase/schemas/08_search.sql:124",
+        "supabase/schemas/08_search.sql:142-151"
+      ],
+      "confidence": 0.9,
+      "source": "db",
+      "verification": "confirmed"
+    },
+    {
+      "id": "R-CONTACTS-28",
+      "module": "contacts",
+      "statement": "La lista de contactos se pagina de 25 en 25 (en móvil, scroll infinito de 25 en 25) y se ordena por last_seen descendente por defecto.",
+      "kind": "explicit",
+      "evidence": [
+        "src/components/atomic-crm/contacts/ContactList.tsx:44-48",
+        "src/components/atomic-crm/contacts/ContactList.tsx:103-106"
+      ],
+      "confidence": 0.95,
+      "source": "ui",
+      "verification": "confirmed"
+    },
+    {
+      "id": "R-CONTACTS-29",
+      "module": "contacts",
+      "statement": "En escritorio la lista permite ordenar por first_name, last_name y last_seen.",
+      "kind": "explicit",
+      "evidence": [
+        "src/components/atomic-crm/contacts/ContactList.tsx:91"
+      ],
+      "confidence": 0.95,
+      "source": "ui",
+      "verification": "confirmed"
+    },
+    {
+      "id": "R-CONTACTS-30",
+      "module": "contacts",
+      "statement": "La lista se puede filtrar por última actividad en cinco tramos: hoy (last_seen desde el final de ayer), esta semana (desde el inicio de la semana), antes de esta semana, antes de este mes y antes del mes pasado (límites superiores sobre last_seen). El inicio de semana es el de date-fns por defecto (domingo).",
+      "kind": "explicit",
+      "evidence": [
+        "src/components/atomic-crm/contacts/ContactListFilter.tsx:43-90",
+        "src/components/atomic-crm/contacts/ContactListFilter.tsx:1"
+      ],
+      "confidence": 0.85,
+      "source": "ui",
+      "verification": "confirmed"
+    },
+    {
+      "id": "R-CONTACTS-31",
+      "module": "contacts",
+      "statement": "La lista se puede filtrar por estado (uno de los noteStatuses configurados) y por etiqueta; solo se ofrecen como filtro las 10 primeras etiquetas por nombre.",
+      "kind": "explicit",
+      "evidence": [
+        "src/components/atomic-crm/contacts/ContactListFilter.tsx:25-28",
+        "src/components/atomic-crm/contacts/ContactListFilter.tsx:97-132"
+      ],
+      "confidence": 0.9,
+      "source": "ui",
+      "verification": "confirmed"
+    },
+    {
+      "id": "R-CONTACTS-32",
+      "module": "contacts",
+      "statement": "La lista tiene el filtro «con tareas pendientes» (nb_tasks mayor que 0) y el filtro de responsable: «Yo» (sales_id del usuario) y, solo si el usuario puede listar vendedores (administrador), hasta 10 vendedores activos distintos del usuario.",
+      "kind": "explicit",
+      "evidence": [
+        "src/components/atomic-crm/contacts/ContactListFilter.tsx:135-161",
+        "src/components/atomic-crm/sales/AccountManagerInput.tsx:14",
+        "src/components/atomic-crm/sales/AccountManagerInput.tsx:46-80",
+        "src/components/atomic-crm/contacts/ContactList.test.tsx:188-227"
+      ],
+      "confidence": 0.9,
+      "source": "ui",
+      "verification": "confirmed"
+    },
+    {
+      "id": "R-CONTACTS-33",
+      "module": "contacts",
+      "statement": "La búsqueda por nombre solo existe en escritorio; en móvil se descarta cualquier filtro q de la URL o del almacén y se conservan el resto de filtros.",
+      "kind": "explicit",
+      "evidence": [
+        "src/components/atomic-crm/contacts/ContactListFilter.tsx:33-37",
+        "src/components/atomic-crm/contacts/ContactList.tsx:123-129",
+        "src/components/atomic-crm/contacts/ContactList.test.tsx:244",
+        "src/components/atomic-crm/contacts/ContactList.test.tsx:257"
+      ],
+      "confidence": 0.9,
+      "source": "test",
+      "verification": "confirmed"
+    },
+    {
+      "id": "R-CONTACTS-34",
+      "module": "contacts",
+      "statement": "Si la lista no tiene contactos y no hay filtros activos se muestra la pantalla vacía con invitación a crear el primer contacto (y a importar en escritorio); con filtros activos y sin resultados se muestra solo un mensaje de lista vacía.",
+      "kind": "explicit",
+      "evidence": [
+        "src/components/atomic-crm/contacts/ContactList.tsx:63",
+        "src/components/atomic-crm/contacts/ContactList.tsx:133",
+        "src/components/atomic-crm/contacts/ContactEmpty.tsx:12-57",
+        "src/components/atomic-crm/contacts/ContactListContent.tsx:89-94",
+        "src/components/atomic-crm/contacts/ContactList.test.tsx:23"
+      ],
+      "confidence": 0.9,
+      "source": "ui",
+      "verification": "confirmed"
+    },
+    {
+      "id": "R-CONTACTS-35",
+      "module": "contacts",
+      "statement": "Al seleccionar contactos en la lista de escritorio se ofrecen las acciones seleccionar todo, etiquetar, exportar y borrar en lote; el botón de etiquetar solo aparece con al menos un contacto seleccionado.",
+      "kind": "explicit",
+      "evidence": [
+        "src/components/atomic-crm/contacts/ContactList.tsx:80-87",
+        "src/components/atomic-crm/contacts/BulkTagButton.tsx:116-118",
+        "src/components/atomic-crm/contacts/ContactList.test.tsx:63"
+      ],
+      "confidence": 0.9,
+      "source": "ui",
+      "verification": "confirmed"
+    },
+    {
+      "id": "R-CONTACTS-36",
+      "module": "contacts",
+      "statement": "Etiquetar en lote funciona como interruptor: si algún contacto seleccionado no tiene la etiqueta elegida, se añade solo a los que no la tienen; si todos ya la tienen, se quita de todos. Una etiqueta creada en el diálogo se aplica a toda la selección. Si todas las actualizaciones tienen éxito se notifica el recuento, se cierra el diálogo y se vacía la selección; si alguna falla se muestra un error y la selección se conserva (las actualizaciones ya hechas no se revierten).",
+      "kind": "explicit",
+      "evidence": [
+        "src/components/atomic-crm/contacts/BulkTagButton.tsx:62-109",
+        "src/components/atomic-crm/contacts/BulkTagButton.tsx:111-114",
+        "src/components/atomic-crm/contacts/ContactList.test.tsx:82",
+        "src/components/atomic-crm/contacts/ContactList.test.tsx:106",
+        "src/components/atomic-crm/contacts/ContactList.test.tsx:137"
+      ],
+      "confidence": 0.95,
+      "source": "ui",
+      "verification": "adjusted",
+      "reason": "BulkTagButton.tsx:96-103: closeDialog/onUnselectItems solo se ejecutan tras Promise.all con éxito; en error solo se notifica, sin vaciar la selección ni revertir."
+    },
+    {
+      "id": "R-CONTACTS-37",
+      "module": "contacts",
+      "statement": "Al borrar una etiqueta, la base de datos la elimina del array tags de todos los contactos que la tenían, sin tocar sus demás campos.",
+      "kind": "explicit",
+      "evidence": [
+        "supabase/schemas/04_triggers.sql:73-76",
+        "supabase/schemas/02_functions.sql:277-285",
+        "src/components/atomic-crm/providers/fakerest/dataProvider.test.ts:7"
+      ],
+      "confidence": 0.95,
+      "source": "db",
+      "verification": "confirmed"
+    },
+    {
+      "id": "R-CONTACTS-38",
+      "module": "contacts",
+      "statement": "En la ficha, el selector de etiquetas ofrece solo las etiquetas que el contacto aún no tiene (entre las 10 primeras por nombre); una etiqueta nueva creada desde ahí se asigna al contacto; quitar una etiqueta solo la desvincula del contacto.",
+      "kind": "explicit",
+      "evidence": [
+        "src/components/atomic-crm/contacts/TagsListEdit.tsx:29-31",
+        "src/components/atomic-crm/contacts/TagsListEdit.tsx:39-42",
+        "src/components/atomic-crm/contacts/TagsListEdit.tsx:56-66",
+        "src/components/atomic-crm/contacts/TagsListEdit.tsx:76-97"
+      ],
+      "confidence": 0.85,
+      "source": "ui",
+      "verification": "confirmed"
+    },
+    {
+      "id": "R-CONTACTS-39",
+      "module": "contacts",
+      "statement": "La exportación CSV de contactos incluye todos los campos del contacto más: company (nombre), sales (nombre y apellido del responsable), tags (nombres separados por coma y espacio), email_work/email_home/email_other y phone_work/phone_home/phone_other (solo el primero de cada tipo), y email_jsonb/phone_jsonb serializados como texto JSON; los campos email_fts y phone_fts se eliminan. Se descarga como «contacts».",
+      "kind": "explicit",
+      "evidence": [
+        "src/components/atomic-crm/contacts/ContactList.tsx:159-204"
+      ],
+      "confidence": 0.95,
+      "source": "ui",
+      "verification": "confirmed"
+    },
+    {
+      "id": "R-CONTACTS-40",
+      "module": "contacts",
+      "statement": "Al importar un CSV de contactos se construyen email_jsonb y phone_jsonb con las columnas email_work/home/other y phone_work/home/other, en ese orden, con tipo «Work», «Home» y «Other» y omitiendo las columnas vacías.",
+      "kind": "explicit",
+      "evidence": [
+        "src/components/atomic-crm/contacts/useContactImport.tsx:90-99"
+      ],
+      "confidence": 0.95,
+      "source": "ui",
+      "verification": "confirmed"
+    },
+    {
+      "id": "R-CONTACTS-41",
+      "module": "contacts",
+      "statement": "En la importación, la empresa se resuelve por el nombre recortado: se reutiliza la existente con ese nombre o se crea una nueva (con created_at actual y responsable el usuario que importa); una empresa repetida en el archivo se crea una sola vez gracias a una caché compartida. Un nombre de empresa vacío deja company_id sin valor.",
+      "kind": "explicit",
+      "evidence": [
+        "src/components/atomic-crm/contacts/useContactImport.tsx:59-66",
+        "src/components/atomic-crm/contacts/useContactImport.tsx:100-102",
+        "src/components/atomic-crm/dataImport/useCompanyResolver.ts:23-37",
+        "src/components/atomic-crm/dataImport/fetchRecordsWithCache.ts:8-62"
+      ],
+      "confidence": 0.9,
+      "source": "ui",
+      "verification": "confirmed"
+    },
+    {
+      "id": "R-CONTACTS-42",
+      "module": "contacts",
+      "statement": "En la importación, la columna tags se separa por comas, se recortan los nombres y se ignoran los vacíos; las etiquetas inexistentes se crean con color «#f9f9f9» y se reutilizan entre filas.",
+      "kind": "explicit",
+      "evidence": [
+        "src/components/atomic-crm/contacts/useContactImport.tsx:41-55",
+        "src/components/atomic-crm/contacts/useContactImport.tsx:103-105",
+        "src/components/atomic-crm/contacts/useContactImport.tsx:140-144"
+      ],
+      "confidence": 0.95,
+      "source": "ui",
+      "verification": "confirmed"
+    },
+    {
+      "id": "R-CONTACTS-43",
+      "module": "contacts",
+      "statement": "En la importación, si first_seen o last_seen vienen vacíos se usa un instante fijado al renderizar el importador justo antes de empezar a leer el archivo (el mismo para todas las filas y lotes de esa importación); un valor no vacío se convierte con new Date(valor).toISOString(), así que una fecha no interpretable lanza un error (ver R-CONTACTS-44). El responsable de todos los contactos importados es el usuario que importa. La columna avatar del esquema CSV se ignora.",
+      "kind": "explicit",
+      "evidence": [
+        "src/components/atomic-crm/contacts/useContactImport.tsx:32",
+        "src/components/atomic-crm/contacts/useContactImport.tsx:116-121",
+        "src/components/atomic-crm/contacts/useContactImport.tsx:126",
+        "src/components/atomic-crm/contacts/useContactImport.tsx:22"
+      ],
+      "confidence": 0.85,
+      "source": "ui",
+      "verification": "adjusted",
+      "reason": "useContactImport.tsx:32 calcula today en cada render; usePapaParse.tsx:56-146 fija el processBatch (y su today) que se usa en toda la importación al llamar a parseCsv. Se aclara además que una fecha inválida lanza RangeError en las líneas 116-121."
+    },
+    {
+      "id": "R-CONTACTS-44",
+      "module": "contacts",
+      "statement": "La importación procesa el CSV en lotes de 10 filas. Dentro de un lote, cada fila se crea de forma independiente: si el backend rechaza una fila, se registra en consola y no impide que se creen las demás, y el recuento de importados es el de filas creadas con éxito. En cambio, si falla la resolución de empresas o etiquetas del lote, o si al construir una fila se lanza un error síncrono (fecha first_seen/last_seen no interpretable, o una celda company/tags que papaparse convirtió en número y no tiene trim/split), todo el lote cuenta como error: las filas anteriores del lote cuya creación ya se lanzó pueden quedar guardadas igualmente y las posteriores no se crean.",
+      "kind": "explicit",
+      "evidence": [
+        "src/components/atomic-crm/dataImport/createEachRow.ts:10-21",
+        "src/components/atomic-crm/contacts/useContactImport.tsx:68-132"
+      ],
+      "confidence": 0.95,
+      "source": "ui",
+      "verification": "adjusted",
+      "reason": "createEachRow.ts:10-21 usa allSettled, pero useContactImport.tsx:59-66 y 69-131 construyen las promesas dentro de batch.map: una excepción ahí rechaza processBatch y usePapaParse.tsx:111-120 suma batch.length a errorCount (lote por defecto de 10, línea 39)."
+    },
+    {
+      "id": "R-CONTACTS-45",
+      "module": "contacts",
+      "statement": "La importación no valida ningún valor del CSV (género, estado, has_newsletter, linkedin_url, título, background, formato de email): se envían al guardar el contacto sin comprobar. Sin embargo no llegan exactamente tal cual: papaparse aplica tipado dinámico a todas las columnas salvo phone_work/phone_home/phone_other, así que las celdas con aspecto numérico o booleano (por ejemplo has_newsletter «true» o un first_name «123») se envían como número o booleano.",
+      "kind": "implicit",
+      "evidence": [
+        "src/components/atomic-crm/contacts/useContactImport.tsx:107-129"
+      ],
+      "confidence": 0.7,
+      "source": "ui",
+      "verification": "adjusted",
+      "reason": "useContactImport.tsx:107-129 no valida nada, pero usePapaParse.tsx:143 activa dynamicTyping y useImportableResources.ts:32 solo excluye las columnas de teléfono, así que «tal cual» no es exacto."
+    },
+    {
+      "id": "R-CONTACTS-46",
+      "module": "contacts",
+      "statement": "La exportación vCard genera una tarjeta 3.0 con N, FN, TITLE (si hay título), ORG (nombre de la empresa si existe), un EMAIL;TYPE= por email y un TEL;TYPE= por teléfono (tipo en mayúsculas), URL con el linkedin_url y NOTE con el background (escapando barra invertida, saltos de línea, comas y puntos y coma), con saltos de línea CRLF.",
+      "kind": "explicit",
+      "evidence": [
+        "src/components/atomic-crm/contacts/contactModel.ts:110-167",
+        "src/components/atomic-crm/contacts/contactModel.ts:180-182"
+      ],
+      "confidence": 0.95,
+      "source": "ui",
+      "verification": "confirmed"
+    },
+    {
+      "id": "R-CONTACTS-47",
+      "module": "contacts",
+      "statement": "En la exportación vCard, si el contacto tiene avatar.src se descarga la imagen y se incluye como PHOTO;ENCODING=b en base64 (TYPE tomado de la parte tras «/» del MIME en mayúsculas, PNG si el blob no tiene tipo) plegada a líneas de 75 caracteres. Solo se omite la foto si la descarga o la lectura lanzan una excepción (error de red, CORS); una respuesta HTTP de error (por ejemplo 404) no lanza excepción, así que su cuerpo se incrusta como PHOTO con el tipo de esa respuesta.",
+      "kind": "explicit",
+      "evidence": [
+        "src/components/atomic-crm/contacts/ExportVCardButton.tsx:21-48",
+        "src/components/atomic-crm/contacts/contactModel.ts:86-105",
+        "src/components/atomic-crm/contacts/contactModel.ts:169-177"
+      ],
+      "confidence": 0.9,
+      "source": "ui",
+      "verification": "adjusted",
+      "reason": "ExportVCardButton.tsx:26-28 no comprueba response.ok: fetch solo rechaza en errores de red, así que el catch de las líneas 44-47 no cubre las respuestas HTTP de error."
+    },
+    {
+      "id": "R-CONTACTS-48",
+      "module": "contacts",
+      "statement": "El archivo vCard se descarga con el nombre first_name_last_name.vcf (nombre, guion bajo, apellido) y tipo text/vcard.",
+      "kind": "explicit",
+      "evidence": [
+        "src/components/atomic-crm/contacts/ExportVCardButton.tsx:54-60"
+      ],
+      "confidence": 0.9,
+      "source": "ui",
+      "verification": "confirmed"
+    },
+    {
+      "id": "R-CONTACTS-49",
+      "module": "contacts",
+      "statement": "La exportación vCard falla si un email o teléfono no tiene tipo (se llama a toUpperCase sobre un valor nulo).",
+      "kind": "implicit",
+      "evidence": [
+        "src/components/atomic-crm/contacts/contactModel.ts:139-142",
+        "src/components/atomic-crm/contacts/contactModel.ts:147-150",
+        "src/components/atomic-crm/contacts/contactModel.ts:5-6"
+      ],
+      "confidence": 0.6,
+      "source": "ui",
+      "verification": "confirmed"
+    },
+    {
+      "id": "R-CONTACTS-50",
+      "module": "contacts",
+      "statement": "Fusionar dos contactos (función edge merge_contacts) ocurre en una sola transacción con RLS como usuario autenticado: las tareas y notas del contacto perdedor pasan al ganador, en los negocios el id del perdedor se sustituye por el del ganador sin duplicados, el ganador se actualiza con los datos fusionados y el perdedor se borra. Si algo falla se revierte todo. La función solo comprueba que lleguen los dos ids; no impide que loserId sea igual a winnerId, y en ese caso borra el contacto (la interfaz lo evita excluyendo el contacto actual de la lista de candidatos).",
+      "kind": "explicit",
+      "evidence": [
+        "supabase/functions/merge_contacts/index.ts:85-153",
+        "supabase/functions/merge_contacts/index.ts:155-158"
+      ],
+      "confidence": 0.95,
+      "source": "data",
+      "verification": "adjusted",
+      "reason": "Transacción comprobada (index.ts:85-158). Contraejemplo: index.ts:170 solo valida que existan los ids; con loserId == winnerId, el paso 6 (línea 151) borra el propio contacto. Solo ContactMergeButton.tsx:85 y 206 lo evitan, en el cliente."
+    },
+    {
+      "id": "R-CONTACTS-51",
+      "module": "contacts",
+      "statement": "En la fusión (edge function), para gender, first_name, last_name, title, company_id, background, has_newsletter, first_seen y sales_id prevalece el valor del ganador salvo que sea nulo (entonces se usa el del perdedor); linkedin_url usa el del ganador salvo que esté vacío; el avatar es el del ganador si tiene src, si no el del perdedor; last_seen es el más reciente de los dos.",
+      "kind": "explicit",
+      "evidence": [
+        "supabase/functions/merge_contacts/index.ts:37-77"
+      ],
+      "confidence": 0.95,
+      "source": "data",
+      "verification": "confirmed"
+    },
+    {
+      "id": "R-CONTACTS-52",
+      "module": "contacts",
+      "statement": "En la fusión, emails y teléfonos se unen sin duplicados (clave: texto del email o del número, con prioridad al ganador y descartando entradas sin clave) y las etiquetas se unen sin repetir.",
+      "kind": "explicit",
+      "evidence": [
+        "supabase/functions/merge_contacts/index.ts:10-35",
+        "supabase/functions/merge_contacts/index.ts:39-50",
+        "supabase/functions/merge_contacts/index.ts:75"
+      ],
+      "confidence": 0.95,
+      "source": "data",
+      "verification": "confirmed"
+    },
+    {
+      "id": "R-CONTACTS-53",
+      "module": "contacts",
+      "statement": "La función edge merge_contacts exige un usuario autenticado, responde 400 si falta loserId o winnerId, 405 si el método no es POST y 500 con el mensaje si la fusión falla; las consultas de la fusión se ejecutan con el rol authenticated y el sub del usuario, de modo que se aplican las políticas RLS.",
+      "kind": "explicit",
+      "evidence": [
+        "supabase/functions/merge_contacts/index.ts:86-92",
+        "supabase/functions/merge_contacts/index.ts:161-190"
+      ],
+      "confidence": 0.9,
+      "source": "data",
+      "verification": "confirmed"
+    },
+    {
+      "id": "R-CONTACTS-54",
+      "module": "contacts",
+      "statement": "La función SQL merge_contacts de 02_functions.sql no la usa la interfaz (dataProvider.mergeContacts invoca la edge function), aunque sigue concedida a anon, authenticated y service_role y es invocable por RPC. Difiere de la edge function: first_seen toma el más antiguo (LEAST); el avatar es COALESCE (no comprueba src) y linkedin_url es COALESCE (una cadena vacía del ganador se conserva); la deduplicación de emails y teléfonos pasa por un mapa jsonb que no conserva el orden y las etiquetas por DISTINCT sin orden; y lanza «Contact not found» si falta alguno de los contactos.",
+      "kind": "implicit",
+      "evidence": [
+        "supabase/schemas/02_functions.sql:314-464",
+        "supabase/schemas/06_grants.sql:60-62",
+        "src/components/atomic-crm/providers/supabase/dataProvider.ts:256-271",
+        "supabase/functions/merge_contacts/index.ts:52-67"
+      ],
+      "confidence": 0.85,
+      "source": "db",
+      "verification": "adjusted",
+      "reason": "Se añaden diferencias omitidas (avatar sin comprobar src, linkedin_url COALESCE, etiquetas sin orden) y que la función sigue expuesta por RPC vía grants."
+    },
+    {
+      "id": "R-CONTACTS-55",
+      "module": "contacts",
+      "statement": "En el diálogo de fusión, el contacto actual es el perdedor (se borra) y el destino es el ganador (se conserva); el destino sugerido y preseleccionado es el primer otro contacto con exactamente el mismo nombre y apellido (se buscan hasta 10 y se excluye el propio contacto).",
+      "kind": "explicit",
+      "evidence": [
+        "src/components/atomic-crm/contacts/ContactMergeButton.tsx:78-90",
+        "src/components/atomic-crm/contacts/ContactMergeButton.tsx:123-129",
+        "src/components/atomic-crm/contacts/ContactMergeButton.tsx:202-216"
+      ],
+      "confidence": 0.9,
+      "source": "ui",
+      "verification": "confirmed"
+    },
+    {
+      "id": "R-CONTACTS-56",
+      "module": "contacts",
+      "statement": "El botón de fusionar permanece deshabilitado hasta elegir un contacto destino; una vez elegido, el diálogo avisa de que la operación es destructiva e irreversible y lista lo que se reasignará (notas, tareas, negocios, emails y teléfonos del contacto actual) o indica que no hay datos adicionales.",
+      "kind": "explicit",
+      "evidence": [
+        "src/components/atomic-crm/contacts/ContactMergeButton.tsx:93-121",
+        "src/components/atomic-crm/contacts/ContactMergeButton.tsx:220-291",
+        "src/components/atomic-crm/contacts/ContactMergeButton.tsx:299"
+      ],
+      "confidence": 0.9,
+      "source": "ui",
+      "verification": "confirmed"
+    },
+    {
+      "id": "R-CONTACTS-57",
+      "module": "contacts",
+      "statement": "Tras fusionar con éxito se notifica el éxito y se redirige a la ficha del contacto ganador; si falla se notifica un error y se permanece en el diálogo.",
+      "kind": "explicit",
+      "evidence": [
+        "src/components/atomic-crm/contacts/ContactMergeButton.tsx:131-164"
+      ],
+      "confidence": 0.9,
+      "source": "ui",
+      "verification": "confirmed"
+    },
+    {
+      "id": "R-CONTACTS-58",
+      "module": "contacts",
+      "statement": "Fusionar y exportar a vCard solo se ofrecen en el panel lateral de la pantalla de edición de escritorio (ContactEdit usa ContactAside con link=\"show\"); la ficha (ContactShow usa link=\"edit\" por defecto) y el móvil no los ofrecen. Borrar el contacto se ofrece en ese mismo panel de edición de escritorio y, en móvil, en el menú de la hoja de edición (borrado deshacible que redirige a la lista).",
+      "kind": "explicit",
+      "evidence": [
+        "src/components/atomic-crm/contacts/ContactAside.tsx:18",
+        "src/components/atomic-crm/contacts/ContactAside.tsx:25",
+        "src/components/atomic-crm/contacts/ContactAside.tsx:70-83",
+        "src/components/atomic-crm/contacts/ContactEdit.tsx:57",
+        "src/components/atomic-crm/contacts/ContactShow.tsx:332",
+        "src/components/atomic-crm/contacts/ContactEditSheet.tsx:56-86"
+      ],
+      "confidence": 0.85,
+      "source": "ui",
+      "verification": "adjusted",
+      "reason": "La regla estaba invertida: los botones se muestran cuando link !== \"edit\", que es la pantalla de edición, no la ficha; además el borrado sí existe en móvil (ContactEditSheet)."
+    },
+    {
+      "id": "R-CONTACTS-59",
+      "module": "contacts",
+      "statement": "En FakeRest la fusión de contactos (commons/mergeContacts con el baseDataProvider crudo) no es transaccional: lee tareas, notas y negocios del perdedor (como máximo 1000 de cada uno), lanza en paralelo las actualizaciones y la del ganador y después borra el perdedor; para last_seen compara con mayor-que sin tratar los nulos. Como usa el proveedor FakeRest crudo, sin el adaptador de filtros de Supabase ni los callbacks de ciclo de vida: el filtro «contact_ids@cs» no se traduce y no devuelve ningún negocio, de modo que los negocios NO se reasignan al ganador (siguen apuntando al contacto borrado), y no se actualizan nb_tasks, nb_contacts de la empresa, company_name ni el avatar calculado.",
+      "kind": "implicit",
+      "evidence": [
+        "src/components/atomic-crm/providers/commons/mergeContacts.ts:31-155",
+        "src/components/atomic-crm/providers/fakerest/dataProvider.ts:153",
+        "src/components/atomic-crm/providers/fakerest/dataProvider.ts:329-331",
+        "src/components/atomic-crm/providers/fakerest/dataProvider.ts:353-355",
+        "src/components/atomic-crm/providers/fakerest/internal/transformFilter.ts:42"
+      ],
+      "confidence": 0.9,
+      "source": "data",
+      "verification": "adjusted",
+      "reason": "Lo afirmado es correcto, pero omite que mergeContacts recibe baseDataProvider (sin withSupabaseFilterAdapter ni callbacks): comprobado que getList('deals', {'contact_ids@cs':'{5}'}) en ra-data-fakerest crudo devuelve 0 resultados, así que en FakeRest los negocios no se reasignan."
+    },
+    {
+      "id": "R-CONTACTS-60",
+      "module": "contacts",
+      "statement": "El avatar de un contacto muestra la imagen avatar.src y, si no carga o no existe, las iniciales en mayúsculas de nombre y apellido; si el contacto no tiene avatar ni nombre ni apellido no se pinta nada.",
+      "kind": "explicit",
+      "evidence": [
+        "src/components/atomic-crm/contacts/Avatar.tsx:19-37"
+      ],
+      "confidence": 0.9,
+      "source": "ui",
+      "verification": "confirmed"
+    },
+    {
+      "id": "R-CONTACTS-61",
+      "module": "contacts",
+      "statement": "En FakeRest el avatar se calcula en el cliente al crear o actualizar si no hay avatar.src y hay emails: por cada email prueba Gravatar (SHA-256, d=404) y si no responde, el favicon del dominio salvo dominios no soportados; si no hay resultado guarda un avatar con src indefinido. Difiere de Supabase, donde el trigger no escribe nada si no obtiene URL.",
+      "kind": "implicit",
+      "evidence": [
+        "src/components/atomic-crm/providers/fakerest/dataProvider.ts:64-85",
+        "src/components/atomic-crm/providers/commons/getContactAvatar.ts:22-52",
+        "supabase/schemas/02_functions.sql:242-246"
+      ],
+      "confidence": 0.85,
+      "source": "data",
+      "verification": "confirmed"
+    },
+    {
+      "id": "R-CONTACTS-62",
+      "module": "contacts",
+      "statement": "En FakeRest, al crear un contacto, first_seen y last_seen toman la fecha actual si no vienen informados, y al crear o actualizar con empresa se copia company_name del nombre de la empresa (en Supabase lo aporta la vista contacts_summary).",
+      "kind": "implicit",
+      "evidence": [
+        "src/components/atomic-crm/providers/fakerest/dataProvider.ts:462-474",
+        "src/components/atomic-crm/providers/fakerest/dataProvider.ts:97-118"
+      ],
+      "confidence": 0.85,
+      "source": "data",
+      "verification": "confirmed"
+    },
+    {
+      "id": "R-CONTACTS-63",
+      "module": "contacts",
+      "statement": "En FakeRest, nb_tasks del contacto y nb_contacts de la empresa se mantienen con contadores actualizados en los callbacks de creación, edición y borrado de tareas y contactos, en lugar de calcularse en una vista como en Supabase.",
+      "kind": "implicit",
+      "evidence": [
+        "src/components/atomic-crm/providers/fakerest/dataProvider.ts:476-524",
+        "src/components/atomic-crm/providers/fakerest/dataProvider.ts:532-591"
+      ],
+      "confidence": 0.85,
+      "source": "data",
+      "verification": "confirmed"
+    },
+    {
+      "id": "R-CONTACTS-64",
+      "module": "contacts",
+      "statement": "En FakeRest, getMany sobre contactos y etiquetas ignora los identificadores que no existen (como PostgREST) en lugar de fallar, por ejemplo un contacto borrado que sigue en los vistos recientemente.",
+      "kind": "implicit",
+      "evidence": [
+        "src/components/atomic-crm/providers/fakerest/dataProvider.ts:179-188",
+        "src/components/atomic-crm/providers/fakerest/dataProvider.test.ts:45"
+      ],
+      "confidence": 0.85,
+      "source": "test",
+      "verification": "confirmed"
+    },
+    {
+      "id": "R-CONTACTS-65",
+      "module": "contacts",
+      "statement": "La aplicación recuerda los contactos vistos recientemente: al abrir una ficha el contacto pasa al principio de la lista sin duplicarse, se conservan como máximo 5 y solo se consideran los vistos en las últimas 24 horas.",
+      "kind": "explicit",
+      "evidence": [
+        "src/components/atomic-crm/contacts/useRecentContacts.ts:5-7",
+        "src/components/atomic-crm/contacts/useRecentContacts.ts:13-23",
+        "src/components/atomic-crm/contacts/useRecentContacts.ts:25-42"
+      ],
+      "confidence": 0.95,
+      "source": "ui",
+      "verification": "confirmed"
+    },
+    {
+      "id": "R-CONTACTS-66",
+      "module": "contacts",
+      "statement": "La ficha móvil tiene tres pestañas (notes, tasks, details); abre en «notes» por defecto y el parámetro tab de la URL abre directamente la pestaña indicada, ignorándolo si no es una de las tres. La etiqueta de la pestaña de tareas muestra nb_tasks (0 si aún no está disponible).",
+      "kind": "explicit",
+      "evidence": [
+        "src/components/atomic-crm/contacts/ContactShow.tsx:74-82",
+        "src/components/atomic-crm/contacts/ContactShow.tsx:92",
+        "src/components/atomic-crm/contacts/ContactShow.tsx:173-177",
+        "src/components/atomic-crm/contacts/ContactShow.test.tsx:28",
+        "src/components/atomic-crm/contacts/ContactShow.test.tsx:55"
+      ],
+      "confidence": 0.95,
+      "source": "test",
+      "verification": "confirmed"
+    },
+    {
+      "id": "R-CONTACTS-67",
+      "module": "contacts",
+      "statement": "En la ficha de escritorio las tareas del contacto se listan en el panel lateral ordenadas por fecha de vencimiento ascendente (hasta 1000) con un botón para añadir tarea; en móvil la pestaña de tareas agrupa por vencimiento y, si no hay tareas, ofrece crear la primera.",
+      "kind": "explicit",
+      "evidence": [
+        "src/components/atomic-crm/contacts/ContactAside.tsx:56-68",
+        "src/components/atomic-crm/contacts/ContactTasksList.tsx:18-36",
+        "src/components/atomic-crm/contacts/ContactShow.test.tsx:70"
+      ],
+      "confidence": 0.9,
+      "source": "ui",
+      "verification": "confirmed"
+    },
+    {
+      "id": "R-CONTACTS-68",
+      "module": "contacts",
+      "statement": "Las notas de un contacto se listan por fecha descendente, de 25 en 25 (lista infinita). Si no hay ninguna: en escritorio se muestra directamente el formulario de creación de nota; en móvil, un texto de lista vacía con un botón que abre la hoja de creación de nota.",
+      "kind": "explicit",
+      "evidence": [
+        "src/components/atomic-crm/contacts/ContactShow.tsx:184-203",
+        "src/components/atomic-crm/contacts/ContactShow.tsx:316-326"
+      ],
+      "confidence": 0.9,
+      "source": "ui",
+      "verification": "adjusted",
+      "reason": "Se precisa el estado vacío, distinto por plataforma: formulario NoteCreate en línea en escritorio y botón que abre NoteCreateSheet en móvil."
+    },
+    {
+      "id": "R-CONTACTS-69",
+      "module": "contacts",
+      "statement": "En la información personal, cada teléfono es un enlace tel: en el que una extensión final (x123 o ext. 123) se convierte en una pausa (coma) y se eliminan los caracteres que no sean dígitos, «+» o coma; junto al teléfono se muestra su tipo salvo cuando es «Other». El tipo de los emails no se muestra.",
+      "kind": "explicit",
+      "evidence": [
+        "src/components/atomic-crm/contacts/ContactPersonalInfo.tsx:95-111",
+        "src/components/atomic-crm/contacts/ContactPersonalInfo.tsx:115-120",
+        "src/components/atomic-crm/contacts/ContactPersonalInfo.tsx:128-139",
+        "src/components/atomic-crm/contacts/ContactPersonalInfo.tsx:159-169",
+        "src/components/atomic-crm/contacts/ContactShow.test.tsx:181"
+      ],
+      "confidence": 0.9,
+      "source": "test",
+      "verification": "adjusted",
+      "reason": "showType solo se pasa en PhoneRow; EmailRow no lo pasa, así que el tipo del email nunca se muestra."
+    },
+    {
+      "id": "R-CONTACTS-70",
+      "module": "contacts",
+      "statement": "La información personal muestra la indicación de newsletter solo si has_newsletter es verdadero, el enlace a LinkedIn (en pestaña nueva) solo si hay linkedin_url, y un botón que copia cada email al portapapeles.",
+      "kind": "explicit",
+      "evidence": [
+        "src/components/atomic-crm/contacts/ContactPersonalInfo.tsx:29-50",
+        "src/components/atomic-crm/contacts/ContactPersonalInfo.tsx:87-92"
+      ],
+      "confidence": 0.9,
+      "source": "ui",
+      "verification": "confirmed"
+    },
+    {
+      "id": "R-CONTACTS-71",
+      "module": "contacts",
+      "statement": "La información de contexto del contacto muestra su background (si lo tiene), la fecha de alta (first_seen), la fecha de última actividad (last_seen) y quién lo sigue, con un texto distinto si el responsable es el usuario actual.",
+      "kind": "explicit",
+      "evidence": [
+        "src/components/atomic-crm/contacts/ContactBackgroundInfo.tsx:18-64"
+      ],
+      "confidence": 0.9,
+      "source": "ui",
+      "verification": "confirmed"
+    },
+    {
+      "id": "R-CONTACTS-72",
+      "module": "contacts",
+      "statement": "Cada fila de la lista de contactos de escritorio muestra el avatar, nombre y apellido y, en una línea secundaria que solo aparece si hay título, empresa o tareas pendientes: el título en la empresa, el número de tareas pendientes solo si es mayor que cero y las etiquetas (por tanto, sin título, empresa ni tareas no se muestran las etiquetas); y, solo si hay last_seen, la última actividad relativa con el estado. La fila móvil no muestra etiquetas ni última actividad y muestra siempre el estado.",
+      "kind": "explicit",
+      "evidence": [
+        "src/components/atomic-crm/contacts/ContactListContent.tsx:130-171",
+        "src/components/atomic-crm/contacts/ContactListContent.tsx:250-297"
+      ],
+      "confidence": 0.9,
+      "source": "ui",
+      "verification": "adjusted",
+      "reason": "Las etiquetas están dentro del bloque condicionado a title || company_id != null || nb_tasks, y la regla no distinguía la fila móvil, que es diferente."
+    },
+    {
+      "id": "R-CONTACTS-73",
+      "module": "contacts",
+      "statement": "En la lista de escritorio, Mayús+clic en la casilla de un contacto selecciona o deselecciona el rango entre la última casilla pulsada y la actual.",
+      "kind": "explicit",
+      "evidence": [
+        "src/components/atomic-crm/contacts/ContactListContent.tsx:38-67"
+      ],
+      "confidence": 0.85,
       "source": "ui",
       "verification": "confirmed"
     }

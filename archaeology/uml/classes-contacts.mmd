@@ -1,0 +1,88 @@
+%%{init: {"flowchart": {"curve": "linear"}}}%%
+%% rules: R-CONTACTS-01, R-CONTACTS-02, R-CONTACTS-04, R-CONTACTS-05, R-CONTACTS-08, R-CONTACTS-09, R-CONTACTS-11, R-CONTACTS-12, R-CONTACTS-13, R-CONTACTS-14, R-CONTACTS-15, R-CONTACTS-16, R-CONTACTS-17, R-CONTACTS-18, R-CONTACTS-19, R-CONTACTS-20, R-CONTACTS-21, R-CONTACTS-22, R-CONTACTS-24, R-CONTACTS-25, R-CONTACTS-27, R-CONTACTS-37, R-CONTACTS-42, R-CONTACTS-60, R-CONTACTS-65
+classDiagram
+    class Contact {
+        +id
+        +first_name : obligatorio en el formulario (R-CONTACTS-01)
+        +last_name : obligatorio en el formulario (R-CONTACTS-01)
+        +gender : male, female, nonbinary (R-CONTACTS-11)
+        +title
+        +background
+        +avatar : jsonb con src, calculado por trigger (R-CONTACTS-16)
+        +first_seen : fecha del cliente al crear (R-CONTACTS-04)
+        +last_seen : fecha del cliente al crear (R-CONTACTS-04)
+        +has_newsletter
+        +status : nulo, vacio o noteStatus (R-CONTACTS-12, R-CONTACTS-13)
+        +tags : List~bigint~ sin FK (R-CONTACTS-37)
+        +company_id : nulo permitido (R-CONTACTS-18)
+        +sales_id : obligatorio en el formulario, trigger si falta (R-CONTACTS-02, R-CONTACTS-15)
+        +linkedin_url : http o https y linkedin.com (R-CONTACTS-09)
+        +email_jsonb : List~EmailEntry~ en minusculas (R-CONTACTS-14)
+        +phone_jsonb : List~PhoneEntry~ sin validar formato (R-CONTACTS-08)
+    }
+    class EmailEntry {
+        +email
+        +type : Work, Home, Other solo en la UI (R-CONTACTS-08)
+    }
+    class PhoneEntry {
+        +number
+        +type : Work, Home, Other solo en la UI (R-CONTACTS-08)
+    }
+    class AvatarContacto {
+        +src : Gravatar o favicon o texto ERROR (R-CONTACTS-17)
+        +iniciales : respaldo en la UI (R-CONTACTS-60)
+    }
+    class ContactNote {
+        +id
+        +contact_id
+        +sales_id
+        +date
+        +status
+    }
+    class Task {
+        +contact_id
+        +done_date
+    }
+    class Company {
+        +id
+    }
+    class Sales {
+        +id
+        +disabled
+    }
+    class Tag {
+        +id
+        +name
+        +color : por defecto en importacion f9f9f9 (R-CONTACTS-42)
+    }
+    class Deal {
+        +contact_ids : List~bigint~ sin FK (R-CONTACTS-20)
+    }
+    class ContactsSummary {
+        +company_name
+        +email_fts
+        +phone_fts
+        +nb_tasks : solo tareas sin done_date (R-CONTACTS-25)
+    }
+    class BusquedaGlobal {
+        +fts : nombre peso A, titulo, background, emails, telefonos (R-CONTACTS-27)
+    }
+    class ContactosRecientes {
+        +maximo : 5 contactos de las ultimas 24 horas (R-CONTACTS-65)
+    }
+    Company "0..1" --> "0..*" Contact : tiene, borrado en cascada (R-CONTACTS-18)
+    Sales "1" --> "0..*" Contact : responsable (R-CONTACTS-02, R-CONTACTS-15)
+    Contact "1" --> "0..*" ContactNote : tiene, borrado en cascada (R-CONTACTS-19)
+    Contact "1" --> "0..*" Task : tiene, borrado en cascada (R-CONTACTS-19)
+    Contact "1" *-- "0..*" EmailEntry : email_jsonb (R-CONTACTS-08)
+    Contact "1" *-- "0..*" PhoneEntry : phone_jsonb (R-CONTACTS-08)
+    Contact "1" *-- "0..1" AvatarContacto : avatar (R-CONTACTS-16, R-CONTACTS-60)
+    Contact ..> Tag : tags sin FK, el trigger quita la etiqueta borrada (R-CONTACTS-37)
+    Deal ..> Contact : contact_ids sin integridad, borrar no limpia (R-CONTACTS-20)
+    ContactNote ..> Contact : al insertar adelanta last_seen si es posterior (R-CONTACTS-22)
+    ContactsSummary ..> Contact : lectura de lista y ficha, la escritura va a contacts (R-CONTACTS-24)
+    ContactsSummary ..> Task : cuenta tareas pendientes (R-CONTACTS-25)
+    BusquedaGlobal ..> Contact : indexa (R-CONTACTS-27)
+    ContactosRecientes ..> Contact : recuerda las fichas abiertas (R-CONTACTS-65)
+    note for Contact "Triggers BEFORE: minusculas en emails (R-CONTACTS-14), luego avatar (R-CONTACTS-16). RLS using true para todo usuario autenticado (R-CONTACTS-21)"
+    note for Contact "El formulario de alta no ofrece status, nace nulo (R-CONTACTS-13). Filas de email y telefono nulas se descartan antes de guardar (R-CONTACTS-05)"

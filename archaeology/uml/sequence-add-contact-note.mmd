@@ -1,0 +1,22 @@
+%%{init: {"flowchart": {"curve": "linear"}}}%%
+%% rules: R-CONTACTS-12, R-CONTACTS-19, R-CONTACTS-21, R-CONTACTS-22, R-CONTACTS-23, R-CONTACTS-68
+sequenceDiagram
+    actor U as Usuario
+    participant UI as ContactShow / NoteCreate / NoteCreateSheet
+    participant DP as Data provider
+    participant DB as Supabase (contact_notes, contacts)
+    U->>UI: Abre la ficha del contacto
+    Note over UI: Sin notas, escritorio muestra el formulario y movil un boton que abre la hoja (R-CONTACTS-68)
+    U->>UI: Escribe la nota, elige un estado y envia
+    UI->>DP: create contact_notes
+    DP->>DB: INSERT contact_notes (RLS para usuarios autenticados) (R-CONTACTS-21)
+    DB->>DB: Trigger AFTER INSERT adelanta contacts.last_seen a la fecha de la nota si es posterior (R-CONTACTS-22)
+    Note over DB: Si last_seen del contacto es nulo la comparacion da nulo y no se actualiza, una actualizacion de la nota no dispara el trigger (R-CONTACTS-22)
+    DB-->>DP: nota creada
+    DP-->>UI: nota creada
+    UI->>DP: update contacts con last_seen igual a la fecha actual y status igual al elegido (R-CONTACTS-23)
+    DP->>DB: UPDATE contacts sin comparar con el last_seen anterior (R-CONTACTS-23)
+    DB-->>UI: contacto actualizado
+    UI-->>U: Notas por fecha descendente de 25 en 25 (R-CONTACTS-68)
+    Note over DB: Si se borra el contacto se borran en cascada sus notas (R-CONTACTS-19)
+    Note over UI: El estado se puede cambiar tambien desde el panel lateral, de inmediato y en modo optimista (R-CONTACTS-12)

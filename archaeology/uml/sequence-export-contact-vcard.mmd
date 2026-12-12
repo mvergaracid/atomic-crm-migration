@@ -1,0 +1,19 @@
+%%{init: {"flowchart": {"curve": "linear"}}}%%
+%% rules: R-CONTACTS-46, R-CONTACTS-47, R-CONTACTS-48, R-CONTACTS-49, R-CONTACTS-58
+sequenceDiagram
+    actor U as Usuario
+    participant UI as ContactAside / ExportVCardButton
+    participant IMG as Servidor de la imagen de avatar
+    U->>UI: Pulsa exportar a vCard en el panel de edicion de escritorio (R-CONTACTS-58)
+    UI->>UI: Construye la tarjeta 3.0 con N, FN, TITLE, ORG, EMAIL, TEL, URL y NOTE con CRLF (R-CONTACTS-46)
+    Note over UI: Si un email o telefono no tiene tipo la exportacion falla (R-CONTACTS-49)
+    opt El contacto tiene avatar.src
+        UI->>IMG: fetch de la imagen
+        alt Error de red o CORS
+            IMG-->>UI: excepcion, se omite la foto (R-CONTACTS-47)
+        else Respuesta HTTP, incluso de error
+            IMG-->>UI: cuerpo y tipo MIME, no se comprueba response.ok (R-CONTACTS-47)
+            UI->>UI: PHOTO en base64 plegada a 75 caracteres, PNG si no hay tipo (R-CONTACTS-47)
+        end
+    end
+    UI-->>U: Descarga first_name_last_name.vcf con tipo text/vcard (R-CONTACTS-48)

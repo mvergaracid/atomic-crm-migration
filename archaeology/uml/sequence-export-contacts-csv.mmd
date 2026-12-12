@@ -1,0 +1,15 @@
+%%{init: {"flowchart": {"curve": "linear"}}}%%
+%% rules: R-CONTACTS-24, R-CONTACTS-35, R-CONTACTS-39
+sequenceDiagram
+    actor U as Usuario
+    participant UI as ContactList / ExportButton
+    participant DP as Data provider
+    participant DB as Supabase (contacts_summary)
+    U->>UI: Pulsa exportar, con o sin contactos seleccionados (R-CONTACTS-35)
+    UI->>DP: getList contacts
+    DP->>DB: SELECT contacts_summary (R-CONTACTS-24)
+    DB-->>UI: contactos
+    UI->>UI: Agrega company, sales y tags separadas por coma y espacio (R-CONTACTS-39)
+    UI->>UI: Agrega email_work, home, other y phone_work, home, other con el primero de cada tipo (R-CONTACTS-39)
+    UI->>UI: Serializa email_jsonb y phone_jsonb como texto JSON y elimina email_fts y phone_fts (R-CONTACTS-39)
+    UI-->>U: Descarga el archivo contacts (R-CONTACTS-39)

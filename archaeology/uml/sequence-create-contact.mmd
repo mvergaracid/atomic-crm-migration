@@ -1,0 +1,28 @@
+%%{init: {"flowchart": {"curve": "linear"}}}%%
+%% rules: R-CONTACTS-01, R-CONTACTS-02, R-CONTACTS-03, R-CONTACTS-04, R-CONTACTS-05, R-CONTACTS-07, R-CONTACTS-08, R-CONTACTS-09, R-CONTACTS-10, R-CONTACTS-13, R-CONTACTS-14, R-CONTACTS-15, R-CONTACTS-16, R-CONTACTS-17, R-CONTACTS-21, R-CONTACTS-61, R-CONTACTS-62
+sequenceDiagram
+    actor U as Usuario
+    participant UI as ContactCreate / ContactCreateSheet / ContactInputs
+    participant DP as Data provider
+    participant DB as Supabase (contacts)
+    U->>UI: Abre el alta de contacto
+    UI->>UI: Valores iniciales, responsable el usuario, una fila de email y una de telefono con tipo Work, genero male (R-CONTACTS-03)
+    Note over UI: El formulario no ofrece el campo estado (R-CONTACTS-13)
+    U->>UI: Escribe un email y sale del campo
+    UI->>UI: Si nombre y apellido estan vacios los deduce de la parte local del email (R-CONTACTS-10)
+    U->>UI: Completa y envia el formulario
+    UI->>UI: Valida nombre y apellido obligatorios (R-CONTACTS-01) y responsable obligatorio (R-CONTACTS-02)
+    UI->>UI: Valida formato de email (R-CONTACTS-07), linkedin_url (R-CONTACTS-09) y tipo Work, Home u Other (R-CONTACTS-08)
+    UI->>UI: Descarta filas de email y telefono nulas, si no queda ninguna guarda null (R-CONTACTS-05)
+    UI->>UI: first_seen y last_seen con la hora actual del cliente y tags vacias (R-CONTACTS-04)
+    UI->>DP: create contacts
+    DP->>DB: INSERT contacts (RLS using true) (R-CONTACTS-21)
+    opt Sin sales_id
+        DB->>DB: set_sales_id_default asigna el vendedor del usuario autenticado (R-CONTACTS-15)
+    end
+    DB->>DB: Trigger 10 pasa a minusculas los emails (R-CONTACTS-14)
+    DB->>DB: Trigger 20 calcula el avatar si no hay y hay emails, Gravatar o favicon (R-CONTACTS-16, R-CONTACTS-17)
+    DB-->>DP: contacto creado
+    DP-->>UI: registro creado
+    UI-->>U: Muestra el contacto
+    Note over DP: En FakeRest el cliente fija las fechas si faltan y copia company_name (R-CONTACTS-62) y calcula el avatar (R-CONTACTS-61)

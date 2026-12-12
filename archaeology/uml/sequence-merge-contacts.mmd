@@ -1,0 +1,39 @@
+%%{init: {"flowchart": {"curve": "linear"}}}%%
+%% rules: R-CONTACTS-20, R-CONTACTS-50, R-CONTACTS-51, R-CONTACTS-52, R-CONTACTS-53, R-CONTACTS-54, R-CONTACTS-55, R-CONTACTS-56, R-CONTACTS-57, R-CONTACTS-58, R-CONTACTS-59
+sequenceDiagram
+    actor U as Usuario
+    participant UI as ContactAside / ContactMergeButton
+    participant DP as Data provider
+    participant EF as Edge function merge_contacts
+    participant DB as Supabase (contacts, tasks, contact_notes, deals)
+    U->>UI: Abre el dialogo de fusion desde el panel de edicion de escritorio (R-CONTACTS-58)
+    UI->>DP: getList contacts con el mismo nombre y apellido, hasta 10, sin el propio contacto (R-CONTACTS-55)
+    DP-->>UI: candidato sugerido y preseleccionado
+    Note over UI: El contacto actual es el perdedor y el destino es el ganador (R-CONTACTS-55)
+    UI-->>U: Boton deshabilitado hasta elegir destino, aviso de operacion irreversible y lista de lo que se reasigna (R-CONTACTS-56)
+    U->>UI: Confirma la fusion
+    UI->>DP: mergeContacts(loserId, winnerId)
+    DP->>EF: POST merge_contacts
+    EF->>EF: Exige usuario autenticado, 405 si no es POST, 400 si falta un id (R-CONTACTS-53)
+    EF->>DB: BEGIN con rol authenticated, se aplica RLS (R-CONTACTS-50, R-CONTACTS-53)
+    EF->>DB: UPDATE tasks y contact_notes del perdedor hacia el ganador (R-CONTACTS-50)
+    EF->>DB: UPDATE deals.contact_ids sustituye el id sin duplicados (R-CONTACTS-50)
+    EF->>EF: Campos escalares con prioridad al ganador, last_seen el mas reciente (R-CONTACTS-51)
+    EF->>EF: Une emails, telefonos y etiquetas sin duplicados (R-CONTACTS-52)
+    EF->>DB: UPDATE del ganador con los datos fusionados
+    EF->>DB: DELETE del perdedor
+    alt Algo falla
+        DB-->>EF: error, ROLLBACK de todo
+        EF-->>DP: 500 con el mensaje
+        DP-->>UI: Failed to merge contacts
+        UI-->>U: Notifica el error y permanece en el dialogo (R-CONTACTS-57)
+    else Correcto
+        EF->>DB: COMMIT
+        EF-->>DP: ok
+        DP-->>UI: fusion completada
+        UI-->>U: Notifica exito y redirige a la ficha del ganador (R-CONTACTS-57)
+    end
+    Note over EF: No impide loserId igual a winnerId, en ese caso borra el contacto, solo la UI lo evita (R-CONTACTS-50)
+    Note over DB: Borrar un contacto sin fusionar no limpia deals.contact_ids (R-CONTACTS-20)
+    Note over DP: La funcion SQL merge_contacts no la usa la UI pero sigue invocable por RPC (R-CONTACTS-54)
+    Note over DP: En FakeRest la fusion no es transaccional y no reasigna los negocios (R-CONTACTS-59)
