@@ -36,19 +36,23 @@ entries of other modules:
       "migrated": ["apps/target/path/file.ts:17"],
       "test": "rule-tests/tasks.spec.ts › R-TASKS-03 ...",
       "status": "preserved",
-      "reason": "Only when the status is broken or untested."
+      "reason": "Only when the status is broken, untested or out_of_scope."
     }
   ]
 }
 ```
 
 `status` is `preserved` (the test passes on both versions), `broken` (it fails on the migrated
-one, or the test was modified) or `untested` (no test). `preserved` requires `test` and at least
+one, or the test was modified), `untested` (no test) or `out_of_scope` (the user explicitly took
+the rule out of the migration, for example because it only describes a feature the target stack
+drops). `out_of_scope` requires `reason` and `"decision": { "by": "user", "date": "YYYY-MM-DD" }`;
+never set it on your own: propose it and let the user decide. `preserved` requires `test` and at least
 one `migrated` location, unless the rule lives only in a shared layer the migration does not
 touch (for example the database): then `migrated` is `[]` and `reason` says so.
 
 ## 4. Verdict
-Run the rules' tests against the migrated version. Module verdict: `n/total` rules preserved.
+Run the rules' tests against the migrated version. Module verdict: `n/total` rules preserved, plus
+how many are `out_of_scope` (they leave the denominator only with the user's decision).
 Any `broken` or `untested` blocks closing the module; report which ones and why.
 
 ## 5. Cost

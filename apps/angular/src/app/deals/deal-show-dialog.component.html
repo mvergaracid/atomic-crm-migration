@@ -1,0 +1,74 @@
+<app-modal labelledBy="deal-show-title" (closed)="close()">
+  @if (deal(); as deal) {
+    @if (deal.archived_at) {
+      <div class="archived-banner"><h3>Archived Deal</h3></div>
+    }
+
+    <div class="show-header">
+      <h2 id="deal-show-title">{{ deal.name }}</h2>
+      <div>
+        @if (deal.archived_at) {
+          <button type="button" (click)="unarchive(deal)">Send back to the board</button>
+          <button type="button" (click)="remove(deal)">Delete</button>
+        } @else {
+          <button type="button" (click)="archive(deal)">Archive</button>
+          <a [routerLink]="['/deals', deal.id]">Edit</a>
+        }
+      </div>
+    </div>
+
+    <div class="show-field">
+      <span class="field-label">Expected closing date</span>
+      <p>
+        {{ closingText(deal) }}
+        @if (isPastClosing(deal)) {
+          <span class="badge">Past</span>
+        }
+      </p>
+    </div>
+
+    @if (deal.amount !== null) {
+      <div class="show-field">
+        <span class="field-label">Budget</span>
+        <p>{{ formatCompactAmount(deal.amount, currency()) }}</p>
+      </div>
+    }
+
+    @if (deal.categories?.length) {
+      <div class="show-field">
+        <span class="field-label">Categories</span>
+        <p>{{ formatDealCategories(categories(), deal.categories) }}</p>
+      </div>
+    }
+
+    <div class="show-field">
+      <span class="field-label">Stage</span>
+      <p>{{ stageLabel(deal) }}</p>
+    </div>
+
+    @if (contacts().length > 0) {
+      <div class="show-field">
+        <span class="field-label">Contacts</span>
+        @for (contact of contacts(); track contact.id) {
+          <p>
+            <a [href]="'#/contacts/' + contact.id + '/show'"
+              >{{ contact.first_name }} {{ contact.last_name }}</a
+            >
+          </p>
+        }
+      </div>
+    }
+
+    @if (deal.description) {
+      <div class="show-field">
+        <span class="field-label">Description</span>
+        <p class="description">{{ deal.description }}</p>
+      </div>
+    }
+
+    <hr />
+
+    <app-deal-note-create [dealId]="deal.id" (created)="notesVersion.update((version) => version + 1)" />
+    <app-deal-notes [dealId]="deal.id" [refreshKey]="notesVersion()" />
+  }
+</app-modal>

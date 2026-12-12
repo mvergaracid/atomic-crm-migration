@@ -65,7 +65,13 @@ if (path.basename(rel) === "traceability.json") {
     const id = t.id || "(no id)";
     if (known && !known.has(t.id)) errors.push(`${id}: not in rules.json`);
     if (!t.module) errors.push(`${id}: missing 'module'`);
-    if (!["preserved", "broken", "untested"].includes(t.status)) errors.push(`${id}: 'status' must be preserved, broken or untested`);
+    if (!["preserved", "broken", "untested", "out_of_scope"].includes(t.status)) {
+      errors.push(`${id}: 'status' must be preserved, broken, untested or out_of_scope`);
+    }
+    // Only the user can take a rule out of the migration; an agent cannot use it to dodge a hard rule.
+    if (t.status === "out_of_scope" && (!t.decision || t.decision.by !== "user" || !t.decision.date)) {
+      errors.push(`${id}: 'out_of_scope' needs a user decision: "decision": { "by": "user", "date": "YYYY-MM-DD" }`);
+    }
     // The core guarantee of the migration: a rule is preserved only if a test proves it.
     if (t.status === "preserved" && !t.test) errors.push(`${id}: 'preserved' without a test; use 'untested'`);
     if (t.status === "preserved" && (!Array.isArray(t.migrated) || t.migrated.length === 0) && !t.reason) {

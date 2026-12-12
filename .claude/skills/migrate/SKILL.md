@@ -72,7 +72,9 @@ user which steps you skip.
 - Run everything from the repository root. Never modify `REFERENCE` (the hooks enforce it).
 - One module per run. Rules of other modules in `OUT/traceability.json` are kept untouched.
 - A rule is `preserved` only with a test that passes on both versions. Without a test it is
-  `untested`, and that blocks closing the module just like `broken`.
+  `untested`, and that blocks closing the module just like `broken`. Only the user can mark a rule
+  `out_of_scope` (for example, a feature the target stack drops); propose it with the reason and
+  record their decision with its date.
 - When done, report the cost (Claude Code): run `npx spec-archaeologist costs`; if it is not
   available or not allowed, read `<metrics>/costs.jsonl` and give the tokens per agent and model.
   In Copilot, ask the user for the premium requests consumed.

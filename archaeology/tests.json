@@ -1,79 +1,963 @@
 {
   "system": "atomic-crm",
-  "module": "tasks",
-  "status": "complete",
-  "status_note": "21 of 21 rules covered and passing on the original. R-TASKS-01 was adjusted by the user (due date always has a value; a cleared field keeps the last valid value) and its test now encodes that.",
-  "discovery": {
-    "unit": "vitest (npm run test:unit:app); existing partial coverage: src/components/atomic-crm/tasks/tasksPredicate.test.ts, TasksListFilter.test.tsx, TaskCreateSheet.test.tsx",
-    "e2e": "Playwright in e2e/ (playwright.config.ts, baseURL http://localhost:5175, fixtures reset the whole database)",
-    "e2e_needs": "Isolated Supabase on port 54341 (make start-supabase-e2e) and the app on 5175 (make start-app-e2e). The e2e fixtures wipe all tables, so they must never point at the dev instance.",
-    "local_services_found": "Dev Supabase on 127.0.0.1:54321 and Vite on 5173 (`npx vite --port 5173 --strictPort`). The rule tests never wipe tables: each test creates its own users, contacts and tasks on the dev instance and deletes them afterwards.",
-    "router": "hash based (links are #/contacts/1/show); mobile contact tasks tab: ?tab=tasks"
-  },
-  "policies": [
-    {
-      "file": "harness.config.json (validation.extraForbidden) + .claude/rules/validation-commands.md + bash-guard hook",
-      "effect": "Previously blocked every Playwright run for agents. The user removed \"e2e\" from extraForbidden; the guard no longer blocks `npx playwright test`. No workaround was used.",
-      "status": "resolved"
+  "layout_note": "Desde que se anadio el modulo deals, tests.json tiene un mapa por modulo en 'modules'. El contenido de 'tasks' es el objeto original sin cambios. Lo comun a todos los modulos (scaffolding, politicas, hallazgos de entorno) sigue dentro de cada modulo tal como estaba y se refleja resumido en 'shared'.",
+  "shared": {
+    "scaffolding": {
+      "folder": "rule-tests/",
+      "files": [
+        "rule-tests/playwright.config.ts",
+        "rule-tests/playwright.react.config.ts",
+        "rule-tests/playwright.angular.config.ts",
+        "rule-tests/support/env.ts",
+        "rule-tests/support/world.ts",
+        "rule-tests/support/fixtures.ts",
+        "rule-tests/support/use-react.ts",
+        "rule-tests/support/use-angular.ts",
+        "rule-tests/ui/support.ts",
+        "rule-tests/ui/adapters/index.ts",
+        "rule-tests/ui/adapters/react.ts",
+        "rule-tests/ui/adapters/angular.ts"
+      ],
+      "design": "Playwright projects: db (REST/RPC/edge function, no browser), ui-desktop, ui-mobile. Per-version settings (BASE_URL, APP_ADAPTER, CI) live in support/use-react.ts and support/use-angular.ts, imported by the per-version config. UI tests only call the adapter (login, open screens) and otherwise find elements by role and visible text. Time dependent UI tests set the browser clock to a fixed Wednesday, Friday or Saturday. Each test creates its own users and contacts and removes them afterwards."
     },
-    {
-      "file": "headless Chromium",
-      "effect": "Installed and working; browser projects run.",
-      "status": "resolved"
-    }
-  ],
-  "environment_findings": {
-    "hang_root_cause": "The Vite dev server watches the whole project folder. Playwright wrote artifacts (error-context.md) and logs inside rule-tests/, so Vite sent 'page reload' to the page under test mid-test (visible in the Vite log) and page.goto/fill stalled until the 30 s test timeout; the 14-15 minute wall-clock durations were the machine pausing (sleep) while those timers were pending, and the Vite server itself ended up not running. Fix: results and artifacts now go to /tmp/rule-tests-results, there is a hard 60 s test timeout and a 20 min global timeout. Never write logs or results inside the repository folder while the dev server runs.",
-    "residual_flakiness": "The local Supabase auth/REST sometimes answers 'request timed out' or 'statement timeout' under sequential user creation and sign-in. The config allows one retry; a full run shows 0-2 tests passing on retry (reported as flaky), never a rule failing twice."
-  },
-  "scaffolding": {
-    "folder": "rule-tests/",
-    "files": [
-      "rule-tests/playwright.config.ts",
-      "rule-tests/playwright.react.config.ts",
-      "rule-tests/playwright.angular.config.ts",
-      "rule-tests/support/env.ts",
-      "rule-tests/support/world.ts",
-      "rule-tests/support/fixtures.ts",
-      "rule-tests/support/use-react.ts",
-      "rule-tests/support/use-angular.ts",
-      "rule-tests/ui/support.ts",
-      "rule-tests/ui/adapters/index.ts",
-      "rule-tests/ui/adapters/react.ts",
-      "rule-tests/ui/adapters/angular.ts"
+    "policies": [
+      {
+        "file": "harness.config.json (validation.extraForbidden) + .claude/rules/validation-commands.md + bash-guard hook",
+        "effect": "Previously blocked every Playwright run for agents. The user removed \"e2e\" from extraForbidden; the guard no longer blocks `npx playwright test`. No workaround was used.",
+        "status": "resolved"
+      },
+      {
+        "file": "headless Chromium",
+        "effect": "Installed and working; browser projects run.",
+        "status": "resolved"
+      }
     ],
-    "design": "Playwright projects: db (REST/RPC/edge function, no browser), ui-desktop, ui-mobile. Per-version settings (BASE_URL, APP_ADAPTER, CI) live in support/use-react.ts and support/use-angular.ts, imported by the per-version config. UI tests only call the adapter (login, open screens) and otherwise find elements by role and visible text. Time dependent UI tests set the browser clock to a fixed Wednesday, Friday or Saturday. Each test creates its own users and contacts and removes them afterwards."
+    "environment_findings": {
+      "hang_root_cause": "The Vite dev server watches the whole project folder. Playwright wrote artifacts (error-context.md) and logs inside rule-tests/, so Vite sent 'page reload' to the page under test mid-test (visible in the Vite log) and page.goto/fill stalled until the 30 s test timeout; the 14-15 minute wall-clock durations were the machine pausing (sleep) while those timers were pending, and the Vite server itself ended up not running. Fix: results and artifacts now go to /tmp/rule-tests-results, there is a hard 60 s test timeout and a 20 min global timeout. Never write logs or results inside the repository folder while the dev server runs.",
+      "residual_flakiness": "The local Supabase auth/REST sometimes answers 'request timed out' or 'statement timeout' under sequential user creation and sign-in. The config allows one retry; a full run shows 0-2 tests passing on retry (reported as flaky), never a rule failing twice."
+    },
+    "run_all_original": "npx playwright test -c rule-tests/playwright.react.config.ts",
+    "run_all_migrated": "npx playwright test -c rule-tests/playwright.angular.config.ts"
   },
-  "run": {
-    "original": "npx playwright test -c rule-tests/playwright.react.config.ts",
-    "original_db_only": "npx playwright test -c rule-tests/playwright.react.config.ts --project=db",
-    "migrated": "npx playwright test -c rule-tests/playwright.angular.config.ts",
-    "notes": "Requires the dev Supabase on 54321 and the app on its URL (React: http://localhost:5173, Angular: http://localhost:4200, edit support/use-angular.ts if different). The db project is front-end independent. Results go to /tmp/rule-tests-results. Do not redirect output into the repository while a dev server is running."
-  },
-  "last_run_original": "Last full run: 44 passed, 1 flaky, 3 skipped. After adjusting R-TASKS-01, the R-TASKS-01 subset (6 instances, desktop and mobile) was run twice: 6/6 on the second run; on the first, 5 passed and the untouched 'empty description' desktop test failed twice at createUser (local auth timeout, known flakiness). The only remaining skip is R-TASKS-10 on desktop (the sectioned contact list exists on mobile only; the mobile instance runs). The R-TASKS-01 due date clause is no longer fixme.",
-  "rules": [
-    { "id": "R-TASKS-01", "file": "rule-tests/ui/tasks.form.spec.ts", "name": "R-TASKS-01 an empty description is refused by the task form; R-TASKS-01 a task created without a preselected contact requires choosing one; R-TASKS-01 a cleared due date keeps the last valid value and the task is saved", "level": "e2e", "original": "pass", "note": "Las tres clausulas pasan en el original. La clausula de fecha limite codifica la regla ajustada: tras vaciar el campo y salir de el, no aparece 'Required', se crea exactamente una tarea y su due_date es el valor por defecto (hora del reloj congelado, tolerancia de 5 minutos, igual que R-TASKS-02). No se comprueba el valor del input en el DOM." },
-    { "id": "R-TASKS-02", "file": "rule-tests/ui/tasks.form.spec.ts", "name": "R-TASKS-02 a new task starts with type none, due now and assigned to the signed-in user", "level": "e2e", "original": "pass" },
-    { "id": "R-TASKS-03", "file": "rule-tests/db/tasks.db.spec.ts", "name": "R-TASKS-03 a task inserted without sales_id is assigned to the authenticated user's salesperson", "level": "db", "original": "pass" },
-    { "id": "R-TASKS-04", "file": "rule-tests/db/tasks.db.spec.ts; rule-tests/ui/tasks.form.spec.ts", "name": "R-TASKS-04 a task created outside the UI does not touch the contact's last_seen; R-TASKS-04 creating a task from the form sets the contact's last_seen to the client's current time", "level": "db+e2e", "original": "pass", "note": "Database half and UI half both covered." },
-    { "id": "R-TASKS-05", "file": "rule-tests/db/tasks.db.spec.ts", "name": "R-TASKS-05 a task requires a contact and is deleted with its contact", "level": "db", "original": "pass" },
-    { "id": "R-TASKS-06", "file": "rule-tests/ui/tasks.actions.spec.ts", "name": "R-TASKS-06 ticking a task records done_date as now and unticking clears it", "level": "e2e", "original": "pass" },
-    { "id": "R-TASKS-07", "file": "rule-tests/ui/tasks.lists.spec.ts", "name": "R-TASKS-07 completed tasks are drawn struck through and pending ones are not", "level": "e2e", "original": "pass" },
-    { "id": "R-TASKS-08", "file": "rule-tests/ui/tasks.lists.spec.ts", "name": "R-TASKS-08 the lists keep pending tasks and tasks completed less than 5 minutes ago", "level": "e2e", "original": "pass" },
-    { "id": "R-TASKS-09", "file": "rule-tests/ui/tasks.lists.spec.ts", "name": "R-TASKS-09 tasks are grouped by due date into overdue, today, tomorrow, this week and later (Wednesday); R-TASKS-09 on a Saturday the 'This week' section is never shown", "level": "e2e", "original": "pass" },
-    { "id": "R-TASKS-10", "file": "rule-tests/ui/tasks.lists.spec.ts", "name": "R-TASKS-10 a contact's task list shows 'This week' on Wednesday and never on Friday", "level": "e2e", "original": "pass", "note": "Mobile project only (skipped on desktop by design)." },
-    { "id": "R-TASKS-11", "file": "rule-tests/ui/tasks.lists.spec.ts", "name": "R-TASKS-11 the general list shows only my tasks while a contact's list shows everyone's; R-TASKS-11 only the first 1000 tasks by due date are requested, completed ones included", "level": "e2e", "original": "pass" },
-    { "id": "R-TASKS-12", "file": "rule-tests/ui/tasks.lists.spec.ts", "name": "R-TASKS-12 each section shows 5 tasks on desktop and 10 on mobile, and 'Load more' adds 10", "level": "e2e", "original": "pass" },
-    { "id": "R-TASKS-13", "file": "rule-tests/ui/tasks.actions.spec.ts", "name": "R-TASKS-13 postponing to tomorrow moves the due date to the next UTC day counted from now; R-TASKS-13 postponing to next week moves the due date seven days ahead of now at UTC midnight", "level": "e2e", "original": "pass" },
-    { "id": "R-TASKS-14", "file": "rule-tests/ui/tasks.actions.spec.ts", "name": "R-TASKS-14 deleting a task shows a notification and can be undone", "level": "e2e", "original": "pass" },
-    { "id": "R-TASKS-15", "file": "rule-tests/ui/tasks.actions.spec.ts; rule-tests/ui/tasks.form.spec.ts", "name": "R-TASKS-15 a task shows its type label, nothing for none, and the raw value for an unconfigured type; R-TASKS-15 the task form offers the nine default types", "level": "e2e", "original": "pass" },
-    { "id": "R-TASKS-16", "file": "rule-tests/db/tasks.db.spec.ts", "name": "R-TASKS-16 nb_tasks in contacts_summary counts only pending tasks", "level": "db", "original": "pass", "note": "Supabase view only; the FakeRest bookkeeping is not covered." },
-    { "id": "R-TASKS-17", "file": "rule-tests/db/tasks.db.spec.ts", "name": "R-TASKS-17 merging contacts through the merge_contacts function moves every task to the winner", "level": "db", "original": "pass" },
-    { "id": "R-TASKS-18", "file": "rule-tests/db/tasks.db.spec.ts", "name": "R-TASKS-18 global search returns only pending tasks matching text or raw type, newest first, after ranked results", "level": "db", "original": "pass" },
-    { "id": "R-TASKS-19", "file": "rule-tests/db/tasks.db.spec.ts", "name": "R-TASKS-19 any authenticated user can read, update and delete a task assigned to someone else", "level": "db", "original": "pass" },
-    { "id": "R-TASKS-20", "file": "rule-tests/ui/tasks.lists.spec.ts", "name": "R-TASKS-20 the tasks page exists on mobile only", "level": "e2e", "original": "pass" },
-    { "id": "R-TASKS-21", "file": "rule-tests/db/tasks.db.spec.ts", "name": "R-TASKS-21 type, text, due_date and sales_id accept null in the database", "level": "db", "original": "pass" }
-  ],
-  "rules_without_test": {},
-  "open_findings": []
+  "modules": {
+    "tasks": {
+      "system": "atomic-crm",
+      "module": "tasks",
+      "status": "complete",
+      "status_note": "21 of 21 rules covered and passing on the original. R-TASKS-01 was adjusted by the user (due date always has a value; a cleared field keeps the last valid value) and its test now encodes that.",
+      "discovery": {
+        "unit": "vitest (npm run test:unit:app); existing partial coverage: src/components/atomic-crm/tasks/tasksPredicate.test.ts, TasksListFilter.test.tsx, TaskCreateSheet.test.tsx",
+        "e2e": "Playwright in e2e/ (playwright.config.ts, baseURL http://localhost:5175, fixtures reset the whole database)",
+        "e2e_needs": "Isolated Supabase on port 54341 (make start-supabase-e2e) and the app on 5175 (make start-app-e2e). The e2e fixtures wipe all tables, so they must never point at the dev instance.",
+        "local_services_found": "Dev Supabase on 127.0.0.1:54321 and Vite on 5173 (`npx vite --port 5173 --strictPort`). The rule tests never wipe tables: each test creates its own users, contacts and tasks on the dev instance and deletes them afterwards.",
+        "router": "hash based (links are #/contacts/1/show); mobile contact tasks tab: ?tab=tasks"
+      },
+      "policies": [
+        {
+          "file": "harness.config.json (validation.extraForbidden) + .claude/rules/validation-commands.md + bash-guard hook",
+          "effect": "Previously blocked every Playwright run for agents. The user removed \"e2e\" from extraForbidden; the guard no longer blocks `npx playwright test`. No workaround was used.",
+          "status": "resolved"
+        },
+        {
+          "file": "headless Chromium",
+          "effect": "Installed and working; browser projects run.",
+          "status": "resolved"
+        }
+      ],
+      "environment_findings": {
+        "hang_root_cause": "The Vite dev server watches the whole project folder. Playwright wrote artifacts (error-context.md) and logs inside rule-tests/, so Vite sent 'page reload' to the page under test mid-test (visible in the Vite log) and page.goto/fill stalled until the 30 s test timeout; the 14-15 minute wall-clock durations were the machine pausing (sleep) while those timers were pending, and the Vite server itself ended up not running. Fix: results and artifacts now go to /tmp/rule-tests-results, there is a hard 60 s test timeout and a 20 min global timeout. Never write logs or results inside the repository folder while the dev server runs.",
+        "residual_flakiness": "The local Supabase auth/REST sometimes answers 'request timed out' or 'statement timeout' under sequential user creation and sign-in. The config allows one retry; a full run shows 0-2 tests passing on retry (reported as flaky), never a rule failing twice."
+      },
+      "scaffolding": {
+        "folder": "rule-tests/",
+        "files": [
+          "rule-tests/playwright.config.ts",
+          "rule-tests/playwright.react.config.ts",
+          "rule-tests/playwright.angular.config.ts",
+          "rule-tests/support/env.ts",
+          "rule-tests/support/world.ts",
+          "rule-tests/support/fixtures.ts",
+          "rule-tests/support/use-react.ts",
+          "rule-tests/support/use-angular.ts",
+          "rule-tests/ui/support.ts",
+          "rule-tests/ui/adapters/index.ts",
+          "rule-tests/ui/adapters/react.ts",
+          "rule-tests/ui/adapters/angular.ts"
+        ],
+        "design": "Playwright projects: db (REST/RPC/edge function, no browser), ui-desktop, ui-mobile. Per-version settings (BASE_URL, APP_ADAPTER, CI) live in support/use-react.ts and support/use-angular.ts, imported by the per-version config. UI tests only call the adapter (login, open screens) and otherwise find elements by role and visible text. Time dependent UI tests set the browser clock to a fixed Wednesday, Friday or Saturday. Each test creates its own users and contacts and removes them afterwards."
+      },
+      "run": {
+        "original": "npx playwright test -c rule-tests/playwright.react.config.ts",
+        "original_db_only": "npx playwright test -c rule-tests/playwright.react.config.ts --project=db",
+        "migrated": "npx playwright test -c rule-tests/playwright.angular.config.ts",
+        "notes": "Requires the dev Supabase on 54321 and the app on its URL (React: http://localhost:5173, Angular: http://localhost:4200, edit support/use-angular.ts if different). The db project is front-end independent. Results go to /tmp/rule-tests-results. Do not redirect output into the repository while a dev server is running."
+      },
+      "last_run_original": "Last full run: 44 passed, 1 flaky, 3 skipped. After adjusting R-TASKS-01, the R-TASKS-01 subset (6 instances, desktop and mobile) was run twice: 6/6 on the second run; on the first, 5 passed and the untouched 'empty description' desktop test failed twice at createUser (local auth timeout, known flakiness). The only remaining skip is R-TASKS-10 on desktop (the sectioned contact list exists on mobile only; the mobile instance runs). The R-TASKS-01 due date clause is no longer fixme.",
+      "rules": [
+        {
+          "id": "R-TASKS-01",
+          "file": "rule-tests/ui/tasks.form.spec.ts",
+          "name": "R-TASKS-01 an empty description is refused by the task form; R-TASKS-01 a task created without a preselected contact requires choosing one; R-TASKS-01 a cleared due date keeps the last valid value and the task is saved",
+          "level": "e2e",
+          "original": "pass",
+          "note": "Las tres clausulas pasan en el original. La clausula de fecha limite codifica la regla ajustada: tras vaciar el campo y salir de el, no aparece 'Required', se crea exactamente una tarea y su due_date es el valor por defecto (hora del reloj congelado, tolerancia de 5 minutos, igual que R-TASKS-02). No se comprueba el valor del input en el DOM."
+        },
+        {
+          "id": "R-TASKS-02",
+          "file": "rule-tests/ui/tasks.form.spec.ts",
+          "name": "R-TASKS-02 a new task starts with type none, due now and assigned to the signed-in user",
+          "level": "e2e",
+          "original": "pass"
+        },
+        {
+          "id": "R-TASKS-03",
+          "file": "rule-tests/db/tasks.db.spec.ts",
+          "name": "R-TASKS-03 a task inserted without sales_id is assigned to the authenticated user's salesperson",
+          "level": "db",
+          "original": "pass"
+        },
+        {
+          "id": "R-TASKS-04",
+          "file": "rule-tests/db/tasks.db.spec.ts; rule-tests/ui/tasks.form.spec.ts",
+          "name": "R-TASKS-04 a task created outside the UI does not touch the contact's last_seen; R-TASKS-04 creating a task from the form sets the contact's last_seen to the client's current time",
+          "level": "db+e2e",
+          "original": "pass",
+          "note": "Database half and UI half both covered."
+        },
+        {
+          "id": "R-TASKS-05",
+          "file": "rule-tests/db/tasks.db.spec.ts",
+          "name": "R-TASKS-05 a task requires a contact and is deleted with its contact",
+          "level": "db",
+          "original": "pass"
+        },
+        {
+          "id": "R-TASKS-06",
+          "file": "rule-tests/ui/tasks.actions.spec.ts",
+          "name": "R-TASKS-06 ticking a task records done_date as now and unticking clears it",
+          "level": "e2e",
+          "original": "pass"
+        },
+        {
+          "id": "R-TASKS-07",
+          "file": "rule-tests/ui/tasks.lists.spec.ts",
+          "name": "R-TASKS-07 completed tasks are drawn struck through and pending ones are not",
+          "level": "e2e",
+          "original": "pass"
+        },
+        {
+          "id": "R-TASKS-08",
+          "file": "rule-tests/ui/tasks.lists.spec.ts",
+          "name": "R-TASKS-08 the lists keep pending tasks and tasks completed less than 5 minutes ago",
+          "level": "e2e",
+          "original": "pass"
+        },
+        {
+          "id": "R-TASKS-09",
+          "file": "rule-tests/ui/tasks.lists.spec.ts",
+          "name": "R-TASKS-09 tasks are grouped by due date into overdue, today, tomorrow, this week and later (Wednesday); R-TASKS-09 on a Saturday the 'This week' section is never shown",
+          "level": "e2e",
+          "original": "pass"
+        },
+        {
+          "id": "R-TASKS-10",
+          "file": "rule-tests/ui/tasks.lists.spec.ts",
+          "name": "R-TASKS-10 a contact's task list shows 'This week' on Wednesday and never on Friday",
+          "level": "e2e",
+          "original": "pass",
+          "note": "Mobile project only (skipped on desktop by design)."
+        },
+        {
+          "id": "R-TASKS-11",
+          "file": "rule-tests/ui/tasks.lists.spec.ts",
+          "name": "R-TASKS-11 the general list shows only my tasks while a contact's list shows everyone's; R-TASKS-11 only the first 1000 tasks by due date are requested, completed ones included",
+          "level": "e2e",
+          "original": "pass"
+        },
+        {
+          "id": "R-TASKS-12",
+          "file": "rule-tests/ui/tasks.lists.spec.ts",
+          "name": "R-TASKS-12 each section shows 5 tasks on desktop and 10 on mobile, and 'Load more' adds 10",
+          "level": "e2e",
+          "original": "pass"
+        },
+        {
+          "id": "R-TASKS-13",
+          "file": "rule-tests/ui/tasks.actions.spec.ts",
+          "name": "R-TASKS-13 postponing to tomorrow moves the due date to the next UTC day counted from now; R-TASKS-13 postponing to next week moves the due date seven days ahead of now at UTC midnight",
+          "level": "e2e",
+          "original": "pass"
+        },
+        {
+          "id": "R-TASKS-14",
+          "file": "rule-tests/ui/tasks.actions.spec.ts",
+          "name": "R-TASKS-14 deleting a task shows a notification and can be undone",
+          "level": "e2e",
+          "original": "pass"
+        },
+        {
+          "id": "R-TASKS-15",
+          "file": "rule-tests/ui/tasks.actions.spec.ts; rule-tests/ui/tasks.form.spec.ts",
+          "name": "R-TASKS-15 a task shows its type label, nothing for none, and the raw value for an unconfigured type; R-TASKS-15 the task form offers the nine default types",
+          "level": "e2e",
+          "original": "pass"
+        },
+        {
+          "id": "R-TASKS-16",
+          "file": "rule-tests/db/tasks.db.spec.ts",
+          "name": "R-TASKS-16 nb_tasks in contacts_summary counts only pending tasks",
+          "level": "db",
+          "original": "pass",
+          "note": "Supabase view only; the FakeRest bookkeeping is not covered."
+        },
+        {
+          "id": "R-TASKS-17",
+          "file": "rule-tests/db/tasks.db.spec.ts",
+          "name": "R-TASKS-17 merging contacts through the merge_contacts function moves every task to the winner",
+          "level": "db",
+          "original": "pass"
+        },
+        {
+          "id": "R-TASKS-18",
+          "file": "rule-tests/db/tasks.db.spec.ts",
+          "name": "R-TASKS-18 global search returns only pending tasks matching text or raw type, newest first, after ranked results",
+          "level": "db",
+          "original": "pass"
+        },
+        {
+          "id": "R-TASKS-19",
+          "file": "rule-tests/db/tasks.db.spec.ts",
+          "name": "R-TASKS-19 any authenticated user can read, update and delete a task assigned to someone else",
+          "level": "db",
+          "original": "pass"
+        },
+        {
+          "id": "R-TASKS-20",
+          "file": "rule-tests/ui/tasks.lists.spec.ts",
+          "name": "R-TASKS-20 the tasks page exists on mobile only",
+          "level": "e2e",
+          "original": "pass"
+        },
+        {
+          "id": "R-TASKS-21",
+          "file": "rule-tests/db/tasks.db.spec.ts",
+          "name": "R-TASKS-21 type, text, due_date and sales_id accept null in the database",
+          "level": "db",
+          "original": "pass"
+        }
+      ],
+      "rules_without_test": {},
+      "open_findings": []
+    },
+    "deals": {
+      "module": "deals",
+      "status": "complete",
+      "status_note": "88 de 88 reglas pasan en el original. R-DEALS-52 (Edge Function merge_contacts) y R-DEALS-82 (indice NULL) son tests de paridad del comportamiento actual. 0 reglas sin test.",
+      "discovery": {
+        "unit": "vitest raiz (vitest.config.ts) para la app; para las reglas solo de FakeRest se usa una configuracion propia en Node: rule-tests/unit/vitest.config.ts",
+        "e2e": "Playwright de rule-tests/ contra el Supabase de desarrollo (127.0.0.1:54321) y Vite en http://localhost:5173; los fixtures de e2e/ vacian todas las tablas y no se usan",
+        "router": "hash (#/deals, #/deals/:id/show, #/settings, #/)"
+      },
+      "scaffolding_added": [
+        "rule-tests/ui/deals-support.ts",
+        "rule-tests/ui/deals.board.spec.ts",
+        "rule-tests/ui/deals.form.spec.ts",
+        "rule-tests/ui/deals.show.spec.ts",
+        "rule-tests/ui/deals.list.spec.ts",
+        "rule-tests/ui/deals.settings.spec.ts",
+        "rule-tests/ui/deals.dashboard.spec.ts",
+        "rule-tests/ui/deals.import.spec.ts",
+        "rule-tests/db/deals.db.spec.ts",
+        "rule-tests/db/deals.attachments.db.spec.ts",
+        "rule-tests/unit/vitest.config.ts",
+        "rule-tests/unit/setup.ts",
+        "rule-tests/unit/deals.fakerest.test.ts"
+      ],
+      "adapter_functions_for_angular": {
+        "file": "rule-tests/ui/adapters/react.ts (interface Adapter); angular.ts hoy hereda todo de React",
+        "deals": [
+          "openBoard",
+          "openNewDealForm",
+          "openDeal",
+          "openEditDeal",
+          "boardColumn",
+          "dealCard",
+          "moveCard",
+          "fillDealForm",
+          "saveDealForm",
+          "dragAndCancel",
+          "dropInPlace"
+        ],
+        "settings": [
+          "openSettings",
+          "removeSettingsItem",
+          "addSettingsItem",
+          "togglePipelineStatus",
+          "saveSettings"
+        ],
+        "dashboard": [
+          "openDashboard",
+          "dashboardText",
+          "chartTooltips"
+        ],
+        "import": [
+          "importDealsCsv"
+        ],
+        "notes": "Los que mas probablemente haya que reimplementar: moveCard/dragAndCancel/dropInPlace (arrastre con teclado de la libreria del tablero), chartTooltips (depende de como se dibuje el grafico: debe devolver textos como 'Feb: +$1,000.00' al pasar el raton por cada barra), removeSettingsItem/addSettingsItem (usan las clases button-remove-<campo>-<n>, button-add-<campo> y el name input[name='<campo>.<n>.label'], que son detalles de React) e importDealsCsv (input de fichero dentro del dialogo)."
+      },
+      "run": {
+        "original": "npx playwright test -c rule-tests/playwright.react.config.ts deals",
+        "original_unit": "npx vitest run -c rule-tests/unit/vitest.config.ts",
+        "migrated": "npx playwright test -c rule-tests/playwright.angular.config.ts deals",
+        "migrated_unit": "no aplica: las reglas FakeRest (R-DEALS-58, 65, 69 parcial, 71, 73) pertenecen al proveedor de datos de demo de React; si la migracion Angular tambien trae un proveedor de demo hay que apuntar rule-tests/unit/deals.fakerest.test.ts a el",
+        "notes": "Los comandos no llevan prefijo de variables de entorno: la URL y el adaptador salen de rule-tests/support/use-react.ts y use-angular.ts. Los resultados van a /tmp/rule-tests-results."
+      },
+      "last_run_original": {
+        "playwright": {
+          "startTime": "2026-12-07T02:25:58.834Z",
+          "duration": 314523.61,
+          "expected": 109,
+          "skipped": 83,
+          "unexpected": 0,
+          "flaky": 0
+        },
+        "unit": {
+          "passed": 10,
+          "failed": 0,
+          "total": 10
+        }
+      },
+      "rules": [
+        {
+          "id": "R-DEALS-01",
+          "file": "rule-tests/ui/deals.form.spec.ts",
+          "name": "R-DEALS-01 the stage is required and can only be chosen among the configured stages",
+          "level": "e2e",
+          "original": "pass"
+        },
+        {
+          "id": "R-DEALS-02",
+          "file": "rule-tests/ui/deals.form.spec.ts",
+          "name": "R-DEALS-02 a new deal proposes the stage 'opportunity' even when the configured stages do not include it",
+          "level": "e2e",
+          "original": "pass"
+        },
+        {
+          "id": "R-DEALS-03",
+          "file": "rule-tests/db/deals.db.spec.ts",
+          "name": "R-DEALS-03 the database requires a stage but accepts any text as a stage",
+          "level": "db",
+          "original": "pass"
+        },
+        {
+          "id": "R-DEALS-04",
+          "file": "rule-tests/ui/deals.board.spec.ts",
+          "name": "R-DEALS-04 the default stages, in order, are opportunity, proposal-sent, in-negociation, won, lost and delayed",
+          "level": "e2e",
+          "original": "pass"
+        },
+        {
+          "id": "R-DEALS-05",
+          "file": "rule-tests/ui/deals.board.spec.ts",
+          "name": "R-DEALS-05 the board has one column per configured stage, in configuration order, and each column lists its deals by ascending index",
+          "level": "e2e",
+          "original": "pass"
+        },
+        {
+          "id": "R-DEALS-06",
+          "file": "rule-tests/ui/deals.board.spec.ts",
+          "name": "R-DEALS-06 a deal whose stage is not configured is shown in the first column and keeps its stored stage",
+          "level": "e2e",
+          "original": "pass"
+        },
+        {
+          "id": "R-DEALS-07",
+          "file": "rule-tests/ui/deals.board.spec.ts",
+          "name": "R-DEALS-07 the visible order of a column is ascending by index, so index 0 is on top",
+          "level": "e2e",
+          "original": "pass"
+        },
+        {
+          "id": "R-DEALS-08",
+          "file": "rule-tests/ui/deals.form.spec.ts",
+          "name": "R-DEALS-08 a new deal is created at index 0 and the deals of the same stage move down one",
+          "level": "e2e",
+          "original": "pass"
+        },
+        {
+          "id": "R-DEALS-09",
+          "file": "rule-tests/ui/deals.form.spec.ts",
+          "name": "R-DEALS-09 a new deal only shifts the deals loaded in the filtered list; hidden deals keep their index",
+          "level": "e2e",
+          "original": "pass"
+        },
+        {
+          "id": "R-DEALS-10",
+          "file": "rule-tests/ui/deals.board.spec.ts",
+          "name": "R-DEALS-10 dragging inside a column gives the deal the index of its destination and shifts the deals in between",
+          "level": "e2e",
+          "original": "pass"
+        },
+        {
+          "id": "R-DEALS-11",
+          "file": "rule-tests/ui/deals.board.spec.ts",
+          "name": "R-DEALS-11 dragging to another column changes the stage and takes the destination index, closing the gap in the source column and opening one in the destination",
+          "level": "e2e",
+          "original": "pass"
+        },
+        {
+          "id": "R-DEALS-12",
+          "file": "rule-tests/ui/deals.board.spec.ts",
+          "name": "R-DEALS-12 dropping a deal outside every column, or back where it was, changes nothing",
+          "level": "e2e",
+          "original": "pass"
+        },
+        {
+          "id": "R-DEALS-13",
+          "file": "rule-tests/ui/deals.board.spec.ts",
+          "name": "R-DEALS-13 dropping after the last visible deal of another column, or in an empty one, uses the number of deals of that stage (archived included) plus one; R-DEALS-13 dropping at the end of the same column takes the index of the last visible deal",
+          "level": "e2e",
+          "original": "pass"
+        },
+        {
+          "id": "R-DEALS-14",
+          "file": "rule-tests/ui/deals.board.spec.ts",
+          "name": "R-DEALS-14 reordering also updates the deals of the stage that the active filter hides; R-DEALS-14 a stage holding more than 100 deals is not fully reindexed by a drag",
+          "level": "e2e",
+          "original": "pass"
+        },
+        {
+          "id": "R-DEALS-15",
+          "file": "rule-tests/ui/deals.form.spec.ts",
+          "name": "R-DEALS-15 changing the stage in the edit form saves only the stage: no index is recalculated",
+          "level": "e2e",
+          "original": "pass"
+        },
+        {
+          "id": "R-DEALS-16",
+          "file": "rule-tests/ui/deals.board.spec.ts",
+          "name": "R-DEALS-16 each column shows the sum of the amounts of its visible deals in the configured currency",
+          "level": "e2e",
+          "original": "pass"
+        },
+        {
+          "id": "R-DEALS-17",
+          "file": "rule-tests/ui/deals.settings.spec.ts",
+          "name": "R-DEALS-17 pipeline statuses default to won and the selection chosen in settings is saved",
+          "level": "e2e",
+          "original": "pass"
+        },
+        {
+          "id": "R-DEALS-18",
+          "file": "rule-tests/ui/deals.dashboard.spec.ts",
+          "name": "R-DEALS-18 the dashboard does not show a deals pipeline widget",
+          "level": "e2e",
+          "original": "pass",
+          "note": "El widget no esta montado: el test comprueba que el panel no muestra 'Deals Pipeline'. La logica interna del widget (excluir 'lost', estados de pipeline, solo mis deals) no es observable y queda sin test."
+        },
+        {
+          "id": "R-DEALS-19",
+          "file": "rule-tests/db/deals.db.spec.ts",
+          "name": "R-DEALS-19 deals have no last_seen column, so ordering them by it fails",
+          "level": "db",
+          "original": "pass"
+        },
+        {
+          "id": "R-DEALS-20",
+          "file": "rule-tests/ui/deals.dashboard.spec.ts",
+          "name": "R-DEALS-20 won deals add up and lost deals subtract, by the literal stage values won and lost; R-DEALS-20 the configured pipeline statuses do not change what counts as won or pending",
+          "level": "e2e",
+          "original": "pass"
+        },
+        {
+          "id": "R-DEALS-21",
+          "file": "rule-tests/ui/deals.dashboard.spec.ts",
+          "name": "R-DEALS-21 pending deals are weighted by stage: 0.2, 0.5, 0.8 and 0.3",
+          "level": "e2e",
+          "original": "pass"
+        },
+        {
+          "id": "R-DEALS-22",
+          "file": "rule-tests/ui/deals.dashboard.spec.ts",
+          "name": "R-DEALS-22 a deal in a custom stage, neither won nor lost, breaks the pending amount (not a number)",
+          "level": "e2e",
+          "original": "pass",
+          "note": "Caracterizacion del NaN: con un deal en etapa personalizada el grafico no dibuja ninguna barra (ni importes finitos) para ese mes; el test comprueba que no aparece ningun importe finito y que el panel carga."
+        },
+        {
+          "id": "R-DEALS-23",
+          "file": "rule-tests/ui/deals.dashboard.spec.ts",
+          "name": "R-DEALS-23 only the first 100 deals of the last six months, oldest first, are charted; R-DEALS-23 deals created more than six months ago are not charted",
+          "level": "e2e",
+          "original": "pass",
+          "note": "El limite de 100 se prueba creando deals para completar exactamente 100 filas en la ventana de 6 meses y uno mas reciente, que debe quedar fuera. Falla de forma explicita si la base compartida ya tiene 100 deals recientes."
+        },
+        {
+          "id": "R-DEALS-24",
+          "file": "rule-tests/ui/deals.dashboard.spec.ts",
+          "name": "R-DEALS-24 archived deals still count in the chart",
+          "level": "e2e",
+          "original": "pass"
+        },
+        {
+          "id": "R-DEALS-25",
+          "file": "rule-tests/ui/deals.show.spec.ts",
+          "name": "R-DEALS-25 archiving a deal stores the current date in archived_at without changing stage or index, then returns to the board; R-DEALS-25 when archiving fails an error is shown and the deal stays open and active",
+          "level": "e2e",
+          "original": "pass"
+        },
+        {
+          "id": "R-DEALS-26",
+          "file": "rule-tests/ui/deals.board.spec.ts",
+          "name": "R-DEALS-26 the board lists only deals that are not archived",
+          "level": "e2e",
+          "original": "pass"
+        },
+        {
+          "id": "R-DEALS-27",
+          "note": "The archived list is not filtered by user, so the first test scopes its assertions to its own token-prefixed deals (the day header each sits under and their relative order; the three day headers must be present) instead of exact equality over all headers. The 'no button' test cannot be independent of foreign data: the button depends on any archived deal existing, so it passes only while no other archived deal exists in the shared database.",
+          "file": "rule-tests/ui/deals.show.spec.ts",
+          "name": "R-DEALS-27 archived deals are listed apart, newest archive first, grouped by day, and the button only exists when there is one; R-DEALS-27 without archived deals there is no button to view them",
+          "level": "e2e",
+          "original": "pass"
+        },
+        {
+          "id": "R-DEALS-28",
+          "file": "rule-tests/ui/deals.show.spec.ts",
+          "name": "R-DEALS-28 unarchiving puts the deal at index 0 and renumbers the other deals of the stage (archived included) from their position + 1",
+          "level": "e2e",
+          "original": "pass"
+        },
+        {
+          "id": "R-DEALS-29",
+          "file": "rule-tests/ui/deals.show.spec.ts",
+          "name": "R-DEALS-29 an unarchived deal ends up at the top of its column, although a code comment says it goes last",
+          "level": "e2e",
+          "original": "pass"
+        },
+        {
+          "id": "R-DEALS-30",
+          "file": "rule-tests/ui/deals.show.spec.ts",
+          "name": "R-DEALS-30 an active deal offers Archive and Edit; an archived one shows a notice and offers Send back and Delete, without Edit",
+          "level": "e2e",
+          "original": "pass"
+        },
+        {
+          "id": "R-DEALS-31",
+          "file": "rule-tests/db/deals.db.spec.ts",
+          "name": "R-DEALS-31 global search returns no archived deal and no note of an archived deal",
+          "level": "db",
+          "original": "pass"
+        },
+        {
+          "id": "R-DEALS-32",
+          "file": "rule-tests/db/deals.db.spec.ts",
+          "name": "R-DEALS-32 nb_deals in companies_summary counts every deal of the company, archived ones included",
+          "level": "db",
+          "original": "pass"
+        },
+        {
+          "id": "R-DEALS-33",
+          "file": "rule-tests/db/deals.db.spec.ts",
+          "name": "R-DEALS-33 the activity log still lists the creation of an archived deal",
+          "level": "db",
+          "original": "pass"
+        },
+        {
+          "id": "R-DEALS-34",
+          "file": "rule-tests/ui/deals.settings.spec.ts",
+          "name": "R-DEALS-34 a stage used only by an archived deal cannot be removed; R-DEALS-34 a category used only by an archived deal cannot be removed",
+          "level": "e2e",
+          "original": "pass"
+        },
+        {
+          "id": "R-DEALS-35",
+          "file": "rule-tests/db/deals.db.spec.ts; rule-tests/ui/deals.form.spec.ts",
+          "name": "R-DEALS-35 the database requires a deal name; R-DEALS-35 the deal name is required in the form",
+          "level": "db+e2e",
+          "original": "pass"
+        },
+        {
+          "id": "R-DEALS-36",
+          "file": "rule-tests/ui/deals.form.spec.ts",
+          "name": "R-DEALS-36 the company is required in the form",
+          "level": "e2e",
+          "original": "pass"
+        },
+        {
+          "id": "R-DEALS-37",
+          "file": "rule-tests/db/deals.db.spec.ts; rule-tests/ui/deals.show.spec.ts",
+          "name": "R-DEALS-37 company_id accepts null in the database; R-DEALS-37 a deal without company is shown on the board with only its name",
+          "level": "db+e2e",
+          "original": "pass"
+        },
+        {
+          "id": "R-DEALS-38",
+          "file": "rule-tests/ui/deals.form.spec.ts",
+          "name": "R-DEALS-38 the amount starts at 0 in the form and a deal is never saved without one",
+          "level": "e2e",
+          "original": "pass"
+        },
+        {
+          "id": "R-DEALS-39",
+          "file": "rule-tests/db/deals.db.spec.ts; rule-tests/ui/deals.show.spec.ts",
+          "name": "R-DEALS-39 amount is a nullable integer column; R-DEALS-39 a deal without amount is shown on the board and on its page without an amount",
+          "level": "db+e2e",
+          "original": "pass"
+        },
+        {
+          "id": "R-DEALS-40",
+          "file": "rule-tests/ui/deals.form.spec.ts",
+          "name": "R-DEALS-40 the expected closing date is optional and must lie between 1900-01-01 and 2900-12-31; R-DEALS-40 a deal can be saved without an expected closing date and with the upper bound",
+          "level": "e2e",
+          "original": "pass"
+        },
+        {
+          "id": "R-DEALS-41",
+          "file": "rule-tests/db/deals.db.spec.ts",
+          "name": "R-DEALS-41 the database rejects expected closing dates outside 1900-01-01 to 2900-12-31 and accepts null",
+          "level": "db",
+          "original": "pass"
+        },
+        {
+          "id": "R-DEALS-42",
+          "file": "rule-tests/ui/deals.show.spec.ts",
+          "name": "R-DEALS-42 a closing date before now is marked 'Past'; a later one is not",
+          "level": "e2e",
+          "original": "pass"
+        },
+        {
+          "id": "R-DEALS-43",
+          "file": "rule-tests/ui/deals.show.spec.ts",
+          "name": "R-DEALS-43 a closing date of today is already 'Past' because it is compared as UTC midnight; R-DEALS-43 west of UTC the badge appears while it is still the day before locally; R-DEALS-43 east of UTC the badge appears only hours after the local midnight",
+          "level": "e2e",
+          "original": "pass"
+        },
+        {
+          "id": "R-DEALS-44",
+          "file": "rule-tests/ui/deals.show.spec.ts",
+          "name": "R-DEALS-44 the page says there is no closing date when it is null; R-DEALS-44 a stored closing date that is not YYYY-MM-DD is shown as invalid without failing",
+          "level": "e2e",
+          "original": "pass"
+        },
+        {
+          "id": "R-DEALS-45",
+          "file": "rule-tests/ui/deals.form.spec.ts",
+          "name": "R-DEALS-45 categories are optional, multiple choice and offered from the configured list; R-DEALS-45 a deal can be saved without any category",
+          "level": "e2e",
+          "original": "pass"
+        },
+        {
+          "id": "R-DEALS-46",
+          "file": "rule-tests/db/deals.db.spec.ts; rule-tests/ui/deals.show.spec.ts",
+          "name": "R-DEALS-46 the database accepts categories that are not configured; R-DEALS-46 a category that is not configured is shown with its raw value",
+          "level": "db+e2e",
+          "original": "pass"
+        },
+        {
+          "id": "R-DEALS-47",
+          "file": "rule-tests/ui/deals.settings.spec.ts",
+          "name": "R-DEALS-47 removing a stage that a deal uses is rejected with the list of blocked values and nothing is saved; R-DEALS-47 removing a category that a deal uses is rejected with the list of blocked values and nothing is saved; R-DEALS-47 removing a stage that no deal uses is accepted",
+          "level": "e2e",
+          "original": "pass"
+        },
+        {
+          "id": "R-DEALS-48",
+          "file": "rule-tests/ui/deals.settings.spec.ts",
+          "name": "R-DEALS-48 a stage whose value duplicates another one is rejected and nothing is saved; R-DEALS-48 a category whose value duplicates another one is rejected and nothing is saved",
+          "level": "e2e",
+          "original": "pass"
+        },
+        {
+          "id": "R-DEALS-49",
+          "file": "rule-tests/ui/deals.form.spec.ts",
+          "name": "R-DEALS-49 the contacts of a deal are optional, default to an empty list and are chosen among the contacts",
+          "level": "e2e",
+          "original": "pass"
+        },
+        {
+          "id": "R-DEALS-50",
+          "file": "rule-tests/db/deals.db.spec.ts",
+          "name": "R-DEALS-50 contact_ids has no foreign key: unknown contacts are accepted and deleted contacts stay in the array",
+          "level": "db",
+          "original": "pass"
+        },
+        {
+          "id": "R-DEALS-51",
+          "file": "rule-tests/db/deals.db.spec.ts",
+          "name": "R-DEALS-51 deleting a company deletes its deals and deleting a deal deletes its notes",
+          "level": "db",
+          "original": "pass"
+        },
+        {
+          "id": "R-DEALS-52",
+          "file": "rule-tests/db/deals.db.spec.ts",
+          "name": "R-DEALS-52 merging two contacts with the merge_contacts SQL function replaces the loser by the winner in deals, without duplicates; R-DEALS-52 parity: merging two contacts through the merge_contacts Edge Function keeps the loser id in deals and appends the winner, duplicating it when already present",
+          "level": "db",
+          "original": "pass",
+          "note": "Test de paridad del comportamiento del original. Defecto real del original: la Edge Function merge_contacts (index.ts linea 132) no quita el id del perdedor porque bigint[] llega como cadenas; el ganador se anade y se duplica si ya estaba. Ningun otro test lo cubre; la version migrada debe reproducirlo. La funcion SQL cumple la regla."
+        },
+        {
+          "id": "R-DEALS-53",
+          "file": "rule-tests/ui/deals.form.spec.ts",
+          "name": "R-DEALS-53 a deal created from the form is owned by the signed-in user",
+          "level": "e2e",
+          "original": "pass"
+        },
+        {
+          "id": "R-DEALS-54",
+          "file": "rule-tests/db/deals.db.spec.ts",
+          "name": "R-DEALS-54 a deal inserted without sales_id is assigned to the authenticated user's salesperson",
+          "level": "db",
+          "original": "pass"
+        },
+        {
+          "id": "R-DEALS-55",
+          "file": "rule-tests/ui/deals.form.spec.ts",
+          "name": "R-DEALS-55 the deal form has no owner field and editing a deal does not reassign it",
+          "level": "e2e",
+          "original": "pass"
+        },
+        {
+          "id": "R-DEALS-56",
+          "file": "rule-tests/ui/deals.list.spec.ts",
+          "name": "R-DEALS-56 a non-administrator can only switch 'only my deals' on and off; R-DEALS-56 an administrator filters by account manager with a selector of salespeople instead",
+          "level": "e2e",
+          "original": "pass"
+        },
+        {
+          "id": "R-DEALS-57",
+          "file": "rule-tests/db/deals.db.spec.ts",
+          "name": "R-DEALS-57 any authenticated user can read, update and delete deals and deal notes of someone else",
+          "level": "db",
+          "original": "pass"
+        },
+        {
+          "id": "R-DEALS-58",
+          "file": "rule-tests/unit/deals.fakerest.test.ts",
+          "name": "R-DEALS-58 deleting a salesperson hands deals, companies, contacts and contact notes to the chosen user but not deal notes; R-DEALS-58 deleting a salesperson without saying who receives their records is refused",
+          "level": "unit",
+          "original": "pass",
+          "note": "Solo FakeRest (modo demo): vitest en Node contra createDataProvider. Ninguna pantalla invoca ese borrado."
+        },
+        {
+          "id": "R-DEALS-59",
+          "file": "rule-tests/ui/deals.show.spec.ts",
+          "name": "R-DEALS-59 the notes of a deal are listed newest first, 25 at a time with progressive loading; R-DEALS-59 a new note is stored with the deal, the signed-in user and the current date, or the chosen date",
+          "level": "e2e",
+          "original": "pass"
+        },
+        {
+          "id": "R-DEALS-60",
+          "file": "rule-tests/ui/deals.show.spec.ts",
+          "name": "R-DEALS-60 adding a note to a deal does not change the deal's business fields",
+          "level": "e2e",
+          "original": "pass"
+        },
+        {
+          "id": "R-DEALS-61",
+          "file": "rule-tests/db/deals.attachments.db.spec.ts",
+          "name": "R-DEALS-61 changing the attachments of a deal note, deleting the note, or deleting its deal removes the stored files",
+          "level": "db",
+          "original": "pass"
+        },
+        {
+          "id": "R-DEALS-62",
+          "file": "rule-tests/db/deals.attachments.db.spec.ts",
+          "name": "R-DEALS-62 a note deleted without an authorization header (direct SQL) keeps its files in storage",
+          "level": "db",
+          "original": "pass"
+        },
+        {
+          "id": "R-DEALS-63",
+          "file": "rule-tests/db/deals.attachments.db.spec.ts",
+          "name": "R-DEALS-63 a stored file is deleted only when no record references it any more",
+          "level": "db",
+          "original": "pass"
+        },
+        {
+          "id": "R-DEALS-64",
+          "file": "rule-tests/ui/deals.show.spec.ts",
+          "name": "R-DEALS-64 files attached to a deal note are uploaded to storage and the note keeps the uploaded reference",
+          "level": "e2e",
+          "original": "pass"
+        },
+        {
+          "id": "R-DEALS-65",
+          "file": "rule-tests/unit/deals.fakerest.test.ts",
+          "name": "R-DEALS-65 a deal note attachment gets its MIME type from the file and no attachment becomes an empty list; R-DEALS-65 deleting a deal note does not touch any attachment storage",
+          "level": "unit",
+          "original": "pass",
+          "note": "Solo FakeRest (modo demo): vitest en Node contra createDataProvider."
+        },
+        {
+          "id": "R-DEALS-66",
+          "file": "rule-tests/db/deals.db.spec.ts",
+          "name": "R-DEALS-66 creating a deal adds a deal.created entry to the activity log with its date, company and owner",
+          "level": "db",
+          "original": "pass"
+        },
+        {
+          "id": "R-DEALS-67",
+          "file": "rule-tests/db/deals.db.spec.ts",
+          "name": "R-DEALS-67 every deal note adds a dealNote.created entry with the note date, the note's owner and the deal's company",
+          "level": "db",
+          "original": "pass"
+        },
+        {
+          "id": "R-DEALS-68",
+          "file": "rule-tests/db/deals.db.spec.ts",
+          "name": "R-DEALS-68 stage changes, edits and archiving of a deal add no entry to the activity log",
+          "level": "db",
+          "original": "pass"
+        },
+        {
+          "id": "R-DEALS-69",
+          "file": "rule-tests/unit/deals.fakerest.test.ts",
+          "name": "R-DEALS-69 the activity log keeps at most the 250 most recent entries; R-DEALS-69 filtered by company, deal notes are found only through the 250 most recent deals of that company",
+          "level": "unit",
+          "original": "pass",
+          "note": "Solo la parte FakeRest (limites de 250). La vista SQL activity_log no tiene esos limites y no se compara aqui."
+        },
+        {
+          "id": "R-DEALS-70",
+          "file": "rule-tests/db/deals.db.spec.ts; rule-tests/ui/deals.show.spec.ts",
+          "name": "R-DEALS-70 nb_deals in companies_summary is calculated by the view and follows a deal that changes company; R-DEALS-70 the company page offers the deals tab only when the company has deals",
+          "level": "db+e2e",
+          "original": "pass"
+        },
+        {
+          "id": "R-DEALS-71",
+          "file": "rule-tests/unit/deals.fakerest.test.ts",
+          "name": "R-DEALS-71 nb_deals goes up when a deal is created and down when it is deleted, but is not recalculated when the deal changes company",
+          "level": "unit",
+          "original": "pass",
+          "note": "Solo FakeRest (modo demo): el contador almacenado no se recalcula al cambiar de empresa."
+        },
+        {
+          "id": "R-DEALS-72",
+          "file": "rule-tests/db/deals.db.spec.ts",
+          "name": "R-DEALS-72 created_at and updated_at default to now and updated_at is not renewed when a deal is edited",
+          "level": "db",
+          "original": "pass"
+        },
+        {
+          "id": "R-DEALS-73",
+          "file": "rule-tests/unit/deals.fakerest.test.ts",
+          "name": "FakeRest data provider, deal rules R-DEALS-73 deal filters use the PostgREST syntax archived_at@is null lists the active deals; FakeRest data provider, deal rules R-DEALS-73 deal filters use the PostgREST syntax archived_at@not.is null lists the archived deals; FakeRest data provider, deal rules R-DEALS-73 deal filters use the PostgREST syntax categories@ov lists the deals having any of the given categories",
+          "level": "unit",
+          "original": "pass",
+          "note": "Solo FakeRest (modo demo): traduccion de filtros ra-data-postgrest."
+        },
+        {
+          "id": "R-DEALS-74",
+          "file": "rule-tests/ui/deals.list.spec.ts",
+          "name": "R-DEALS-74 the category filter lists the deals that have any of the selected categories",
+          "level": "e2e",
+          "original": "pass"
+        },
+        {
+          "id": "R-DEALS-75",
+          "file": "rule-tests/ui/deals.list.spec.ts",
+          "name": "R-DEALS-75 the text search matches name and description, and also categories by value or label, ignoring case",
+          "level": "e2e",
+          "original": "pass"
+        },
+        {
+          "id": "R-DEALS-76",
+          "file": "rule-tests/ui/deals.import.spec.ts",
+          "name": "R-DEALS-76 a row without a name fails alone, unknown columns are ignored and missing ones get their defaults",
+          "level": "e2e",
+          "original": "pass"
+        },
+        {
+          "id": "R-DEALS-77",
+          "file": "rule-tests/ui/deals.import.spec.ts",
+          "name": "R-DEALS-77 the stage is taken by value or by label ignoring case, and defaults to the first stage",
+          "level": "e2e",
+          "original": "pass"
+        },
+        {
+          "id": "R-DEALS-78",
+          "file": "rule-tests/ui/deals.import.spec.ts",
+          "name": "R-DEALS-78 categories are split on commas and semicolons, accepted by value or label, and unknown ones are dropped",
+          "level": "e2e",
+          "original": "pass"
+        },
+        {
+          "id": "R-DEALS-79",
+          "file": "rule-tests/ui/deals.import.spec.ts",
+          "name": "R-DEALS-79 companies are matched by trimmed exact name, the lowest id wins and unknown ones are created once",
+          "level": "e2e",
+          "original": "pass"
+        },
+        {
+          "id": "R-DEALS-80",
+          "file": "rule-tests/ui/deals.import.spec.ts",
+          "name": "R-DEALS-80 the amount is rounded to the nearest integer and an empty or non numeric one is left empty",
+          "level": "e2e",
+          "original": "pass"
+        },
+        {
+          "id": "R-DEALS-81",
+          "file": "rule-tests/ui/deals.import.spec.ts",
+          "name": "R-DEALS-81 the closing date is kept only when it is a real YYYY-MM-DD date in the allowed range, and the deal is created anyway",
+          "level": "e2e",
+          "original": "pass"
+        },
+        {
+          "id": "R-DEALS-82",
+          "file": "rule-tests/ui/deals.import.spec.ts",
+          "name": "R-DEALS-82 imported deals are appended at the end of their stage, in CSV order, counting archived deals; R-DEALS-82 parity: when a deal of the stage has a NULL index, numbering still continues after the highest non-null index",
+          "level": "e2e",
+          "original": "pass",
+          "note": "Test de paridad del comportamiento del original. Con un deal de index NULL y otro de index 9 en la etapa, la importacion numera 10 y 11: lastIndexOf (useDealImport.ts:135-142) pide index DESC y el data provider ordena con nullslast (dataProvider.ts:33), asi que el NULL nunca va primero."
+        },
+        {
+          "id": "R-DEALS-83",
+          "file": "rule-tests/ui/deals.import.spec.ts",
+          "name": "R-DEALS-83 imported deals belong to the importing user, have no contacts and share one creation and update time",
+          "level": "e2e",
+          "original": "pass"
+        },
+        {
+          "id": "R-DEALS-84",
+          "file": "rule-tests/ui/deals.list.spec.ts",
+          "name": "R-DEALS-84 the export is the framework's default CSV of the listed deals: raw columns, archived deals excluded",
+          "level": "e2e",
+          "original": "pass"
+        },
+        {
+          "id": "R-DEALS-85",
+          "file": "rule-tests/ui/deals.board.spec.ts",
+          "name": "R-DEALS-85 the board does not paginate: it shows at most 100 non-archived deals",
+          "level": "e2e",
+          "original": "pass"
+        },
+        {
+          "id": "R-DEALS-86",
+          "file": "rule-tests/ui/deals.list.spec.ts",
+          "name": "R-DEALS-86 with no deals and no filters the board is replaced by an empty state that offers to create or import deals when contacts exist; R-DEALS-86 without contacts the empty state only invites to create the first contact; R-DEALS-86 the empty state keeps the list of archived deals reachable",
+          "level": "e2e",
+          "original": "pass"
+        },
+        {
+          "id": "R-DEALS-87",
+          "file": "rule-tests/db/deals.db.spec.ts",
+          "name": "R-DEALS-87 the database accepts a stage that is not configured, such as the MCP example 'won-deal'",
+          "level": "db",
+          "original": "pass"
+        },
+        {
+          "id": "R-DEALS-88",
+          "file": "rule-tests/db/deals.db.spec.ts",
+          "name": "R-DEALS-88 deleting a deal does not renumber the index of the other deals of its stage",
+          "level": "db",
+          "original": "pass"
+        }
+      ],
+      "rules_without_test": {},
+      "open_findings": []
+    }
+  }
 }

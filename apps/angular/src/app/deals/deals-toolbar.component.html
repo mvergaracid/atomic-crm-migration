@@ -1,0 +1,81 @@
+<div class="deals-toolbar">
+  <input
+    type="text"
+    aria-label="Search"
+    placeholder="Search"
+    [value]="searchText()"
+    (input)="onSearchInput($event)"
+  />
+
+  @if (companyShown()) {
+    <app-autocomplete-combobox
+      ariaLabel="Company"
+      placeholder="Company"
+      [options]="companyOptions()"
+      [value]="store.filters().company_id ?? null"
+      [selectedLabel]="companyLabel()"
+      [clearable]="true"
+      (search)="onCompanySearch($event)"
+      (valueChange)="onCompanyChange($event)"
+    />
+  }
+
+  @if (categoriesShown()) {
+    <app-multi-select-combobox
+      ariaLabel="Categories"
+      [options]="categoryOptions()"
+      [value]="store.filters().categories ?? []"
+      (valueChange)="onCategoriesChange($event)"
+    />
+  }
+
+  @if (isAdmin()) {
+    <app-autocomplete-combobox
+      ariaLabel="Account manager"
+      placeholder="Account manager"
+      [options]="salesOptions()"
+      [value]="store.filters().sales_id ?? null"
+      [selectedLabel]="salesLabel()"
+      [clearable]="true"
+      (search)="onSalesSearch($event)"
+      (valueChange)="onSalesChange($event)"
+    />
+  } @else {
+    <button
+      type="button"
+      role="switch"
+      id="only-mine"
+      [attr.aria-checked]="store.filters().sales_id !== undefined"
+      (click)="toggleOnlyMine()"
+    ></button>
+    <label for="only-mine">Only deals I manage</label>
+  }
+
+  <button type="button" [cdkMenuTriggerFor]="filterMenu">Add filter</button>
+  <ng-template #filterMenu>
+    <div cdkMenu class="filter-menu">
+      <button
+        type="button"
+        cdkMenuItemCheckbox
+        [cdkMenuItemChecked]="companyShown()"
+        (cdkMenuItemTriggered)="toggleCompanyFilter()"
+      >Company</button>
+      <button
+        type="button"
+        cdkMenuItemCheckbox
+        [cdkMenuItemChecked]="categoriesShown()"
+        (cdkMenuItemTriggered)="toggleCategoriesFilter()"
+      >Categories</button>
+    </div>
+  </ng-template>
+
+  <button type="button" (click)="exportDeals()">Export</button>
+  <button
+    type="button"
+    [disabled]="runner.isImporting()"
+    [title]="runner.isImporting() ? 'Import in progress…' : null"
+    (click)="openImport()"
+  >Import CSV</button>
+
+  <a routerLink="/deals/create">New Deal</a>
+</div>

@@ -11,6 +11,10 @@ import { AuthService } from '../core/auth.service';
       <a class="brand" routerLink="/">Atomic CRM</a>
       <nav aria-label="CRM navigation">
         <a routerLink="/">Dashboard</a>
+        <a routerLink="/deals">Deals</a>
+        @if (auth.identity()?.administrator) {
+          <a routerLink="/settings">Settings</a>
+        }
         <button type="button" (click)="logout()">Logout</button>
       </nav>
     </header>
@@ -20,7 +24,7 @@ import { AuthService } from '../core/auth.service';
   `,
 })
 export class DesktopLayout {
-  private readonly auth = inject(AuthService);
+  protected readonly auth = inject(AuthService);
   private readonly router = inject(Router);
 
   protected async logout(): Promise<void> {

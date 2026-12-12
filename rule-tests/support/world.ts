@@ -15,6 +15,23 @@ export interface TestUser {
   lastName: string;
 }
 
+export interface DealRow {
+  id: number;
+  name: string;
+  company_id: number | null;
+  contact_ids: number[] | null;
+  categories: string[] | null;
+  stage: string;
+  description: string | null;
+  amount: number | null;
+  created_at: string;
+  updated_at: string;
+  archived_at: string | null;
+  expected_closing_date: string | null;
+  sales_id: number | null;
+  index: number | null;
+}
+
 export interface TaskRow {
   id: number;
   contact_id: number;
@@ -144,6 +161,101 @@ export class World {
     return row.id;
   }
 
+  private storageFiles: string[] = [];
+  private dealIds: number[] = [];
+
+  /**
+   * Inserts a deal with the service role. The name always starts with the world
+   * token, which is how deals created through the UI are found again at cleanup.
+   */
+  async createDeal(
+    label: string,
+    fields: Partial<Omit<DealRow, "id" | "name">> = {},
+  ): Promise<DealRow> {
+    const row = must(
+      await this.admin
+        .from("deals")
+        .insert({
+          name: `${this.token} ${label}`,
+          stage: "opportunity",
+          index: 0,
+          amount: 0,
+          categories: [],
+          contact_ids: [],
+          ...fields,
+        })
+        .select("*")
+        .single(),
+    ) as DealRow;
+    this.dealIds.push(row.id);
+    return row;
+  }
+
+  /** Inserts many deals in one request (for list-size rules). */
+  async createDeals(rows: Record<string, unknown>[]): Promise<DealRow[]> {
+    const data = must(
+      await this.admin.from("deals").insert(rows).select("*"),
+    ) as DealRow[];
+    this.dealIds.push(...data.map((d) => d.id));
+    return data;
+  }
+
+  async getDeal(id: number): Promise<DealRow | null> {
+    const { data, error } = await this.admin
+      .from("deals")
+      .select("*")
+      .eq("id", id)
+      .maybeSingle();
+    if (error) throw new Error(error.message);
+    return data as DealRow | null;
+  }
+
+  /** Deals whose name starts with the world token (created here or through the UI). */
+  async myDeals(): Promise<DealRow[]> {
+    return must(
+      await this.admin
+        .from("deals")
+        .select("*")
+        .like("name", `${this.token}%`)
+        .order("id"),
+    ) as DealRow[];
+  }
+
+  /** Makes a test user an administrator (test users are plain salespeople by default). */
+  async makeAdmin(user: TestUser): Promise<void> {
+    must(
+      await this.admin
+        .from("sales")
+        .update({ administrator: true })
+        .eq("id", user.salesId)
+        .select("id"),
+    );
+  }
+
+  private originalConfig: Record<string, unknown> | undefined;
+
+  /**
+   * Replaces the shared app configuration (stages, categories, ...) for the duration of the
+   * test. The original value is restored at cleanup. The app reads it when it starts, so call
+   * this before the first navigation.
+   */
+  async setConfiguration(config: Record<string, unknown>): Promise<void> {
+    if (this.originalConfig === undefined) {
+      const current = must(
+        await this.admin.from("configuration").select("config").eq("id", 1).single(),
+      );
+      this.originalConfig = (current as { config: Record<string, unknown> }).config ?? {};
+    }
+    must(
+      await this.admin.from("configuration").update({ config }).eq("id", 1).select("id"),
+    );
+  }
+
+  /** Remembers a file of the attachments bucket to delete at cleanup. */
+  trackStorageFile(name: string): void {
+    this.storageFiles.push(name);
+  }
+
   /** UI tests set this so the dashboard shows the task panel instead of the onboarding stepper. */
   withNote = false;
 
@@ -188,6 +300,25 @@ export class World {
   }
 
   async cleanup(): Promise<void> {
+    // Deals first: they cascade to their notes, and deals made through the UI are found by name.
+    await this.admin.from("deals").delete().like("name", `${this.token}%`);
+    if (this.dealIds.length) {
+      await this.admin.from("deals").delete().in("id", this.dealIds);
+    }
+    await this.admin.from("companies").delete().like("name", `${this.token}%`);
+    await this.admin.from("contacts").delete().like("last_name", `${this.token}%`);
+    if (this.storageFiles.length) {
+      await this.admin.storage.from("attachments").remove(this.storageFiles);
+    }
+    if (this.originalConfig !== undefined) {
+      await this.admin
+        .from("configuration")
+        .update({ config: this.originalConfig })
+        .eq("id", 1);
+      this.originalConfig = undefined;
+    }
+    this.dealIds = [];
+    this.storageFiles = [];
     // Contacts cascade to their tasks and notes; sales rows reference nothing else.
     if (this.contactIds.length) {
       await this.admin.from("contacts").delete().in("id", this.contactIds);

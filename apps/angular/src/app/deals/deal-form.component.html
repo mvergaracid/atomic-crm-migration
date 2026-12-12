@@ -1,0 +1,91 @@
+<form novalidate (submit)="onSubmit($event)">
+  <div>
+    <label for="deal-name">Name *</label>
+    <input id="deal-name" type="text" [value]="values().name" (input)="setText('name', $event)" />
+    @if (errors().name; as message) {
+      <span class="error">{{ message }}</span>
+    }
+  </div>
+
+  <div>
+    <label for="deal-description">Description</label>
+    <textarea
+      id="deal-description"
+      rows="3"
+      [value]="values().description"
+      (input)="setText('description', $event)"
+    ></textarea>
+  </div>
+
+  <h6>Linked to</h6>
+  <div>
+    <app-autocomplete-combobox
+      label="Company *"
+      [options]="companyOptions()"
+      [value]="values().company_id"
+      [selectedLabel]="values().companyLabel"
+      (valueChange)="chooseCompany($event)"
+      (search)="searchCompanies($event)"
+    />
+    @if (errors().company_id; as message) {
+      <span class="error">{{ message }}</span>
+    }
+  </div>
+  <app-multi-select-combobox
+    label="Contacts"
+    [options]="contactOptions()"
+    [value]="values().contact_ids"
+    [selectedLabels]="contactLabels()"
+    [remote]="true"
+    (valueChange)="chooseContacts($event)"
+    (search)="searchContacts($event)"
+  />
+
+  <h6>Misc</h6>
+  <app-multi-select-combobox
+    label="Categories"
+    [options]="categoryOptions()"
+    [value]="values().categories"
+    (valueChange)="chooseCategories($event)"
+  />
+
+  <div>
+    <label for="deal-amount">Budget *</label>
+    <input id="deal-amount" type="number" [value]="amountText()" (input)="setAmount($event)" />
+    @if (errors().amount; as message) {
+      <span class="error">{{ message }}</span>
+    }
+  </div>
+
+  <div>
+    <label for="deal-closing-date">Expected closing date</label>
+    <input
+      id="deal-closing-date"
+      type="date"
+      [value]="values().expected_closing_date"
+      (input)="setText('expected_closing_date', $event)"
+    />
+    @if (errors().expected_closing_date; as message) {
+      <span class="error">{{ message }}</span>
+    }
+  </div>
+
+  <div>
+    <app-select-combobox
+      label="Stage *"
+      [options]="stageOptions()"
+      [value]="values().stage"
+      [clearable]="true"
+      (valueChange)="chooseStage($event)"
+      (cleared)="chooseStage(null)"
+    />
+    @if (errors().stage; as message) {
+      <span class="error">{{ message }}</span>
+    }
+  </div>
+
+  <div role="toolbar">
+    <button type="button" (click)="cancelled.emit()">Cancel</button>
+    <button type="submit">Save</button>
+  </div>
+</form>

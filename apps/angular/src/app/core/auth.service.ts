@@ -1,6 +1,7 @@
 import { Injectable, inject, signal } from '@angular/core';
 import { SupabaseService } from './supabase.service';
 import { TaskTypesService } from './task-types.service';
+import { ConfigurationService } from './configuration.service';
 
 export interface Identity {
   id: number;
@@ -17,6 +18,7 @@ export interface Identity {
 export class AuthService {
   private readonly supabase = inject(SupabaseService);
   private readonly taskTypes = inject(TaskTypesService);
+  private readonly configuration = inject(ConfigurationService);
 
   readonly identity = signal<Identity | null>(null);
 
@@ -25,6 +27,7 @@ export class AuthService {
     if (error) throw error;
     await this.loadIdentity();
     await this.taskTypes.load();
+    await this.configuration.load();
   }
 
   /** Reads the salesperson of the current session; null when there is no session. */
@@ -52,5 +55,6 @@ export class AuthService {
   async signOut(): Promise<void> {
     await this.supabase.client.auth.signOut();
     this.identity.set(null);
+    this.configuration.reset();
   }
 }

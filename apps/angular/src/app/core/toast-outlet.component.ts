@@ -27,6 +27,7 @@ import { ToastService } from './toast.service';
       flex-direction: column;
       gap: 0.5rem;
       align-items: center;
+      pointer-events: none;
     }
 
     .toast {
@@ -41,6 +42,7 @@ import { ToastService } from './toast.service';
     }
 
     .toast button {
+      pointer-events: auto;
       background: none;
       border: none;
       color: inherit;

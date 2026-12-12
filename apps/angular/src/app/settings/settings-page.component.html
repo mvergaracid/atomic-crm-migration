@@ -1,0 +1,55 @@
+@if (ready()) {
+  <section class="settings-page">
+    <h1>Settings</h1>
+
+    <div class="settings-card">
+      <h2>Deals</h2>
+
+      <h3>Currency</h3>
+      <select aria-label="Currency" (change)="setCurrency($event)">
+        @for (choice of currencyChoices(); track choice.value) {
+          <option [value]="choice.value" [selected]="choice.value === currency()">{{ choice.label }}</option>
+        }
+      </select>
+
+      <h3>Stages</h3>
+      <app-settings-items-list
+        [source]="'dealStages'"
+        [itemLabel]="'Stage'"
+        [items]="stages()"
+        [error]="stageError()"
+        [sortable]="true"
+        (labelChange)="setStageLabel($event)"
+        (add)="addStage()"
+        (remove)="removeStage($event)"
+        (move)="moveStage($event)"
+      />
+
+      <h3>Pipeline Statuses</h3>
+      <p>Select which deal stages should count as pipeline deals.</p>
+      <div class="pipeline-statuses">
+        @for (stage of stages(); track $index) {
+          <button type="button" [attr.aria-pressed]="isPipelineStatus(stage.value)" (click)="togglePipelineStatus(stage.value)">
+            {{ stage.label || stage.value }}
+          </button>
+        }
+      </div>
+
+      <h3>Categories</h3>
+      <app-settings-items-list
+        [source]="'dealCategories'"
+        [itemLabel]="'Category'"
+        [items]="categories()"
+        [error]="categoryError()"
+        (labelChange)="setCategoryLabel($event)"
+        (add)="addCategory()"
+        (remove)="removeCategory($event)"
+      />
+    </div>
+
+    <div class="settings-savebar">
+      <button type="button" (click)="cancel()">Cancel</button>
+      <button type="button" (click)="save()" [disabled]="saving()">{{ saving() ? 'Saving...' : 'Save' }}</button>
+    </div>
+  </section>
+}
