@@ -41,5 +41,33 @@ import { reactAdapter, type Adapter } from "./react";
  *
  * CSV import (steps 15-16)
  * - importDealsCsv: the "Import CSV" dialog with an input[type=file] and the completion message.
+ *
+ * Contacts functions inherited from the React adapter, and the Angular DOM contract each one
+ * depends on (the plan step that builds it, archaeology/migration/contacts/plan.json):
+ *
+ * List (steps 6-8)
+ * - openContactList: /#/contacts with the "Search name, company..." textbox (step 7).
+ * - importContactsCsv: the first "Import CSV" button (toolbar or empty state), an
+ *   input[type=file] inside role=dialog, "Start import" and the "Import complete. Imported N
+ *   records" message (step 10).
+ *
+ * Form, create and edit (steps 11-13)
+ * - openNewContactForm: /#/contacts/create with a "First name" label (step 12).
+ * - openEditContact: /#/contacts/:id with a "First name" label (step 13).
+ *
+ * Contact page (steps 14-16)
+ * - openContact: /#/contacts/:id/show with the "Personal info" heading (step 14).
+ *
+ * Implicit contracts the contact specs rely on (not called by a function above):
+ * - role=group "Email addresses" and "Phone numbers" (fieldset + legend), with one textbox per row
+ *   as the only textbox of the group (step 11).
+ * - role=checkbox row selector placed before the row link, as the first checkbox preceding it
+ *   (step 8).
+ * - tag chip: the tag name as a direct text node with its remove button inside (step 14).
+ * - localStorage key ending in "contacts.recentlyViewed", holding JSON [{ id, viewedAt }] (step 5).
+ * - "Merge Contact" dialog with a combobox for the target contact (step 17).
+ * - header "Search" button that opens the search dialog, with its "Recently viewed" group (step 19).
+ * - vCard export button "Export to vCard" on the edit page (step 18). Its failure must reach
+ *   Playwright as a page error (R-CONTACTS-49), which the component guarantees.
  */
 export const angularAdapter: Adapter = { ...reactAdapter, name: "angular" };

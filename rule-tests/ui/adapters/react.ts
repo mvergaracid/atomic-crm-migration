@@ -38,6 +38,22 @@ export interface Adapter {
   /** Ticks or unticks a task the way the viewport allows (checkbox on desktop, row tap on mobile). */
   toggleTask(page: Page, text: string, isMobile: boolean): Promise<void>;
 
+  // ---- contacts (desktop only in this batch) ----
+
+  /** Opens the new contact form and waits until it is shown. */
+  openNewContactForm(page: Page): Promise<void>;
+  /** Opens the edit form of a contact and waits until its fields are shown. */
+  openEditContact(page: Page, id: number): Promise<void>;
+  /** Opens the contact page (the "show" screen). */
+  openContact(page: Page, id: number): Promise<void>;
+  /** Opens the contacts list. */
+  openContactList(page: Page): Promise<void>;
+  /**
+   * Imports a CSV file of contacts from the contacts list and returns the completion message
+   * ("Import complete. Imported N records, with M errors"). Desktop only.
+   */
+  importContactsCsv(page: Page, csv: string): Promise<string>;
+
   // ---- deals (desktop only: the deals pages are not available on mobile) ----
 
   /** Opens the Kanban board and waits until it has finished loading. */
@@ -162,6 +178,42 @@ export const reactAdapter: Adapter = {
       const row = page.getByText(text).locator("xpath=ancestor::div[.//*[@role='checkbox']][1]");
       await row.getByRole("checkbox").click();
     }
+  },
+
+  async openNewContactForm(page) {
+    await page.goto("/#/contacts/create");
+    await page.getByLabel("First name").waitFor();
+  },
+
+  async openEditContact(page, id) {
+    await page.goto(`/#/contacts/${id}`);
+    await page.getByLabel("First name").waitFor();
+  },
+
+  async openContact(page, id) {
+    await page.goto(`/#/contacts/${id}/show`);
+    await page.getByRole("heading", { name: "Personal info" }).waitFor();
+  },
+
+  async openContactList(page) {
+    await page.goto("/#/contacts");
+    // Desktop list with contacts: the filter sidebar has the name search box (the contacts
+    // list has no "Add filter" menu; that belongs to the deals list).
+    await page.getByRole("textbox", { name: "Search name, company..." }).waitFor();
+  },
+
+  async importContactsCsv(page, csv) {
+    await page.goto("/#/contacts");
+    // The empty state and the list toolbar can both offer the button.
+    await page.getByRole("button", { name: "Import CSV" }).first().click();
+    await page
+      .getByRole("dialog")
+      .locator('input[type="file"]')
+      .setInputFiles({ name: "contacts.csv", mimeType: "text/csv", buffer: Buffer.from(csv) });
+    await page.getByRole("button", { name: "Start import" }).click();
+    const done = page.getByText(/Import complete\. Imported \d+ records/);
+    await done.waitFor({ timeout: 30000 });
+    return (await done.first().innerText()).trim();
   },
 
   async openBoard(page) {

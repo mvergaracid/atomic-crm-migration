@@ -161,6 +161,18 @@ export class World {
     return row.id;
   }
 
+  /** Inserts a tag. Its name always starts with the world token, which is how cleanup finds it. */
+  async createTag(label: string, color = "#eeeeee"): Promise<number> {
+    const row = must(
+      await this.admin
+        .from("tags")
+        .insert({ name: `${this.token} ${label}`, color })
+        .select("id")
+        .single(),
+    );
+    return row.id as number;
+  }
+
   private storageFiles: string[] = [];
   private dealIds: number[] = [];
 
@@ -306,6 +318,7 @@ export class World {
       await this.admin.from("deals").delete().in("id", this.dealIds);
     }
     await this.admin.from("companies").delete().like("name", `${this.token}%`);
+    await this.admin.from("tags").delete().like("name", `${this.token}%`);
     await this.admin.from("contacts").delete().like("last_name", `${this.token}%`);
     if (this.storageFiles.length) {
       await this.admin.storage.from("attachments").remove(this.storageFiles);
