@@ -958,6 +958,938 @@
       ],
       "rules_without_test": {},
       "open_findings": []
+    },
+    "contacts": {
+      "module": "contacts",
+      "status": "in-progress",
+      "status_note": "Batches 1, 2 and 3 (R-CONTACTS-01..73): every rule has a test and passes on the original. The FakeRest-only rules (59, 61, 62, 63, 64) are unit tests that can only run on the React version.",
+      "batches": {
+        "1": {
+          "rules": "R-CONTACTS-01..25",
+          "covered": 25,
+          "pass_on_original": 25
+        },
+        "2": {
+          "rules": "R-CONTACTS-26..50",
+          "covered": 25,
+          "pass_on_original": 25,
+          "note": "R-CONTACTS-49 and R-CONTACTS-50 (self merge) are pinned as suspected defects of the original."
+        },
+        "3": {
+          "rules": "R-CONTACTS-51..73",
+          "covered": 23,
+          "pass_on_original": 23,
+          "note": "R-CONTACTS-59, 61, 62, 63 and 64 are FakeRest-only (unit tests, rule-tests/unit/contacts.fakerest.test.ts); proposed as out_of_scope candidates for Angular, not marked. R-CONTACTS-59 pins a suspected defect (deals are not reassigned)."
+        }
+      },
+      "scaffolding_added": [
+        "rule-tests/ui/contacts-support.ts",
+        "rule-tests/ui/contacts.form.spec.ts",
+        "rule-tests/ui/contacts.show.spec.ts",
+        "rule-tests/db/contacts.db.spec.ts",
+        "rule-tests/ui/adapters/react.ts (adapter functions openNewContactForm, openEditContact, openContact, openContactList; angular.ts inherits them)",
+        "rule-tests/db/contacts.search-tags-merge.db.spec.ts",
+        "rule-tests/ui/contacts-list-support.ts",
+        "rule-tests/ui/contacts.list.spec.ts",
+        "rule-tests/ui/contacts.tags.spec.ts",
+        "rule-tests/ui/contacts.import.spec.ts",
+        "rule-tests/ui/contacts.export.spec.ts",
+        "rule-tests/support/world.ts (createTag, and cleanup of tags named with the world token)",
+        "rule-tests/ui/adapters/react.ts (adapter function importContactsCsv; openContactList now waits for the name search box, it waited for an 'Add filter' button the contacts list does not have and no batch 1 test used it; angular.ts inherits both)",
+        "rule-tests/db/merge-support.ts (mergeAs: calls the merge_contacts edge function as a user; ms)",
+        "rule-tests/db/contacts.merge.db.spec.ts",
+        "rule-tests/ui/contacts.merge.spec.ts",
+        "rule-tests/ui/contacts.show-details.spec.ts",
+        "rule-tests/ui/contacts.rows.spec.ts",
+        "rule-tests/unit/contacts.fakerest.test.ts"
+      ],
+      "run": {
+        "original": "npx playwright test -c rule-tests/playwright.react.config.ts contacts",
+        "migrated": "npx playwright test -c rule-tests/playwright.angular.config.ts contacts",
+        "db_only_original": "npx playwright test -c rule-tests/playwright.react.config.ts --project=db contacts",
+        "unit_original": "npx vitest run -c rule-tests/unit/vitest.config.ts contacts.fakerest"
+      },
+      "last_run_original": {
+        "playwright": {
+          "passed": 27,
+          "failed": 0,
+          "skipped": 16,
+          "note": "skipped = ui-mobile project; batch 1 UI tests cover the desktop layout only"
+        },
+        "batch2": {
+          "playwright": {
+            "note": "Full runs on the original: every batch 2 test passes. contacts.list R-CONTACTS-29, 31, 32 and 34 are timing sensitive on a loaded machine and pass on the configured retry (reported flaky, never failing twice).",
+            "command": "npx playwright test -c rule-tests/playwright.react.config.ts contacts"
+          }
+        },
+        "batch3_and_full_suite": {
+          "playwright": {
+            "passed": 93,
+            "failed": 0,
+            "flaky": 3,
+            "skipped": 73,
+            "note": "skipped = tests of the other viewport (desktop tests skip on ui-mobile and the reverse). Flaky (pass on the configured retry): R-CONTACTS-04, 05 and 07 (batch 1 form tests, timeouts on a loaded machine).",
+            "command": "npx playwright test -c rule-tests/playwright.react.config.ts contacts"
+          },
+          "unit": {
+            "passed": 14,
+            "failed": 0,
+            "note": "contacts.fakerest.test.ts; the whole unit folder has 24 (10 deals).",
+            "command": "npx vitest run -c rule-tests/unit/vitest.config.ts"
+          }
+        }
+      },
+      "notes": [
+        "R-CONTACTS-16 and 17 call the database avatar function; they use only hosts under the reserved .invalid domain and the excluded domain gmail.com, so they do not depend on what gravatar or real sites answer. The Gravatar-200 branch is not covered (no known email with a gravatar).",
+        "R-CONTACTS-17 forces the exception by running psql against the local database (default postgresql://postgres@127.0.0.1:54322/postgres, password postgres; override with SUPABASE_DB_URL / SUPABASE_DB_PASSWORD) inside a transaction that is rolled back. It needs the psql client on the PATH.",
+        "Contact edits are undoable in the React app: the PATCH reaches the database about 5 s after Save, so tests that read the database after an edit poll for up to 20 s.",
+        "The new-contact adapter waits for the Account manager to be filled before returning: typing before the identity loads is lost when the form resets its defaults.",
+        "Mobile (contact side sheet) variants of R-CONTACTS-03, 12 and 23 are not covered in batch 1.",
+        "Batch 2: the vCard button (R-CONTACTS-46..49) and the merge button live on the contact EDIT page (/#/contacts/:id), not on the show page; the tests use adapter.openEditContact.",
+        "Batch 2: tests narrow the shared contact list to their own contacts with the name search (the world token is the last name) or the 'Me' filter; the mobile tests use the sales_id URL filter because mobile has no search box.",
+        "Batch 2: the CSV export test (R-CONTACTS-39) uses the 'Me' filter. Observation, not covered by a rule: with the name search typed in the list, the Export button still exported every contact of the database (6 rows) in a manual run, so the exporter seems to ignore the q search.",
+        "R-CONTACTS-50: the rule says deals are replaced 'without duplicates'; the existing R-DEALS-52 parity test already shows the Edge Function keeps the loser id and duplicates the winner (bigint strings against numbers). The R-CONTACTS-50 tests do not assert deals; they assert tasks, notes, merged emails and phones, company, loser deleted, id validation and no change when the transaction fails. The merged last_seen is not asserted (moving notes touches it).",
+        "R-CONTACTS-49: only the email case is testable through the UI: a contact whose phone has no type makes the edit page (where the vCard button is) fail with 'Something went wrong' before the button can be clicked. The Blob type text/vcard of R-CONTACTS-48 is not observable in a download and is not asserted.",
+        "R-CONTACTS-36/38: the unlink button of a tag chip on the contact page has no accessible name (icon button); the test finds it as the button inside the chip text. The Angular app should keep that structure or the adapter needs an override.",
+        "R-CONTACTS-34: the empty state without filters answers the list request with an empty array through page.route because the shared database always holds other contacts; the filtered empty state uses the real backend with a q that matches nothing.",
+        "Mobile variants covered in batch 2: R-CONTACTS-28 (infinite scroll) and R-CONTACTS-33 (q dropped). Mobile variants of the other list rules are not covered.",
+        "Batch 3: R-CONTACTS-53 the part about the authenticated role and the user's sub (RLS applies) is not observable: all contact, task, note and deal policies are using (true) for authenticated. The test asserts 401 without token and with the anon key, 400, 405 and 500 with the message.",
+        "Batch 3: R-CONTACTS-52 'entries without a key dropped' is tested with an empty email string and a phone without number: the lowercase_email_jsonb trigger turns an email entry with no email key into JSON null, so that case cannot be stored.",
+        "Batch 3: R-CONTACTS-54 is tested at the database (RPC as authenticated and anon, contrasted with the edge function) and in the UI (the merge dialog calls POST /functions/v1/merge_contacts and never /rpc/merge_contacts). The database part judges the schema, not the Angular code.",
+        "Batch 3: R-CONTACTS-65 ages the recently viewed list by editing the localStorage entry whose key ends with 'contacts.recentlyViewed' (the app prefixes the key); the Angular version must store the same JSON ({id, viewedAt}) under a key with that suffix or the test needs an adapter.",
+        "Batch 3: R-CONTACTS-60 'nothing is painted' is asserted as absence of image and of initials in the main area of the contact page.",
+        "Batch 3: the merge dialog tests (R-CONTACTS-55..57) reach the dialog from the edit page (the only place with the button, R-CONTACTS-58) and pick the target by the title shown in its option; the R-CONTACTS-57 failure test mocks the edge function with page.route (500 and a CORS preflight answer)."
+      ],
+      "rules": [
+        {
+          "id": "R-CONTACTS-01",
+          "file": "rule-tests/ui/contacts.form.spec.ts",
+          "name": "R-CONTACTS-01 first name and last name are required in the contact form",
+          "level": "e2e",
+          "original": "pass"
+        },
+        {
+          "id": "R-CONTACTS-02",
+          "file": "rule-tests/ui/contacts.form.spec.ts",
+          "name": "R-CONTACTS-02 the account manager is required and chosen among enabled salespeople sorted by last name",
+          "level": "e2e",
+          "original": "pass"
+        },
+        {
+          "id": "R-CONTACTS-03",
+          "file": "rule-tests/ui/contacts.form.spec.ts",
+          "name": "R-CONTACTS-03 a new contact starts with the signed-in user as manager, one empty email row, one empty phone row and 'male' selected",
+          "level": "e2e",
+          "original": "pass"
+        },
+        {
+          "id": "R-CONTACTS-04",
+          "file": "rule-tests/ui/contacts.form.spec.ts",
+          "name": "R-CONTACTS-04 a contact created from the form gets first_seen and last_seen set to now and an empty tag list",
+          "level": "e2e",
+          "original": "pass"
+        },
+        {
+          "id": "R-CONTACTS-05",
+          "file": "rule-tests/ui/contacts.form.spec.ts",
+          "name": "R-CONTACTS-05 empty email and phone rows are dropped on save and an empty list is stored as null",
+          "level": "e2e",
+          "original": "pass"
+        },
+        {
+          "id": "R-CONTACTS-06",
+          "file": "rule-tests/ui/contacts.form.spec.ts",
+          "name": "R-CONTACTS-06 editing a contact without emails or phones shows an empty row for each, and existing values are kept",
+          "level": "e2e",
+          "original": "pass"
+        },
+        {
+          "id": "R-CONTACTS-07",
+          "file": "rule-tests/ui/contacts.form.spec.ts",
+          "name": "R-CONTACTS-07 emails are validated as emails and phone numbers are not validated",
+          "level": "e2e",
+          "original": "pass"
+        },
+        {
+          "id": "R-CONTACTS-08",
+          "file": "rule-tests/ui/contacts.form.spec.ts",
+          "name": "R-CONTACTS-08 the type of an email or phone can only be Work, Home or Other in the form, while the database accepts any type",
+          "level": "e2e",
+          "original": "pass"
+        },
+        {
+          "id": "R-CONTACTS-09",
+          "file": "rule-tests/ui/contacts.form.spec.ts",
+          "name": "R-CONTACTS-09 linkedin_url is optional and must be an http(s) url on linkedin.com",
+          "level": "e2e",
+          "original": "pass"
+        },
+        {
+          "id": "R-CONTACTS-10",
+          "file": "rule-tests/ui/contacts.form.spec.ts",
+          "name": "R-CONTACTS-10 leaving the email field fills empty first and last names from the email",
+          "level": "e2e",
+          "original": "pass"
+        },
+        {
+          "id": "R-CONTACTS-11",
+          "file": "rule-tests/ui/contacts.form.spec.ts",
+          "name": "R-CONTACTS-11 gender is chosen among male, female and nonbinary, labelled He/Him, She/Her and They/Them",
+          "level": "e2e",
+          "original": "pass"
+        },
+        {
+          "id": "R-CONTACTS-12",
+          "file": "rule-tests/ui/contacts.show.spec.ts",
+          "name": "R-CONTACTS-12 the status is chosen among the configured statuses plus None (empty string), saves at once and does nothing when unchanged",
+          "level": "e2e",
+          "original": "pass"
+        },
+        {
+          "id": "R-CONTACTS-13",
+          "file": "rule-tests/ui/contacts.form.spec.ts",
+          "name": "R-CONTACTS-13 the creation form has no status field and a contact created by hand has no status",
+          "level": "e2e",
+          "original": "pass"
+        },
+        {
+          "id": "R-CONTACTS-14",
+          "file": "rule-tests/db/contacts.db.spec.ts",
+          "name": "R-CONTACTS-14 the database lowercases each email of a contact before the avatar is computed",
+          "level": "db",
+          "original": "pass"
+        },
+        {
+          "id": "R-CONTACTS-15",
+          "file": "rule-tests/db/contacts.db.spec.ts",
+          "name": "R-CONTACTS-15 a contact inserted without sales_id gets the salesperson of the authenticated user",
+          "level": "db",
+          "original": "pass"
+        },
+        {
+          "id": "R-CONTACTS-16",
+          "file": "rule-tests/db/contacts.db.spec.ts",
+          "name": "R-CONTACTS-16 a contact saved without avatar gets one from its first email that yields a url",
+          "level": "db",
+          "original": "pass"
+        },
+        {
+          "id": "R-CONTACTS-17",
+          "file": "rule-tests/db/contacts.db.spec.ts",
+          "name": "R-CONTACTS-17 the avatar url comes from the favicon of the email domain, excluded domains give none and any exception yields the text ERROR that is stored as the avatar",
+          "level": "db",
+          "original": "pass"
+        },
+        {
+          "id": "R-CONTACTS-18",
+          "file": "rule-tests/db/contacts.db.spec.ts",
+          "name": "R-CONTACTS-18 deleting a company deletes its contacts and a contact may have no company",
+          "level": "db",
+          "original": "pass"
+        },
+        {
+          "id": "R-CONTACTS-19",
+          "file": "rule-tests/db/contacts.db.spec.ts",
+          "name": "R-CONTACTS-19 deleting a contact deletes its tasks and notes",
+          "level": "db",
+          "original": "pass"
+        },
+        {
+          "id": "R-CONTACTS-20",
+          "file": "rule-tests/db/contacts.db.spec.ts",
+          "name": "R-CONTACTS-20 deleting a contact leaves its id inside the contact_ids of deals",
+          "level": "db",
+          "original": "pass"
+        },
+        {
+          "id": "R-CONTACTS-21",
+          "file": "rule-tests/db/contacts.db.spec.ts",
+          "name": "R-CONTACTS-21 any authenticated user can read, create, update and delete any contact",
+          "level": "db",
+          "original": "pass"
+        },
+        {
+          "id": "R-CONTACTS-22",
+          "file": "rule-tests/db/contacts.db.spec.ts",
+          "name": "R-CONTACTS-22 a new contact note advances last_seen only when it is later, never when last_seen is null and never on update",
+          "level": "db",
+          "original": "pass"
+        },
+        {
+          "id": "R-CONTACTS-23",
+          "file": "rule-tests/ui/contacts.show.spec.ts",
+          "name": "R-CONTACTS-23 adding a note from the contact page sets last_seen to now, without comparing, and the contact status to the status chosen in the note",
+          "level": "e2e",
+          "original": "pass"
+        },
+        {
+          "id": "R-CONTACTS-24",
+          "file": "rule-tests/ui/contacts.show.spec.ts",
+          "name": "R-CONTACTS-24 the list and the contact page read from contacts_summary, while writes go to the contacts table",
+          "level": "e2e",
+          "original": "pass"
+        },
+        {
+          "id": "R-CONTACTS-25",
+          "file": "rule-tests/db/contacts.db.spec.ts",
+          "name": "R-CONTACTS-25 nb_tasks counts only the tasks without a done date",
+          "level": "db",
+          "original": "pass"
+        },
+        {
+          "id": "R-CONTACTS-12",
+          "file": "rule-tests/ui/contacts.show.spec.ts",
+          "name": "R-CONTACTS-12 (failure) a failed status change is reported to the user",
+          "level": "e2e",
+          "original": "pass"
+        },
+        {
+          "id": "R-CONTACTS-24",
+          "file": "rule-tests/db/contacts.db.spec.ts",
+          "name": "R-CONTACTS-24 the contacts_summary view adds company_name, email_fts, phone_fts and nb_tasks to the contact columns",
+          "level": "db",
+          "original": "pass"
+        },
+        {
+          "id": "R-CONTACTS-26",
+          "file": "rule-tests/ui/contacts.list.spec.ts",
+          "name": "R-CONTACTS-26 the name search matches a substring of first name, last name, company, title, email, phone or background, and one matching word is enough",
+          "level": "e2e",
+          "original": "pass"
+        },
+        {
+          "id": "R-CONTACTS-27",
+          "file": "rule-tests/db/contacts.search-tags-merge.db.spec.ts",
+          "name": "R-CONTACTS-27 global search ignores accents and case, splits on punctuation, needs every word as a prefix and ranks names above other fields",
+          "level": "db",
+          "original": "pass"
+        },
+        {
+          "id": "R-CONTACTS-27",
+          "file": "rule-tests/db/contacts.search-tags-merge.db.spec.ts",
+          "name": "R-CONTACTS-27 global search returns at most 200 results per resource",
+          "level": "db",
+          "original": "pass"
+        },
+        {
+          "id": "R-CONTACTS-28",
+          "file": "rule-tests/ui/contacts.list.spec.ts",
+          "name": "R-CONTACTS-28 on mobile the list loads 25 contacts at a time as the user scrolls",
+          "level": "e2e",
+          "original": "pass"
+        },
+        {
+          "id": "R-CONTACTS-28",
+          "file": "rule-tests/ui/contacts.list.spec.ts",
+          "name": "R-CONTACTS-28 the list shows 25 contacts per page, the most recently seen first",
+          "level": "e2e",
+          "original": "pass"
+        },
+        {
+          "id": "R-CONTACTS-29",
+          "file": "rule-tests/ui/contacts.list.spec.ts",
+          "name": "R-CONTACTS-29 the list can be sorted by first name, last name or last seen",
+          "level": "e2e",
+          "original": "pass"
+        },
+        {
+          "id": "R-CONTACTS-30",
+          "file": "rule-tests/ui/contacts.list.spec.ts",
+          "name": "R-CONTACTS-30 the last activity filter has five ranges bounded by the end of yesterday and the start of the week, month and previous month",
+          "level": "e2e",
+          "original": "pass"
+        },
+        {
+          "id": "R-CONTACTS-31",
+          "file": "rule-tests/ui/contacts.list.spec.ts",
+          "name": "R-CONTACTS-31 the list filters by status and by tag, and offers only the first 10 tags by name",
+          "level": "e2e",
+          "original": "pass"
+        },
+        {
+          "id": "R-CONTACTS-32",
+          "file": "rule-tests/ui/contacts.list.spec.ts",
+          "name": "R-CONTACTS-32 (non administrator) the other salespeople are not offered as filters",
+          "level": "e2e",
+          "original": "pass"
+        },
+        {
+          "id": "R-CONTACTS-32",
+          "file": "rule-tests/ui/contacts.list.spec.ts",
+          "name": "R-CONTACTS-32 the list filters by pending tasks and by account manager (Me, plus the other salespeople for an administrator)",
+          "level": "e2e",
+          "original": "pass"
+        },
+        {
+          "id": "R-CONTACTS-33",
+          "file": "rule-tests/ui/contacts.list.spec.ts",
+          "name": "R-CONTACTS-33 on mobile there is no name search and a q filter from the URL is dropped while the other filters are kept",
+          "level": "e2e",
+          "original": "pass"
+        },
+        {
+          "id": "R-CONTACTS-33",
+          "file": "rule-tests/ui/contacts.list.spec.ts",
+          "name": "R-CONTACTS-33 the name search box is shown on desktop and keeps a q filter that comes from the URL",
+          "level": "e2e",
+          "original": "pass"
+        },
+        {
+          "id": "R-CONTACTS-34",
+          "file": "rule-tests/ui/contacts.list.spec.ts",
+          "name": "R-CONTACTS-34 an empty list without filters shows the invitation to create the first contact and to import; with filters it only says that nothing was found",
+          "level": "e2e",
+          "original": "pass"
+        },
+        {
+          "id": "R-CONTACTS-35",
+          "file": "rule-tests/ui/contacts.tags.spec.ts",
+          "name": "R-CONTACTS-35 selecting contacts offers select all, tag, export and delete; the tag button needs at least one selected contact",
+          "level": "e2e",
+          "original": "pass"
+        },
+        {
+          "id": "R-CONTACTS-36",
+          "file": "rule-tests/ui/contacts.tags.spec.ts",
+          "name": "R-CONTACTS-36 (failure) when an update fails an error is shown, the dialog and the selection stay and the updates already made are kept",
+          "level": "e2e",
+          "original": "pass"
+        },
+        {
+          "id": "R-CONTACTS-36",
+          "file": "rule-tests/ui/contacts.tags.spec.ts",
+          "name": "R-CONTACTS-36 a tag created in the dialog is applied to the whole selection",
+          "level": "e2e",
+          "original": "pass"
+        },
+        {
+          "id": "R-CONTACTS-36",
+          "file": "rule-tests/ui/contacts.tags.spec.ts",
+          "name": "R-CONTACTS-36 bulk tagging adds the tag only to the contacts that lack it, removes it from all when all have it, and clears the selection",
+          "level": "e2e",
+          "original": "pass"
+        },
+        {
+          "id": "R-CONTACTS-37",
+          "file": "rule-tests/db/contacts.search-tags-merge.db.spec.ts",
+          "name": "R-CONTACTS-37 deleting a tag removes it from the tags array of every contact that had it and touches nothing else",
+          "level": "db",
+          "original": "pass"
+        },
+        {
+          "id": "R-CONTACTS-38",
+          "file": "rule-tests/ui/contacts.tags.spec.ts",
+          "name": "R-CONTACTS-38 the contact page offers only the tags the contact lacks (among the first 10 by name), assigns a new tag and unlinking only detaches it",
+          "level": "e2e",
+          "original": "pass"
+        },
+        {
+          "id": "R-CONTACTS-39",
+          "file": "rule-tests/ui/contacts.export.spec.ts",
+          "name": "R-CONTACTS-39 the CSV export has every contact field plus company, sales, tags and the first email and phone of each type, JSON columns as text and no search columns, and downloads as contacts",
+          "level": "e2e",
+          "original": "pass"
+        },
+        {
+          "id": "R-CONTACTS-40",
+          "file": "rule-tests/ui/contacts.import.spec.ts",
+          "name": "R-CONTACTS-40 email_jsonb and phone_jsonb are built from the work, home and other columns, in that order, typed Work, Home and Other, skipping empty ones",
+          "level": "e2e",
+          "original": "pass"
+        },
+        {
+          "id": "R-CONTACTS-41",
+          "file": "rule-tests/ui/contacts.import.spec.ts",
+          "name": "R-CONTACTS-41 the company is resolved by its trimmed name: an existing one is reused, a new one is created once for the whole file, and an empty name leaves no company",
+          "level": "e2e",
+          "original": "pass"
+        },
+        {
+          "id": "R-CONTACTS-42",
+          "file": "rule-tests/ui/contacts.import.spec.ts",
+          "name": "R-CONTACTS-42 the tags column is split on commas, trimmed, empty names are ignored and missing tags are created once with color #f9f9f9",
+          "level": "e2e",
+          "original": "pass"
+        },
+        {
+          "id": "R-CONTACTS-43",
+          "file": "rule-tests/ui/contacts.import.spec.ts",
+          "name": "R-CONTACTS-43 empty first_seen and last_seen take one instant for the whole import, filled ones are converted to ISO, the owner is the importer and the avatar column is ignored",
+          "level": "e2e",
+          "original": "pass"
+        },
+        {
+          "id": "R-CONTACTS-44",
+          "file": "rule-tests/ui/contacts.import.spec.ts",
+          "name": "R-CONTACTS-44 a company cell that is only digits becomes a number and fails its whole batch",
+          "level": "e2e",
+          "original": "pass"
+        },
+        {
+          "id": "R-CONTACTS-44",
+          "file": "rule-tests/ui/contacts.import.spec.ts",
+          "name": "R-CONTACTS-44 a date that cannot be parsed fails the whole batch of 10 rows, the earlier rows of the batch may stay, and the next batch is processed",
+          "level": "e2e",
+          "original": "pass"
+        },
+        {
+          "id": "R-CONTACTS-44",
+          "file": "rule-tests/ui/contacts.import.spec.ts",
+          "name": "R-CONTACTS-44 a row the backend rejects fails alone and is not counted as imported",
+          "level": "e2e",
+          "original": "pass"
+        },
+        {
+          "id": "R-CONTACTS-45",
+          "file": "rule-tests/ui/contacts.import.spec.ts",
+          "name": "R-CONTACTS-45 no value is validated, but numeric looking cells are typed by the CSV parser except in the phone columns",
+          "level": "e2e",
+          "original": "pass"
+        },
+        {
+          "id": "R-CONTACTS-46",
+          "file": "rule-tests/ui/contacts.export.spec.ts",
+          "name": "R-CONTACTS-46 a contact without title, company, url or note has none of those lines",
+          "level": "e2e",
+          "original": "pass"
+        },
+        {
+          "id": "R-CONTACTS-46",
+          "file": "rule-tests/ui/contacts.export.spec.ts",
+          "name": "R-CONTACTS-46 and R-CONTACTS-48 the vCard is a 3.0 card with name, title, organization, typed emails and phones, URL and escaped note, CRLF separated, saved as first_last.vcf",
+          "level": "e2e",
+          "original": "pass"
+        },
+        {
+          "id": "R-CONTACTS-47",
+          "file": "rule-tests/ui/contacts.export.spec.ts",
+          "name": "R-CONTACTS-47 the avatar is downloaded and embedded as a base64 PHOTO folded to 75 characters",
+          "level": "e2e",
+          "original": "pass"
+        },
+        {
+          "id": "R-CONTACTS-47",
+          "file": "rule-tests/ui/contacts.export.spec.ts",
+          "name": "R-CONTACTS-47 the photo is left out when the download fails, and an HTTP error response is embedded as if it were the image",
+          "level": "e2e",
+          "original": "pass"
+        },
+        {
+          "id": "R-CONTACTS-48",
+          "file": "rule-tests/ui/contacts.export.spec.ts",
+          "name": "R-CONTACTS-46 and R-CONTACTS-48 the vCard is a 3.0 card with name, title, organization, typed emails and phones, URL and escaped note, CRLF separated, saved as first_last.vcf",
+          "level": "e2e",
+          "original": "pass"
+        },
+        {
+          "id": "R-CONTACTS-49",
+          "file": "rule-tests/ui/contacts.export.spec.ts",
+          "name": "R-CONTACTS-49 (suspected defect) the vCard export fails and downloads nothing when an email has no type",
+          "level": "e2e",
+          "original": "pass"
+        },
+        {
+          "id": "R-CONTACTS-50",
+          "file": "rule-tests/db/contacts.search-tags-merge.db.spec.ts",
+          "name": "R-CONTACTS-50 (suspected defect) merging a contact with itself succeeds and deletes the contact",
+          "level": "db",
+          "original": "pass"
+        },
+        {
+          "id": "R-CONTACTS-50",
+          "file": "rule-tests/db/contacts.search-tags-merge.db.spec.ts",
+          "name": "R-CONTACTS-50 merging through the merge_contacts edge function moves tasks and notes, merges the data into the winner and deletes the loser",
+          "level": "db",
+          "original": "pass"
+        },
+        {
+          "id": "R-CONTACTS-50",
+          "file": "rule-tests/db/contacts.search-tags-merge.db.spec.ts",
+          "name": "R-CONTACTS-50 the merge asks for both ids and leaves everything untouched when it fails",
+          "level": "db",
+          "original": "pass"
+        },
+        {
+          "id": "R-CONTACTS-51",
+          "file": "rule-tests/db/contacts.merge.db.spec.ts",
+          "name": "R-CONTACTS-51 the winner's value prevails unless it is null, then the loser's is used; last_seen is the more recent of the two",
+          "level": "db",
+          "original": "pass"
+        },
+        {
+          "id": "R-CONTACTS-51",
+          "file": "rule-tests/db/contacts.merge.db.spec.ts",
+          "name": "R-CONTACTS-51 a winner that has values keeps them, even when the loser's are older or larger",
+          "level": "db",
+          "original": "pass"
+        },
+        {
+          "id": "R-CONTACTS-52",
+          "file": "rule-tests/db/contacts.merge.db.spec.ts",
+          "name": "R-CONTACTS-52 emails and phones are united without duplicates (winner first, entries without a key dropped) and tags are united without repeats",
+          "level": "db",
+          "original": "pass"
+        },
+        {
+          "id": "R-CONTACTS-53",
+          "file": "rule-tests/db/contacts.merge.db.spec.ts",
+          "name": "R-CONTACTS-53 the edge function needs a signed-in user, answers 400 for a missing id, 405 for a method other than POST and 500 with the message when the merge fails",
+          "level": "db",
+          "original": "pass"
+        },
+        {
+          "id": "R-CONTACTS-54",
+          "file": "rule-tests/db/contacts.merge.db.spec.ts",
+          "name": "R-CONTACTS-54 the SQL function merge_contacts is still callable by RPC and differs from the edge function: oldest first_seen, avatar and linkedin_url by COALESCE, emails in jsonb key order",
+          "level": "db",
+          "original": "pass"
+        },
+        {
+          "id": "R-CONTACTS-54",
+          "file": "rule-tests/db/contacts.merge.db.spec.ts",
+          "name": "R-CONTACTS-54 the SQL function raises 'Contact not found' when one of the contacts is missing, also for the anon role, and changes nothing",
+          "level": "db",
+          "original": "pass"
+        },
+        {
+          "id": "R-CONTACTS-54",
+          "file": "rule-tests/ui/contacts.merge.spec.ts",
+          "name": "R-CONTACTS-54 the UI merges through the merge_contacts edge function (POST with loserId and winnerId) and never calls the SQL function over RPC",
+          "level": "e2e",
+          "original": "pass"
+        },
+        {
+          "id": "R-CONTACTS-55",
+          "file": "rule-tests/ui/contacts.merge.spec.ts",
+          "name": "R-CONTACTS-55 the current contact is the one deleted and the preselected target is another contact with exactly the same first and last name",
+          "level": "e2e",
+          "original": "pass"
+        },
+        {
+          "id": "R-CONTACTS-56",
+          "file": "rule-tests/ui/contacts.merge.spec.ts",
+          "name": "R-CONTACTS-56 the merge button is disabled until a target is chosen; then the dialog warns that it is destructive and lists what is reassigned",
+          "level": "e2e",
+          "original": "pass"
+        },
+        {
+          "id": "R-CONTACTS-56",
+          "file": "rule-tests/ui/contacts.merge.spec.ts",
+          "name": "R-CONTACTS-56 a contact with nothing to move says there is no additional data",
+          "level": "e2e",
+          "original": "pass"
+        },
+        {
+          "id": "R-CONTACTS-57",
+          "file": "rule-tests/ui/contacts.merge.spec.ts",
+          "name": "R-CONTACTS-57 a successful merge shows a success message and opens the winner's page",
+          "level": "e2e",
+          "original": "pass"
+        },
+        {
+          "id": "R-CONTACTS-57",
+          "file": "rule-tests/ui/contacts.merge.spec.ts",
+          "name": "R-CONTACTS-57 (failure) a failed merge shows an error and keeps the dialog open on the same contact",
+          "level": "e2e",
+          "original": "pass"
+        },
+        {
+          "id": "R-CONTACTS-58",
+          "file": "rule-tests/ui/contacts.merge.spec.ts",
+          "name": "R-CONTACTS-58 the edit page offers merge, vCard export and delete; the contact page offers none of them",
+          "level": "e2e",
+          "original": "pass"
+        },
+        {
+          "id": "R-CONTACTS-58",
+          "file": "rule-tests/ui/contacts.merge.spec.ts",
+          "name": "R-CONTACTS-58 deleting from the edit page is undoable, returns to the list and deletes the contact",
+          "level": "e2e",
+          "original": "pass"
+        },
+        {
+          "id": "R-CONTACTS-58",
+          "file": "rule-tests/ui/contacts.merge.spec.ts",
+          "name": "R-CONTACTS-58 on mobile the contact page offers neither merge nor vCard, and the edit sheet menu deletes the contact",
+          "level": "e2e",
+          "original": "pass"
+        },
+        {
+          "id": "R-CONTACTS-59",
+          "file": "rule-tests/unit/contacts.fakerest.test.ts",
+          "name": "R-CONTACTS-59 merging moves the tasks and notes to the winner and deletes the loser, but leaves the deals on the deleted contact and updates no counter",
+          "level": "unit",
+          "original": "pass"
+        },
+        {
+          "id": "R-CONTACTS-59",
+          "file": "rule-tests/unit/contacts.fakerest.test.ts",
+          "name": "R-CONTACTS-59 the merged contact takes the winner's values unless null, unites emails, phones and tags, and keeps the loser's last_seen when the winner's is not greater",
+          "level": "unit",
+          "original": "pass"
+        },
+        {
+          "id": "R-CONTACTS-59",
+          "file": "rule-tests/unit/contacts.fakerest.test.ts",
+          "name": "R-CONTACTS-59 (suspected defect) last_seen is compared with greater-than without treating nulls: a winner with a date and a loser without one ends up with no last_seen",
+          "level": "unit",
+          "original": "pass"
+        },
+        {
+          "id": "R-CONTACTS-60",
+          "file": "rule-tests/ui/contacts.show-details.spec.ts",
+          "name": "R-CONTACTS-60 the avatar shows the image, or the upper case initials of first and last name when the image does not load",
+          "level": "e2e",
+          "original": "pass"
+        },
+        {
+          "id": "R-CONTACTS-60",
+          "file": "rule-tests/ui/contacts.show-details.spec.ts",
+          "name": "R-CONTACTS-60 a contact with no avatar and no first or last name shows no avatar at all",
+          "level": "e2e",
+          "original": "pass"
+        },
+        {
+          "id": "R-CONTACTS-61",
+          "file": "rule-tests/unit/contacts.fakerest.test.ts",
+          "name": "R-CONTACTS-61 a new contact with emails gets the Gravatar of its first email when Gravatar answers",
+          "level": "unit",
+          "original": "pass"
+        },
+        {
+          "id": "R-CONTACTS-61",
+          "file": "rule-tests/unit/contacts.fakerest.test.ts",
+          "name": "R-CONTACTS-61 without a Gravatar the avatar is the favicon of the email domain, trying the next email when the domain is not supported",
+          "level": "unit",
+          "original": "pass"
+        },
+        {
+          "id": "R-CONTACTS-61",
+          "file": "rule-tests/unit/contacts.fakerest.test.ts",
+          "name": "R-CONTACTS-61 when nothing is found the avatar is saved with an undefined src",
+          "level": "unit",
+          "original": "pass"
+        },
+        {
+          "id": "R-CONTACTS-61",
+          "file": "rule-tests/unit/contacts.fakerest.test.ts",
+          "name": "R-CONTACTS-61 an avatar that already has a src, or a contact without emails, is left alone and nothing is fetched",
+          "level": "unit",
+          "original": "pass"
+        },
+        {
+          "id": "R-CONTACTS-61",
+          "file": "rule-tests/unit/contacts.fakerest.test.ts",
+          "name": "R-CONTACTS-61 updating a contact that has emails and no avatar src computes it as well",
+          "level": "unit",
+          "original": "pass"
+        },
+        {
+          "id": "R-CONTACTS-62",
+          "file": "rule-tests/unit/contacts.fakerest.test.ts",
+          "name": "R-CONTACTS-62 a new contact without dates gets the current date as first_seen and last_seen; given dates are kept",
+          "level": "unit",
+          "original": "pass"
+        },
+        {
+          "id": "R-CONTACTS-62",
+          "file": "rule-tests/unit/contacts.fakerest.test.ts",
+          "name": "R-CONTACTS-62 creating or updating a contact with a company copies the company name into company_name",
+          "level": "unit",
+          "original": "pass"
+        },
+        {
+          "id": "R-CONTACTS-63",
+          "file": "rule-tests/unit/contacts.fakerest.test.ts",
+          "name": "R-CONTACTS-63 the contact's nb_tasks follows tasks created, marked done or undone and deleted",
+          "level": "unit",
+          "original": "pass"
+        },
+        {
+          "id": "R-CONTACTS-63",
+          "file": "rule-tests/unit/contacts.fakerest.test.ts",
+          "name": "R-CONTACTS-63 deleting a task that is already done leaves nb_tasks alone",
+          "level": "unit",
+          "original": "pass"
+        },
+        {
+          "id": "R-CONTACTS-63",
+          "file": "rule-tests/unit/contacts.fakerest.test.ts",
+          "name": "R-CONTACTS-63 the company's nb_contacts follows contacts created, moved to another company and deleted",
+          "level": "unit",
+          "original": "pass"
+        },
+        {
+          "id": "R-CONTACTS-64",
+          "file": "rule-tests/unit/contacts.fakerest.test.ts",
+          "name": "R-CONTACTS-64 getMany on contacts and tags ignores ids that do not exist instead of failing",
+          "level": "unit",
+          "original": "pass"
+        },
+        {
+          "id": "R-CONTACTS-65",
+          "file": "rule-tests/ui/contacts.show-details.spec.ts",
+          "name": "R-CONTACTS-65 the search offers the contacts viewed lately, most recent first, without repeats, at most 5, and only those viewed in the last 24 hours",
+          "level": "e2e",
+          "original": "pass"
+        },
+        {
+          "id": "R-CONTACTS-66",
+          "file": "rule-tests/ui/contacts.show-details.spec.ts",
+          "name": "R-CONTACTS-66 the page has the Notes, Tasks and Details tabs, opens on Notes and honors the tab parameter only when it is one of them",
+          "level": "e2e",
+          "original": "pass"
+        },
+        {
+          "id": "R-CONTACTS-66",
+          "file": "rule-tests/ui/contacts.show-details.spec.ts",
+          "name": "R-CONTACTS-66 the Tasks tab label counts the pending tasks (0 when there are none)",
+          "level": "e2e",
+          "original": "pass"
+        },
+        {
+          "id": "R-CONTACTS-67",
+          "file": "rule-tests/ui/contacts.show-details.spec.ts",
+          "name": "R-CONTACTS-67 the side panel lists the contact's tasks by ascending due date and offers to add one",
+          "level": "e2e",
+          "original": "pass"
+        },
+        {
+          "id": "R-CONTACTS-67",
+          "file": "rule-tests/ui/contacts.show-details.spec.ts",
+          "name": "R-CONTACTS-67 the Tasks tab groups the contact's tasks by due date",
+          "level": "e2e",
+          "original": "pass"
+        },
+        {
+          "id": "R-CONTACTS-67",
+          "file": "rule-tests/ui/contacts.show-details.spec.ts",
+          "name": "R-CONTACTS-67 without tasks the Tasks tab offers to create the first one",
+          "level": "e2e",
+          "original": "pass"
+        },
+        {
+          "id": "R-CONTACTS-68",
+          "file": "rule-tests/ui/contacts.show-details.spec.ts",
+          "name": "R-CONTACTS-68 a contact without notes shows the new note form straight away",
+          "level": "e2e",
+          "original": "pass"
+        },
+        {
+          "id": "R-CONTACTS-68",
+          "file": "rule-tests/ui/contacts.show-details.spec.ts",
+          "name": "R-CONTACTS-68 notes are listed newest first, 25 at a time, loading the next ones when the end is reached",
+          "level": "e2e",
+          "original": "pass"
+        },
+        {
+          "id": "R-CONTACTS-68",
+          "file": "rule-tests/ui/contacts.show-details.spec.ts",
+          "name": "R-CONTACTS-68 without notes the Notes tab says so and offers a button that opens the note form",
+          "level": "e2e",
+          "original": "pass"
+        },
+        {
+          "id": "R-CONTACTS-69",
+          "file": "rule-tests/ui/contacts.show-details.spec.ts",
+          "name": "R-CONTACTS-69 each phone is a tel: link where a trailing extension becomes a pause, with its type shown unless it is Other; email types are not shown",
+          "level": "e2e",
+          "original": "pass"
+        },
+        {
+          "id": "R-CONTACTS-70",
+          "file": "rule-tests/ui/contacts.show-details.spec.ts",
+          "name": "R-CONTACTS-70 the newsletter note and the LinkedIn link appear only when set, and each email has a button that copies it",
+          "level": "e2e",
+          "original": "pass"
+        },
+        {
+          "id": "R-CONTACTS-71",
+          "file": "rule-tests/ui/contacts.show-details.spec.ts",
+          "name": "R-CONTACTS-71 the background info shows the background, the dates added and of last activity, and who follows the contact",
+          "level": "e2e",
+          "original": "pass"
+        },
+        {
+          "id": "R-CONTACTS-72",
+          "file": "rule-tests/ui/contacts.rows.spec.ts",
+          "name": "R-CONTACTS-72 a row shows avatar initials, name, title at company, pending tasks, tags, last activity and status",
+          "level": "e2e",
+          "original": "pass"
+        },
+        {
+          "id": "R-CONTACTS-72",
+          "file": "rule-tests/ui/contacts.rows.spec.ts",
+          "name": "R-CONTACTS-72 the secondary line (and so the tags) only appears with a title, a company or pending tasks; last activity only with last_seen; a single pending task is singular and none is not shown",
+          "level": "e2e",
+          "original": "pass"
+        },
+        {
+          "id": "R-CONTACTS-72",
+          "file": "rule-tests/ui/contacts.rows.spec.ts",
+          "name": "R-CONTACTS-72 a mobile row shows title at company, pending tasks and status, but neither tags nor last activity",
+          "level": "e2e",
+          "original": "pass"
+        },
+        {
+          "id": "R-CONTACTS-73",
+          "file": "rule-tests/ui/contacts.rows.spec.ts",
+          "name": "R-CONTACTS-73 Shift+click on a checkbox selects the range since the last box clicked, and again on a selected one unselects the range",
+          "level": "e2e",
+          "original": "pass"
+        }
+      ],
+      "rules_without_test": {},
+      "open_findings": [
+        {
+          "id": "R-CONTACTS-17",
+          "kind": "suspected-defect-of-original",
+          "detail": "get_avatar_for_email returns the text 'ERROR' on any exception and handle_contact_saved stores it as avatar.src; the test characterizes this (stored=ERROR). Parity vs fix is the user's decision."
+        },
+        {
+          "id": "R-CONTACTS-49",
+          "kind": "suspected-defect-of-original",
+          "detail": "exportToVCard calls toUpperCase() on the type of every email and phone; an email with a null type throws, no .vcf is downloaded and the user sees no message (unhandled promise rejection). The test characterizes it. Parity vs fix is the user's decision."
+        },
+        {
+          "id": "R-CONTACTS-50",
+          "kind": "suspected-defect-of-original",
+          "detail": "merge_contacts only checks that both ids are present; with loserId == winnerId it answers 200 and deletes the contact (its tasks and notes go with it). The UI avoids it by excluding the current contact. The test characterizes it. Parity vs fix is the user's decision."
+        },
+        {
+          "id": "R-CONTACTS-59",
+          "kind": "suspected-defect-of-original",
+          "detail": "FakeRest merge: deals keep pointing at the deleted contact (the raw provider does not translate contact_ids@cs); nb_tasks, company nb_contacts and company_name are not updated. Also last_seen is compared with > without null handling: a winner with a date and a loser with null ends up with last_seen null. The unit tests characterize both. Parity vs fix is the user's decision."
+        },
+        {
+          "id": "R-CONTACTS-54",
+          "kind": "dead-code-exposed",
+          "detail": "The SQL function merge_contacts is unused by the UI but granted to anon, authenticated and service_role and callable over RPC; it differs from the edge function (oldest first_seen, avatar and linkedin_url by COALESCE, unordered emails). Anon can call it but row level security hides every contact ('Contact not found'). Characterized by two db tests. Keeping or dropping it is the user's decision."
+        }
+      ],
+      "fakerest_only_candidates": [
+        {
+          "id": "R-CONTACTS-59",
+          "test": "rule-tests/unit/contacts.fakerest.test.ts"
+        },
+        {
+          "id": "R-CONTACTS-61",
+          "test": "rule-tests/unit/contacts.fakerest.test.ts"
+        },
+        {
+          "id": "R-CONTACTS-62",
+          "test": "rule-tests/unit/contacts.fakerest.test.ts"
+        },
+        {
+          "id": "R-CONTACTS-63",
+          "test": "rule-tests/unit/contacts.fakerest.test.ts"
+        },
+        {
+          "id": "R-CONTACTS-64",
+          "test": "rule-tests/unit/contacts.fakerest.test.ts"
+        }
+      ],
+      "fakerest_note": "Batch 3: R-CONTACTS-59, 61, 62, 63 and 64 are observable only through the FakeRest provider; Angular has no FakeRest provider (stack.json), so they are proposed as out_of_scope candidates. They are NOT marked: the user decides. No other batch 3 rule is FakeRest-only."
     }
   }
 }

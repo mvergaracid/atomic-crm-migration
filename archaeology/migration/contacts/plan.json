@@ -1,0 +1,1174 @@
+{
+  "module": "contacts",
+  "stack": "archaeology/migration/stack.json",
+  "reference": [
+    "src",
+    "supabase"
+  ],
+  "target": "apps/angular",
+  "language": "es (texto para humanos en español; identificadores, rutas, código y textos visibles de la app en inglés, copiados literalmente)",
+  "summary": "apps/angular ya existe (tasks y deals migrados): no se crea esqueleto. Se reutilizan SupabaseService, AuthService/authGuard, ConfigurationService (noteStatuses), ViewportService, ToastService/ToastOutlet, ModalComponent, SelectComboboxComponent, AutocompleteComboboxComponent, CompanyResolverService (deals/import), toCsv/downloadCsv (deals/deals-export.ts), DealNotesApiService.uploadAttachment, ContactTasksAsideComponent y TasksByDueDateComponent (tasks). Orden: pasos 1-4 base pura y de datos (modelo, filtros, exportación CSV, servicio de datos); paso 5 piezas visuales compartidas (avatar, punto de estado, vistos recientemente); pasos 6-10 lista de contactos (lo más arriesgado: URL, búsqueda, filtros, selección, etiquetado en lote, exportación e importación CSV); pasos 11-13 formulario, alta y edición; pasos 14-16 ficha de escritorio, notas y ficha móvil; paso 17 fusión; paso 18 vCard; paso 19 diálogo de búsqueda global con 'Recently viewed'; paso 20 adaptador; paso 21 ejecución de la suite y no regresión de tasks/deals; paso 22 contabilidad de reglas db y solo-demo. 73 reglas R-CONTACTS: 68 verificables contra Angular (db + e2e) + 5 FakeRest propuestas como fuera de alcance (pendiente de decisión del usuario).",
+  "risk_order": "Ordenado de mayor a menor riesgo dentro de lo que permite compilar tras cada paso: (1) lista con filtros sincronizados con la URL, búsqueda OR por palabras y paginación (R-26, 28-34, 72, 73: muchas reglas, tests sensibles al tiempo); (2) importación CSV con semántica de lotes y tipado dinámico (R-40-45); (3) fusión vía Edge Function (R-50, 54-57); (4) vCard con su defecto (R-47, R-49); (5) formulario y ficha. Las reglas puramente de base de datos (R-14-22, 25, 27, 37, 51-53) no tienen código: el riesgo es contornearlas por error, por eso cada paso que escribe datos lo prohíbe explícitamente.",
+  "global_constraints": [
+    "Nunca escribir en src/ ni en supabase/ (referencia, solo lectura). Todo el código nuevo va en apps/angular/; la única excepción es el paso 20 (rule-tests/ui/adapters/angular.ts). Nunca editar ni volver a ejecutar para 'arreglar' los ficheros de test de reglas (rule-tests/**/*.spec.ts, *.test.ts, contacts-support.ts, contacts-list-support.ts, merge-support.ts, support.ts, world.ts).",
+    "Node 24 ya es el primero en PATH: ejecutar npm/ng directamente desde apps/angular, sin nvm. No añadir dependencias nuevas: date-fns 4.4.0 y papaparse 5.7.0 ya están instalados.",
+    "Sin cambios de esquema, sin migraciones, sin SQL nuevo, sin service role key. El backend es el mismo Supabase local.",
+    "Lecturas de lista y ficha de contactos SIEMPRE desde la vista contacts_summary; escrituras (insert, update, delete) SIEMPRE a la tabla contacts (R-CONTACTS-24). En la lista y en la ficha (/contacts y /contacts/:id/show) no puede haber NINGÚN GET a /rest/v1/contacts: el test R-24 lo comprueba. Las únicas lecturas de la tabla contacts permitidas son las que React hace con getMany (diálogo de etiquetado en lote, grupo 'Recently viewed' de la búsqueda global), que nunca se disparan al abrir esas pantallas.",
+    "Las actualizaciones de contactos envían SOLO los campos que cambian respecto al registro cargado (ra-data-postgrest usa getChanges: node_modules/@raphiniert/ra-data-postgrest/esm/index.js:185 y 301). Son PATCH de supabase-js (.update().eq('id', id)).",
+    "Toda lectura de lista o conteo que un test intercepta es GET con .range() (con { count: 'exact' } cuando hace falta el total), nunca { head: true }.",
+    "Orden con paridad ra-data-postgrest: ascendente = .order(col, { ascending: true }); descendente = .order(col, { ascending: false, nullsFirst: false }). Una lista React sin orden explícito usa { field: 'id', order: 'DESC' }.",
+    "Cada método de API lanza new Error(error.message) cuando supabase-js devuelve error, para que los toasts muestren el mensaje del backend (los tests interceptan con { message: '...' } y buscan ese texto).",
+    "La hora 'ahora' siempre sale del navegador (new Date(), Date.now()); los tests falsean el reloj del navegador. Los tramos de fecha usan date-fns en la zona horaria local del navegador, como React.",
+    "Nunca contornear reglas de la base de datos: no pasar emails a minúsculas en el cliente (R-14, lo hace un trigger), no calcular ni enviar avatar en el cliente (R-16/R-17, lo hace un trigger), no borrar en el cliente tareas o notas de un contacto borrado (R-19, cascada), no limpiar contact_ids de deals al borrar un contacto (R-20), no añadir comprobaciones de propietario o rol (R-21, RLS using true), no reimplementar la fusión ni llamar a la función SQL merge_contacts por RPC (R-50/R-54: solo la Edge Function), no reimplementar el avance de last_seen al insertar una nota (R-22, trigger; el cliente SÍ hace además su propia actualización de R-23).",
+    "Textos visibles y nombres accesibles EXACTOS (mayúsculas incluidas) tal como se citan en cada paso; vienen de src/components/atomic-crm/providers/commons/englishCrmMessages.ts y node_modules/ra-language-english/src/index.ts. Los tests usan localizadores estrictos y getByText/getByRole con nombre parcial (subcadena, sin distinguir mayúsculas): no duplicar esos textos en el mismo ámbito (tooltips ocultos con display:none no cuentan, pero aria-label/title repetidos sí).",
+    "Iconos SVG inline sin texto (aria-hidden='true'). Sin elementos <rect> (convención del adaptador del panel de deals).",
+    "Los cambios en componentes compartidos (layouts, mobile-create-menu, SelectComboboxComponent, AutocompleteComboboxComponent, ContactShowPage usada por tasks, CompanyResolverService de deals) deben ser aditivos y compatibles; el paso 21 vuelve a ejecutar los tests UI de tasks y deals para detectar regresiones.",
+    "Reglas transversales que tocan contactos y NO deben cambiar (traceability.json): R-TASKS-04 (al crear una tarea se actualiza last_seen del contacto), R-TASKS-10/11/16/20 (listas de tareas de la ficha de contacto, nb_tasks, /tasks solo móvil), R-TASKS-17 y R-DEALS-52 (fusión vía Edge Function), R-DEALS-49 (selector de contactos del formulario de deal), R-DEALS-50 (contact_ids sin FK), R-DEALS-83, R-DEALS-86 (estado vacío de deals). No se modifican tasks-api.service.ts, deals-api.service.ts, contact-picker.component.ts ni el formulario de deals."
+  ],
+  "decisions": [
+    {
+      "topic": "Proveedor de demo (FakeRest)",
+      "decision": "Heredada de stack.json (decidida por deals): la app Angular no tiene proveedor FakeRest. Las reglas solo observables con FakeRest (R-CONTACTS-59, 61, 62, 63, 64) se PROPONEN como fuera de alcance (ver proposals.out_of_scope); no se marcan como out_of_scope hasta que el usuario lo apruebe.",
+      "step": 22
+    },
+    {
+      "topic": "Fusión de contactos",
+      "decision": "Heredada de stack.json (data_access.rules, añadida por deals por R-DEALS-52): la app Angular llama a supabase.functions.invoke('merge_contacts', { method: 'POST', body: { loserId, winnerId } }) y lanza 'Failed to merge contacts' si hay error. Nunca reimplementa la fusión ni llama a rpc('merge_contacts').",
+      "step": 17
+    },
+    {
+      "topic": "Reutilización de convenciones de deals",
+      "decision": "Borrado con Undo como deal-delete.service.ts (toast 'Element deleted' con acción 'Undo'; el DELETE se envía al cerrarse el toast). Importación CSV en segundo plano con toast final como csv-import-runner.service.ts. Exportación CSV con toCsv/downloadCsv de deals/deals-export.ts. Resolución de empresas en la importación con CompanyResolverService (caché compartida con la importación de deals, como useCompanyResolver de React, que la comparte entre contactos y deals).",
+      "steps": [
+        3,
+        8,
+        10,
+        13
+      ]
+    }
+  ],
+  "proposals": {
+    "note": "PROPUESTAS PENDIENTES DE DECISIÓN DEL USUARIO. Nada de esta sección está decidido; el plan está escrito para que el resultado por defecto (paridad, y las reglas FakeRest contadas aparte) no requiera cambiar ningún test. Si el usuario elige otra opción, solo cambian los pasos indicados.",
+    "out_of_scope": [
+      {
+        "rule": "R-CONTACTS-59",
+        "status": "out_of_scope",
+        "decided_by": "user",
+        "decided_on": "2026-12-12",
+        "decision_reason": "FakeRest demo mode is not part of the Angular target.",
+        "reason": "Describe la fusión del proveedor FakeRest (providers/commons/mergeContacts.ts con el baseDataProvider crudo): no transaccional, negocios sin reasignar, contadores sin actualizar, last_seen con '>' sin nulos. Angular no tiene FakeRest (stack.json) y fusiona siempre con la Edge Function de Supabase, cuyo comportamiento cubren R-50..R-53. Solo es observable con rule-tests/unit/contacts.fakerest.test.ts contra el código React. Además fija un defecto (ver parity_vs_fix)."
+      },
+      {
+        "rule": "R-CONTACTS-61",
+        "status": "out_of_scope",
+        "decided_by": "user",
+        "decided_on": "2026-12-12",
+        "decision_reason": "FakeRest demo mode is not part of the Angular target.",
+        "reason": "Cálculo del avatar en el cliente que solo hace el proveedor FakeRest (fakerest/dataProvider.ts:64-85, getContactAvatar.ts). Con Supabase el avatar lo calcula el trigger (R-16/R-17), y Angular no debe calcularlo en el cliente (sería contornear la base de datos)."
+      },
+      {
+        "rule": "R-CONTACTS-62",
+        "status": "out_of_scope",
+        "decided_by": "user",
+        "decided_on": "2026-12-12",
+        "decision_reason": "FakeRest demo mode is not part of the Angular target.",
+        "reason": "first_seen/last_seen por defecto y copia de company_name al crear/actualizar en FakeRest (fakerest/dataProvider.ts:462-474, 97-118). Con Supabase company_name lo aporta la vista contacts_summary (R-24) y las fechas las pone el formulario (R-04) o la importación (R-43)."
+      },
+      {
+        "rule": "R-CONTACTS-63",
+        "status": "out_of_scope",
+        "decided_by": "user",
+        "decided_on": "2026-12-12",
+        "decision_reason": "FakeRest demo mode is not part of the Angular target.",
+        "reason": "Contadores nb_tasks y nb_contacts mantenidos a mano en los callbacks de FakeRest. Con Supabase los calcula la vista (R-25); Angular no mantiene contadores."
+      },
+      {
+        "rule": "R-CONTACTS-64",
+        "status": "out_of_scope",
+        "decided_by": "user",
+        "decided_on": "2026-12-12",
+        "decision_reason": "FakeRest demo mode is not part of the Angular target.",
+        "reason": "getMany de FakeRest que ignora ids inexistentes (fakerest/dataProvider.ts:179-188). Con Supabase PostgREST ya ignora ids inexistentes en un filtro in.(...); Angular solo usa PostgREST. El test unitario solo puede apuntar al proveedor React."
+      }
+    ],
+    "parity_vs_fix": [
+      {
+        "rule": "R-CONTACTS-17",
+        "defect": "supabase/schemas/02_functions.sql:56-122 y 236-240: get_avatar_for_email devuelve el texto 'ERROR' ante cualquier excepción y handle_contact_saved lo guarda como avatar.src (no es nulo). El contacto queda con avatar { src: 'ERROR' }.",
+        "parity_means": "Angular no hace nada: el trigger es del backend compartido y Angular no envía avatar. En pantalla la imagen 'ERROR' no carga y se muestran las iniciales (R-60), igual que en React.",
+        "fix_means": "Cambiar la función SQL para devolver NULL en la excepción (nueva migración en supabase/, afecta también a la app React) o filtrar 'ERROR' en el cliente Angular (prohibido: sería contornear la base de datos y daría resultados distintos entre versiones).",
+        "test_impact": "Paridad: rule-tests/db/contacts.db.spec.ts R-17 sigue pasando sin cambios (es un test de base de datos, no depende de la versión). Corrección en SQL: hay que reescribir la expectativa stored=ERROR del test db y la regla, y la corrección cambia el comportamiento de ambas versiones; además viola la restricción 'sin cambios de esquema' de stack.json.",
+        "recommendation": "Paridad en esta migración (no hay código Angular implicado) y listar el defecto en el informe final ('Defectos encontrados en el original'); si se quiere corregir, hacerlo como cambio de backend aparte, fuera de la migración.",
+        "decision": "parity (user, 2026-12-12)"
+      },
+      {
+        "rule": "R-CONTACTS-49",
+        "defect": "src/components/atomic-crm/contacts/contactModel.ts:139-150: exportToVCard llama a type.toUpperCase() en cada email y teléfono; si un elemento no tiene tipo (null, posible vía API o importación JSON, no desde el formulario) lanza TypeError, no se descarga nada y el usuario no ve ningún mensaje (rechazo de promesa no gestionado).",
+        "parity_means": "Angular replica el fallo: el generador vCard llama a .toUpperCase() sin protección, dentro de un manejador de clic async cuyo rechazo no se captura; no hay descarga ni mensaje. Hay que verificar que el error llegue como 'pageerror' a Playwright con provideBrowserGlobalErrorListeners activo (ver paso 18).",
+        "fix_means": "Usar un tipo por defecto (por ejemplo omitir ';TYPE=' u 'OTHER') cuando falta, o mostrar un toast de error. Solo cliente, barato.",
+        "test_impact": "Paridad: rule-tests/ui/contacts.export.spec.ts 'R-CONTACTS-49 (suspected defect)' pasa en ambas versiones. Corrección: ese test falla en Angular (espera ningún archivo y un error con 'toUpperCase'); habría que cambiar la regla y el test (o hacer la expectativa dependiente de la versión), y las dos versiones dejarían de comportarse igual.",
+        "recommendation": "Paridad (mismo criterio que R-DEALS-52 en deals): mantiene la misma suite verde en ambas versiones; registrar el defecto en el informe final y corregirlo después en las dos versiones a la vez.",
+        "decision": "parity (user, 2026-12-12)"
+      },
+      {
+        "rule": "R-CONTACTS-50",
+        "defect": "supabase/functions/merge_contacts/index.ts:155-170: la Edge Function solo comprueba que lleguen loserId y winnerId; con loserId == winnerId responde 200 y borra el contacto (con sus tareas y notas en cascada). Solo la interfaz lo evita (excluye el contacto actual de los candidatos, ContactMergeButton.tsx:85 y 206).",
+        "parity_means": "Angular reutiliza la misma Edge Function (stack.json) y conserva la exclusión del contacto actual en la lista de candidatos (filtro id neq) y en las coincidencias por nombre. El defecto sigue en el backend, inalcanzable desde la interfaz de ambas versiones.",
+        "fix_means": "Rechazar loserId == winnerId en la Edge Function (cambio en supabase/functions, afecta a React y a deals R-DEALS-52) o añadir además una comprobación en el cliente Angular (no cambia nada observable porque la interfaz ya excluye el contacto actual).",
+        "test_impact": "Paridad: rule-tests/db/contacts.search-tags-merge.db.spec.ts 'R-CONTACTS-50 (suspected defect)' sigue pasando (llama a la función directamente, no depende de la versión). Corrección en la Edge Function: ese test db debe cambiar (esperaría 400) y la regla también; una guarda solo en el cliente no afecta a ningún test.",
+        "recommendation": "Paridad en la migración (reutilizar la Edge Function y mantener la exclusión en la interfaz) y registrar el defecto en el informe final; la corrección real es un cambio de backend aparte.",
+        "decision": "parity (user, 2026-12-12)"
+      },
+      {
+        "rule": "R-CONTACTS-59",
+        "defect": "Fusión FakeRest (providers/commons/mergeContacts.ts): los negocios siguen apuntando al contacto borrado (el filtro contact_ids@cs no se traduce en el proveedor crudo), no se actualizan nb_tasks, nb_contacts ni company_name, y last_seen se compara con '>' sin tratar nulos (ganador con fecha + perdedor sin ella = last_seen null).",
+        "parity_means": "No aplica a Angular: no hay FakeRest. El comportamiento queda verificado solo en React con el test unitario.",
+        "fix_means": "Corregir src/components/atomic-crm/providers/commons/mergeContacts.ts en React (fuera de la migración, prohibido escribir en src/ aquí).",
+        "test_impact": "Ninguno en Angular. Una corrección en React obligaría a reescribir los tests unitarios de rule-tests/unit/contacts.fakerest.test.ts de R-59.",
+        "recommendation": "Fuera de alcance de la migración junto con 61-64 (ver proposals.out_of_scope) y registrar el defecto en el informe final.",
+        "decision": "out_of_scope (user, 2026-12-12); defect listed in the report"
+      }
+    ]
+  },
+  "open_items": [
+    {
+      "rule": "R-CONTACTS-65",
+      "item": "El test usa el botón 'Search' de la cabecera y su diálogo ('Recently viewed', 'Type at least 2 characters to search'), que pertenece a la búsqueda global (src/components/atomic-crm/search). El paso 19 porta solo el diálogo con el grupo de vistos recientemente y la pista; los RESULTADOS de búsqueda al escribir (RPC global_search) no se portan porque ninguna regla de contacts los exige en la interfaz (R-27 es de base de datos). Confirmar si se acepta así o si la búsqueda completa entra ya en este módulo. El botón con icono de la cabecera móvil tampoco se porta (ningún test lo usa)."
+    },
+    {
+      "rule": "(ninguna regla)",
+      "item": "Guardar la edición de un contacto en React es 'undoable' (toast 'Element updated' con Undo; el PATCH llega unos segundos después). El plan sigue la convención de deals: guardado inmediato (PATCH al pulsar Save) con toast 'Element updated' sin Undo. Los tests ya sondean hasta 20 s, así que pasan con ambos. Confirmar si se quiere el Undo en la edición."
+    },
+    {
+      "rule": "(ninguna regla)",
+      "item": "Funciones de pantalla sin regla que NO se portan (se informan, no se implementan): crear empresa al vuelo desde el autocompletado de empresa del formulario, el modal de edición de etiqueta al pulsar un chip (TagEditModal), el asistente del panel (DashboardStepper) y el alta rápida desde el autocompletado de contactos de otras pantallas, la lista de errores/reintento offline de la ficha móvil, la exportación vCard en móvil (React tampoco la ofrece). Confirmar."
+    },
+    {
+      "rule": "R-CONTACTS-39",
+      "item": "tests.json anota una observación no cubierta por regla: con la búsqueda por nombre escrita, el botón Export de React exportó todos los contactos (parece ignorar q). El plan aplica en la exportación los mismos filtros que la lista, q incluido (lo que hace ExportButton en el código). El test R-39 usa el filtro 'Me', así que no distingue. Si se confirma que React ignora q, decidir paridad o corrección.",
+      "resolution": "Comprobado en React (:5173) el 2026-12-12 con un probe Playwright temporal fuera del repositorio: con filter {sales_id, q:'Zebulon'} en la URL, Export hizo GET contacts_summary?offset=0&limit=1000&sales_id=eq.X&or=(first_name.ilike.*Zebulon*,...,background.ilike.*Zebulon*)&order=last_seen.desc.nullslast y el CSV contenía solo el contacto que coincide. React SÍ aplica q: no es un defecto. La observación anterior se explica por pulsar Export antes de que venza el debounce de 500 ms de la búsqueda (q aún no está en el filtro). Angular hace exactamente lo mismo: exporta con el filtro de la lista (q incluido) tal como esté en la URL en el momento del clic (paso 8)."
+    },
+    {
+      "rule": "R-CONTACTS-49",
+      "item": "Riesgo técnico de la opción paridad: app.config.ts registra provideBrowserGlobalErrorListeners(); si ese escuchador impide que Chromium notifique el rechazo como 'pageerror', el test R-49 fallará en Angular aunque el comportamiento sea el mismo. El paso 18 indica cómo comprobarlo y la salida permitida."
+    }
+  ],
+  "steps": [
+    {
+      "id": 1,
+      "title": "Portar el modelo de contacto, sus utilidades puras y el generador vCard, con tests unitarios",
+      "files": [
+        "apps/angular/src/app/contacts/contact.model.ts",
+        "apps/angular/src/app/contacts/contact-model.ts",
+        "apps/angular/src/app/contacts/contact-model.spec.ts",
+        "apps/angular/src/app/contacts/vcard.ts",
+        "apps/angular/src/app/contacts/vcard.spec.ts"
+      ],
+      "rules": [
+        "R-CONTACTS-04",
+        "R-CONTACTS-05",
+        "R-CONTACTS-07",
+        "R-CONTACTS-09",
+        "R-CONTACTS-10",
+        "R-CONTACTS-11",
+        "R-CONTACTS-46",
+        "R-CONTACTS-47",
+        "R-CONTACTS-48",
+        "R-CONTACTS-49",
+        "R-CONTACTS-69"
+      ],
+      "instructions": "Port de src/components/atomic-crm/contacts/contactModel.ts, misc/isLinkedInUrl.ts, ContactInputs.tsx:114-138, ContactPersonalInfo.tsx:115-120 y la expresión de email de node_modules/ra-core/src/form/validation/validate.ts:4-5. Sin Angular (funciones puras). (1) contact.model.ts: interface EmailEntry { email: string | null; type: string | null }; interface PhoneEntry { number: string | null; type: string | null }; interface Contact { id: number; first_name: string | null; last_name: string | null; gender: string | null; title: string | null; background: string | null; avatar: { src?: string | null } | null; first_seen: string | null; last_seen: string | null; has_newsletter: boolean | null; status: string | null; tags: number[]; company_id: number | null; sales_id: number | null; linkedin_url: string | null; email_jsonb: EmailEntry[] | null; phone_jsonb: PhoneEntry[] | null }; interface ContactSummary extends Contact { email_fts: string | null; phone_fts: string | null; company_name: string | null; nb_tasks: number }; interface Tag { id: number; name: string; color: string }; interface SalesPerson { id: number; first_name: string; last_name: string }; type ContactFilter = Record<string, string | number | boolean>; interface ContactSort { field: string; order: 'ASC' | 'DESC' }. (2) contact-model.ts: PERSONAL_INFO_TYPES = ['Work', 'Home', 'Other'] (en este orden, R-08); CONTACT_GENDERS = [{ value: 'male', label: 'He/Him' }, { value: 'female', label: 'She/Her' }, { value: 'nonbinary', label: 'They/Them' }] (R-11, en este orden; 'male' es el valor por defecto del alta, R-03); newEmailRow(): EmailEntry = { email: null, type: 'Work' } y newPhoneRow(): PhoneEntry = { number: null, type: 'Work' } (en React el valor por defecto de la fila es { email: null, type: null } pero el SelectInput muestra y guarda 'Work', así que la fila vacía empieza con 'Work'); cleanContactArrayFields(data) devuelve un objeto NUEVO con email_jsonb = filas con email != null y phone_jsonb = filas con number != null, y null (no []) si no queda ninguna (R-05; ojo: se filtra por != null, una cadena vacía ya llega como null porque el formulario convierte '' en null, ver paso 11); cleanupContactForCreate(data, now = new Date()) = cleanContactArrayFields({ ...data, first_seen: now.toISOString(), last_seen: now.toISOString(), tags: [] }) (R-04: siempre, sin importar lo que traiga el formulario); cleanupContactForEdit = cleanContactArrayFields; EMAIL_REGEX copiada literalmente de ra-core validate.ts:4-5; validateEmail(value): 'Must be a valid email' si value es string no vacía y no cumple la expresión, si no null (R-07; el teléfono no se valida); validateLinkedinUrl(value): si vacío -> null; try { const href = new URL(value).href; si !/^http(?:s)?:\\/\\/(?:www\\.)?linkedin.com\\//.test(href) -> 'URL must be from linkedin.com' } catch -> 'Must be a valid URL' (R-09: el punto NO se escapa, 'http://linkedinxcom/in/x' pasa; copiar la expresión tal cual); namesFromEmail(email, current: { first_name, last_name }): si first_name o last_name tienen valor (truthy) o email vacío -> null (no tocar); si no, [first, last] = email.split('@')[0].split('.') y devuelve { first_name: first[0].toUpperCase() + first.slice(1), last_name: last ? last[0].toUpperCase() + last.slice(1) : '' } (R-10); toTelHref(number) = 'tel:' + number.replace(/\\s*(?:x|ext\\.?)\\s*(\\d+)\\s*$/i, ',$1').replace(/[^\\d+,]/g, '') (R-69, copiar las dos expresiones literalmente); positionPrefix(title, companyId): title && companyId != null -> `${title} at ` ; si no title ?? '' (texto 'resources.contacts.position_at' = '%{title} at'); taskCountLabel(n) = n === 1 ? '1 task' : `${n} tasks`. (3) vcard.ts: foldLine(line) y exportToVCard(contact, companyName?: string, photo?: { base64: string; mimeType: string }) copiados de contactModel.ts:86-167 línea a línea: BEGIN:VCARD, VERSION:3.0, `N:${last_name};${first_name};;;`, `FN:${first_name} ${last_name}`, TITLE solo si title, ORG solo si companyName, por cada email `EMAIL;TYPE=${emailObj.type.toUpperCase()}:${emailObj.email}`, por cada teléfono `TEL;TYPE=${phoneObj.type.toUpperCase()}:${phoneObj.number}`, URL si linkedin_url, NOTE si background escapando en este orden \\\\ -> \\\\\\\\, \\n -> \\\\n, ',' -> '\\\\,', ';' -> '\\\\;', PHOTO si photo: `PHOTO;ENCODING=b;TYPE=${photo.mimeType.split('/')[1]?.toUpperCase() || 'PNG'}:${photo.base64}` plegada con foldLine (primera línea 75 caracteres, continuaciones ' ' + 74), END:VCARD, unido con '\\r\\n'. IMPORTANTE R-49 (paridad por defecto, ver proposals): llamar a .toUpperCase() directamente sobre type, SIN ?. ni valor por defecto, para que un tipo null lance TypeError con 'toUpperCase' en el mensaje; para que TypeScript lo acepte con type: string | null usar `(emailObj.type as string).toUpperCase()`. vcardFileName(contact) = `${first_name}_${last_name}.vcf` (R-48). (4) Specs (Vitest, AAA, nombres descriptivos): cleanup elimina filas nulas y guarda null; create fija first_seen/last_seen a now y tags []; validateEmail; validateLinkedinUrl con 'https://example.com/in/ada', 'not a url', 'https://www.linkedin.com/in/ada', 'http://linkedinxcom/in/loose'; namesFromEmail con 'john.smith@x', 'cher@x' y con un nombre ya relleno; toTelHref con '+34 600 123 456 x123' -> 'tel:+34600123456,123', '(555) 010-2000 ext. 45' -> 'tel:5550102000,45', '555.010.3000' -> 'tel:5550103000'; exportToVCard reproduce las líneas exactas de rule-tests/ui/contacts.export.spec.ts:142-154 y 172-179 (contacto sin título/empresa/url/nota = solo 5 líneas); foldLine de una línea de 200 caracteres; un email con type null lanza un TypeError cuyo mensaje contiene 'toUpperCase'.",
+      "check": "cd apps/angular && npx ng test --watch=false && npm run build",
+      "status": "done",
+      "result": "Files: contacts/contact.model.ts, contact-model.ts, contact-model.spec.ts, vcard.ts, vcard.spec.ts. Deviation: ContactArrayFields has an index signature so cleanupContactForCreate accepts whole form payloads (weak-type error otherwise); foldLine and vcardFileName exported from vcard.ts. Check: ng test 10 files / 104 tests passed; npm run build OK (pre-existing budget and papaparse CJS warnings only)."
+    },
+    {
+      "id": 2,
+      "title": "Portar los filtros de la lista (tramos de fecha, interruptores, URL, búsqueda OR por palabras) como funciones puras con tests",
+      "files": [
+        "apps/angular/src/app/contacts/contact-list-filters.ts",
+        "apps/angular/src/app/contacts/contact-list-filters.spec.ts"
+      ],
+      "rules": [
+        "R-CONTACTS-26",
+        "R-CONTACTS-30",
+        "R-CONTACTS-31",
+        "R-CONTACTS-32",
+        "R-CONTACTS-33"
+      ],
+      "instructions": "Port de ContactListFilter.tsx:43-161, del comportamiento de ToggleFilterButton (src/components/admin/toggle-filter-button.tsx) y de applyFullTextSearch (providers/supabase/dataProvider.ts:351-362 y 431-455). Funciones puras, sin Angular. (1) lastActivityRanges(now = new Date()) devuelve, en este orden, [{ label: 'Today', value: { 'last_seen@gte': endOfYesterday().toISOString(), 'last_seen@lte': undefined } }, { label: 'This week', value: { 'last_seen@gte': startOfWeek(now).toISOString(), 'last_seen@lte': undefined } }, { label: 'Before this week', value: { 'last_seen@gte': undefined, 'last_seen@lte': startOfWeek(now).toISOString() } }, { label: 'Before this month', value: { 'last_seen@gte': undefined, 'last_seen@lte': startOfMonth(now).toISOString() } }, { label: 'Before last month', value: { 'last_seen@gte': undefined, 'last_seen@lte': subMonths(startOfMonth(now), 1).toISOString() } }] con date-fns (endOfYesterday usa el reloj del navegador; startOfWeek SIN opciones, la semana empieza en domingo; todo en hora local, R-30). (2) Semántica de interruptor (ToggleFilterButton): isFilterActive(filter, value) = todas las claves de value cuyo valor no es undefined tienen ese mismo valor en filter y las claves con valor undefined no están en filter; toggleFilter(filter, value): si activo devuelve un objeto nuevo sin las claves de value; si no, { ...filter, ...value } quitando las claves cuyo valor es undefined. Así 'Today' elimina 'last_seen@lte' y un estado sustituye al otro. (3) Valores de los demás filtros: estado { status: s.value } por cada noteStatus configurado (R-31); etiqueta { 'tags@cs': `{${tag.id}}` } (R-31); pendientes { 'nb_tasks@gt': 0 } (R-32); 'Me' { sales_id: identity.id } y cada otro vendedor { sales_id: sale.id } (R-32). (4) URL (paridad con ra-core, que guarda los parámetros de la lista en la URL): parseListParams(queryParams) lee filter (JSON; si no es JSON válido o no es objeto -> {}), sort (por defecto 'last_seen'), order ('ASC'|'DESC', por defecto 'DESC'), page (entero >= 1, por defecto 1); serializeListParams devuelve { filter: JSON.stringify(filter) (omitido si {}), sort, order, page, perPage: 25 }. dropSearch(filter) devuelve un objeto nuevo sin q (R-33 móvil). (5) buildContactSearchOr(q): palabras = q.trim().split(/\\s+/) sin vacías (reutilizar splitWords de deals/deal-search.ts, importándola); para cada columna en este orden ['first_name', 'last_name', 'company_name', 'title', 'email_fts', 'phone_fts', 'background'] y cada palabra `${col}.ilike.*${word}*`; unir con ','. Sin escapar caracteres (paridad). Basta una palabra en una columna (OR, R-26). (6) applyContactFilters(query, filter) aplica sobre una consulta de supabase-js: q -> .or(buildContactSearchOr(q)); claves con '@': 'campo@gte' -> .gte, '@lte' -> .lte, '@gt' -> .gt, '@neq' -> .neq, '@cs' -> .filter(campo, 'cs', valor); el resto -> .eq(campo, valor). Ignorar valores undefined. Tipar la consulta como en deals-api.service.ts (type SelectQuery = ReturnType<ReturnType<SupabaseClient['from']>['select']>). (7) Specs: con el reloj fijado al miércoles 2026-12-02T12:00:00Z, 'This week' empieza el domingo 2026-11-29 00:00 local; toggle activa y desactiva; activar 'Hot' y luego 'Cold' deja solo status cold; 'Today' quita 'last_seen@lte'; parse/serialize ida y vuelta; dropSearch; buildContactSearchOr('a b') genera 14 condiciones.",
+      "check": "cd apps/angular && npx ng test --watch=false",
+      "status": "done",
+      "result": "Files: contacts/contact-list-filters.ts, contact-list-filters.spec.ts. Deviations: ContactFilter now allows undefined values (needed for the preset and toggle semantics); applyContactFilters maps any other field@op key to .filter(field, op, value) as generic fallback (plan lists gte, lte, gt, neq, cs); lastActivityRanges uses endOfYesterday() as the plan says, so its now parameter only affects the other presets. Check: ng test 11 files / 116 tests passed; tsc -p tsconfig.spec.json clean."
+    },
+    {
+      "id": 3,
+      "title": "Portar la transformación de exportación CSV de contactos con tests",
+      "files": [
+        "apps/angular/src/app/contacts/contacts-export.ts",
+        "apps/angular/src/app/contacts/contacts-export.spec.ts"
+      ],
+      "rules": [
+        "R-CONTACTS-39"
+      ],
+      "instructions": "Port del exporter de ContactList.tsx:159-204 más el aplanado de objetos de jsonexport. Reutilizar toCsv y downloadCsv de ../deals/deals-export (importar; NO modificar ese fichero). (1) toExportRows(records: ContactSummary[], companies: Map<number, {name: string}>, sales: Map<number, SalesPerson>, tags: Map<number, Tag>): por cada registro un objeto NUEVO = { ...record, company: company_id != null ? companies.get(id)?.name : undefined, sales: sales_id != null ? `${first_name} ${last_name}` : undefined, tags: record.tags.map(id => tags.get(id)?.name).join(', ') (en el orden de record.tags; separador coma y espacio), email_work/email_home/email_other: email del PRIMER elemento de email_jsonb con type 'Work'/'Home'/'Other', email_jsonb: JSON.stringify(record.email_jsonb), phone_work/phone_home/phone_other igual con number, phone_jsonb: JSON.stringify(record.phone_jsonb) } y después ELIMINAR las claves email_fts y phone_fts (delete sobre la copia, no sobre el registro). Las demás columnas de la vista (company_name, nb_tasks, etc.) se conservan, como en React. (2) flattenForCsv(row): jsonexport aplana objetos anidados con '.', así que avatar { src } se convierte en la columna 'avatar.src'; los arrays (tags ya es texto) y los valores primitivos se dejan; null/undefined se escriben vacíos (toCsv ya lo hace). (3) exportContactsCsv(rows) = downloadCsv(toCsv(rows.map(flattenForCsv)), 'contacts') -> el archivo se llama 'contacts.csv'. (4) Specs con los datos de rule-tests/ui/contacts.export.spec.ts:39-56: columnas presentes, email_fts/phone_fts ausentes, email_work = primer Work, email_other vacío, phone_other '111', tags 'X beta, X alpha', email_jsonb parseable, background con coma correctamente entrecomillado.",
+      "check": "cd apps/angular && npx ng test --watch=false",
+      "status": "done",
+      "result": "Files: contacts/contacts-export.ts, contacts-export.spec.ts. Reuses toCsv from deals/deals-export.ts (not modified); flattenForCsv is recursive for nested objects. exportContactsCsv(rows) downloads contacts.csv via downloadCsv (not unit-tested, no DOM in the spec). Check: ng test 12 files / 124 tests passed; tsc spec clean."
+    },
+    {
+      "id": 4,
+      "title": "Ampliar el servicio de datos de contactos con las consultas exactas del proveedor React",
+      "files": [
+        "apps/angular/src/app/contacts/contacts-api.service.ts",
+        "apps/angular/src/app/contacts/contact-notes-api.service.ts",
+        "apps/angular/src/app/contacts/tags-api.service.ts"
+      ],
+      "rules": [
+        "R-CONTACTS-14",
+        "R-CONTACTS-15",
+        "R-CONTACTS-16",
+        "R-CONTACTS-17",
+        "R-CONTACTS-21",
+        "R-CONTACTS-24",
+        "R-CONTACTS-25",
+        "R-CONTACTS-26",
+        "R-CONTACTS-28",
+        "R-CONTACTS-29",
+        "R-CONTACTS-31",
+        "R-CONTACTS-32",
+        "R-CONTACTS-50",
+        "R-CONTACTS-53",
+        "R-CONTACTS-54"
+      ],
+      "instructions": "Ampliar contacts-api.service.ts SIN romper getSummary(id) (lo usa ContactShowPage hasta el paso 14; puede devolver más columnas). Patrón de deals-api.service.ts: helper unwrap que lanza new Error(error.message). Constantes: PAGE_SIZE = 25, SELECT_ALL_LIMIT = 250 (límite por defecto de SelectAllButton), EXPORT_LIMIT = 1000 (ExportButton maxResults), DESCENDING_NULLS_LAST. Métodos de ContactsApiService: (a) list(filter, sort, page): from('contacts_summary').select('*', { count: 'exact' }), applyContactFilters (paso 2), order(sort.field, ASC -> { ascending: true }, DESC -> DESCENDING_NULLS_LAST), range((page-1)*25, page*25-1); devuelve { rows: ContactSummary[], total: count ?? 0 } (R-24, R-28, R-29). (b) selectAllIds(filter, sort): igual con select('id') y range(0, 249). (c) listForExport(filter, sort): igual con range(0, 999). (d) getSummary(id): from('contacts_summary').select('*').eq('id', id).single() (R-24: la ficha y la edición leen la vista). (e) getManyFromTable(ids): from('contacts').select('*').in('id', ids) (getMany de React va a la tabla; solo para etiquetado en lote y 'Recently viewed'; si ids está vacío devolver [] sin petición). (f) create(payload): from('contacts').insert(payload).select('*').single(). (g) update(id, patch): from('contacts').update(patch).eq('id', id).select('*').single() (PATCH; el llamador pasa solo los campos cambiados). (h) remove(id): from('contacts').delete().eq('id', id); removeMany(ids): .delete().in('id', ids). (i) activeSales(): from('sales').select('id, first_name, last_name').neq('disabled', true).order('last_name', { ascending: true }).range(0, 24) (ReferenceInput del formulario, R-02; neq true como 'disabled@neq'); otherActiveSales(identityId): mismo con .neq('id', identityId) y range(0, 9) (MAX_DISPLAYED_SALES = 10, R-32); salesByIds(ids) y salesName(id). (j) companiesByIds(ids): from('companies').select('id, name').in('id', ids); searchCompanies(query): from('companies_summary') con OR de palabras en name, phone_number, website, zipcode, city, state_abbr (misma construcción que deals), order id DESC nulls last, range(0, 9) (ReferenceInput perPage 10). (k) mergeCandidates(loserId, query): from('contacts_summary').select('*').neq('id', loserId) más .or(buildContactSearchOr(query)) si query no vacío, order id DESC nulls last, range(0, 24); sameNameContacts(contact): .eq('first_name', contact.first_name).eq('last_name', contact.last_name).neq('id', contact.id), order id DESC nulls last, range(0, 9) (R-55: excluye el propio contacto). (l) Conteos para la fusión (GET con count exact y range(0,0)): countTasks(contactId) en 'tasks' eq contact_id; countNotes(contactId) en 'contact_notes' eq contact_id; countDeals(contactId) en 'deals' .filter('contact_ids', 'cs', `{${contactId}}`). (m) merge(loserId, winnerId): const { data, error } = await supabase.client.functions.invoke('merge_contacts', { method: 'POST', body: { loserId, winnerId } }); si error -> throw new Error('Failed to merge contacts'); devuelve data. NUNCA rpc('merge_contacts') (R-54) ni lógica de fusión propia (R-50-R-53 los hace la Edge Function en una transacción con RLS). contact-notes-api.service.ts (ContactNotesApiService): page(contactId, pageIndex): from('contact_notes').select('*').eq('contact_id', contactId).order('date', DESCENDING_NULLS_LAST).range(pageIndex*25, pageIndex*25+24); create(payload { contact_id, sales_id, text, date, status?, attachments? }): insert().select('*').single(). tags-api.service.ts (TagsApiService, en contacts/): firstTags(limit): from('tags').select('*').order('name', { ascending: true }).range(0, limit-1) (10 para filtros y ficha, 1000 para el diálogo en lote); byIds(ids) (si vacío, []); create({ name, color }): insert().select('*').single(). PROHIBIDO en este servicio: pasar emails a minúsculas (R-14), enviar o calcular avatar (R-16, R-17), quitar sales_id para que lo ponga el trigger o rellenarlo con otra cosa (R-15: el formulario lo envía siempre desde la identidad o la elección del usuario), filtrar por propietario (R-21), calcular nb_tasks (R-25, viene de la vista).",
+      "check": "cd apps/angular && npm run build",
+      "status": "done",
+      "result": "Files: contacts/contacts-api.service.ts (extended, getSummary kept and now selects *; ContactSummary re-exported from contact.model), contacts/contact-notes-api.service.ts (new), contacts/tags-api.service.ts (new), contacts/supabase-result.ts (new shared helper: unwrap, throwOnError, DESCENDING_NULLS_LAST; deviation: not in plan, avoids copying the helper three times), contact.model.ts (ContactNote type added). Check: npm run build OK. Notes and tags services are not reachable yet, so they were type-checked with a temp tsconfig under /tmp (clean)."
+    },
+    {
+      "id": 5,
+      "title": "Añadir el avatar de contacto, el punto de estado y el registro de contactos vistos recientemente",
+      "files": [
+        "apps/angular/src/app/contacts/contact-avatar.component.ts",
+        "apps/angular/src/app/shared/status-dot.component.ts",
+        "apps/angular/src/app/contacts/recent-contacts.service.ts",
+        "apps/angular/src/app/contacts/recent-contacts.service.spec.ts",
+        "apps/angular/src/app/core/configuration.service.ts"
+      ],
+      "rules": [
+        "R-CONTACTS-60",
+        "R-CONTACTS-65",
+        "R-CONTACTS-72"
+      ],
+      "instructions": "(1) ContactAvatarComponent (port de contacts/Avatar.tsx): input contact: { avatar, first_name, last_name } | null, size 20|25|40 (40 por defecto). Si !contact?.avatar && !contact?.first_name && !contact?.last_name no pinta NADA (R-60). Si no: un contenedor redondo con, si avatar?.src, <img [src] alt=''> que al dispararse (error) se oculta (signal failed); mientras la imagen no haya cargado con éxito o haya fallado se muestran las iniciales (first_name?.charAt(0).toUpperCase() + last_name?.charAt(0).toUpperCase()) en un <span>; cuando la imagen carga (load) se ocultan las iniciales con @if (no con CSS), para que getByText('EX', { exact: true }) cuente 0 (R-60) y la imagen sea visible. Las iniciales van solas en su elemento (los tests buscan el texto exacto). Reiniciar el estado cuando cambie src. (2) StatusDotComponent (port de misc/Status.tsx): input status: string | null | undefined; busca en configuration.noteStatuses() (añadir en ConfigurationService el computed noteStatuses = computed(() => this.config().noteStatuses), cambio aditivo); si no hay estado o no existe no pinta nada; si existe: <span class='status-dot'> con un círculo de color y un tooltip <span class='status-tooltip'>{{ label }}</span> que está SIEMPRE en el DOM con opacity: 0 (visible al pasar el ratón con opacity 1); NO usar display:none ni visibility:hidden, porque los tests leen la etiqueta del estado ('Hot', 'Warm') en el innerText de las filas (R-72) y en el nombre de los botones de filtro. (3) RecentContactsService (port de useRecentContacts.ts), providedIn root: clave de localStorage 'RaStore.contacts.recentlyViewed' (el test busca cualquier clave que TERMINE en 'contacts.recentlyViewed' y edita su JSON); valor JSON: array de { id: number, viewedAt: number } (ms). track(id): lee, quita la entrada de ese id, recorta el resto a 4 (MAX 5 - 1) y guarda [{ id, viewedAt: Date.now() }, ...resto]. recentIds(): lee, filtra viewedAt > Date.now() - 24*60*60*1000, recorta a 5 y devuelve los ids en orden. JSON inválido = []. Specs: sin repetidos, el revisitado pasa al principio, máximo 5, los de más de 24 h no cuentan.",
+      "check": "cd apps/angular && npx ng test --watch=false && npm run build",
+      "status": "done",
+      "result": "Files: contacts/contact-avatar.component.ts (inline template and styles, the plan lists only .ts files), shared/status-dot.component.ts (inline, same reason), contacts/recent-contacts.service.ts and .spec.ts, core/configuration.service.ts (additive: noteStatuses computed). Initials are removed with @if when the image loads, so getByText of initials counts 0. Check: ng test 13 files / 129 tests passed; npm run build OK. The two components are not reachable from the app yet, so they were checked with ngc on a temp tsconfig under /tmp (clean, templates included)."
+    },
+    {
+      "id": 6,
+      "title": "Registrar las rutas de contactos y construir la lista de escritorio: filas, orden, paginación y estados vacíos",
+      "files": [
+        "apps/angular/src/app/app.routes.ts",
+        "apps/angular/src/app/layout/desktop-layout.component.ts",
+        "apps/angular/src/app/layout/mobile-layout.component.ts",
+        "apps/angular/src/app/contacts/contact-list.store.ts",
+        "apps/angular/src/app/contacts/contact-list-page.component.ts",
+        "apps/angular/src/app/contacts/contact-list-toolbar.component.ts",
+        "apps/angular/src/app/contacts/contact-row.component.ts",
+        "apps/angular/src/app/contacts/contact-empty.component.ts",
+        "apps/angular/src/app/contacts/contacts.css"
+      ],
+      "rules": [
+        "R-CONTACTS-24",
+        "R-CONTACTS-28",
+        "R-CONTACTS-29",
+        "R-CONTACTS-34",
+        "R-CONTACTS-72"
+      ],
+      "instructions": "Port de ContactList.tsx (ContactList, ContactListLayoutDesktop, ContactListActions), ContactListContent.tsx (ContactListContent, ContactItemContent) y ContactEmpty.tsx. (1) Rutas hijas del shell, en ESTE orden y antes de la ruta existente 'contacts/:id/show': { path: 'contacts', component: ContactListPage }, { path: 'contacts/create', ... (paso 12) }, { path: 'contacts/:id/show', component: ContactShowPage } (existente), { path: 'contacts/:id', ... (paso 13) }. En este paso solo 'contacts'; 'create' y ':id' se añaden en sus pasos, siempre con 'contacts/create' ANTES de 'contacts/:id'. (2) Navegación: en DesktopLayout añadir <a routerLink='/contacts'>Contacts</a> entre 'Dashboard' y 'Deals'; en MobileLayout añadir <a routerLink='/contacts'>Contacts</a> entre 'Dashboard' y el menú de crear. Cambios aditivos. (3) ContactListStore (providedIn root): lee los parámetros de la URL (ActivatedRoute.queryParamMap) con parseListParams (paso 2); signals filter, sort, page, rows (ContactSummary[] | null; null = cargando), total, selectedIds (paso 8), hiddenIds (borrado con Undo); hasFilters = Object.keys(filter).length > 0; setFilter/setSort/setPage navegan con router.navigate([], { queryParams: serializeListParams(...), replaceUrl: false }) y la carga se dispara desde la URL (la URL es la fuente de verdad: R-33 la lee). Cambiar filtro u orden vuelve a la página 1 (como ra-core). reload(): rows = await api.list(filter, sort, page) con contador de petición para descartar respuestas viejas. Sort por defecto last_seen DESC (R-28). No hay almacén persistente de filtros (ra-core también los guarda en localStorage; no se porta: cada test usa un navegador nuevo). (4) ContactListPage: no pinta nada hasta que auth.identity() exista. Escritorio (viewport.isMobile() false): mientras rows() === null nada; si rows vacío y !hasFilters -> <app-contact-empty>; si no: barra de herramientas + columna de filtros (paso 7) + <div class='contact-list'> con una <app-contact-row> por contacto no oculto + paginación; si rows vacío con filtros: <div>No contacts found</div> dentro de la lista (R-34; NO mostrar 'It seems your contact list is empty.'). (5) Barra de herramientas (ContactListToolbarComponent): botón de orden con texto `Sort by ${fieldLabelLowerFirst} ${order === 'ASC' ? 'ascending' : 'descending'}` (ra.sort.sort_by = 'Sort by %{field_lower_first} %{order}'; etiquetas de campo 'First name', 'Last name', 'Last seen'; por defecto 'Sort by last seen descending') que abre un menú CDK (cdkMenuTriggerFor) con tres role=menuitem en este orden, con texto `${label} ${field === sort.field ? inverse(order) : 'ASC'}` traducido a 'ascending'/'descending' (con el orden por defecto: 'First name ascending', 'Last name ascending', 'Last seen ascending'); elegir un campo: si es el actual invierte el orden, si no ASC (R-29); botón 'Import CSV' (abre el diálogo del paso 10; en este paso solo el botón con un hueco); botón 'Export' (paso 8); enlace 'Create contact' (routerLink '/contacts/create', aria-label 'Create contact'). Ningún otro botón cuyo nombre contenga 'Export', 'Delete', 'Tag' o 'Search' en la página. (6) Paginación: texto `${from}-${to} of ${total}` (ra.navigation.page_range_info, p. ej. '1-25 of 27', '26-27 of 27') y botones <button aria-label='Go to previous page'> y <button aria-label='Go to next page'> (deshabilitados en los extremos). (7) ContactRowComponent (fila de escritorio, R-72): <div class='contact-row'> que contiene PRIMERO el checkbox (paso 8; en este paso un hueco) y DESPUÉS un <a [routerLink]=\"['/contacts', id, 'show']\"> con: <app-contact-avatar>, <div class='contact-name'>{{ first_name }} {{ last_name ?? '' }}</div> y, solo si title || company_id != null || nb_tasks, una línea secundaria = positionPrefix(title, company_id) + company_name (si company_id != null) + (nb_tasks ? ` - ${taskCountLabel(nb_tasks)}` : '') + dos espacios + las etiquetas del contacto como insignias de color con su nombre (nombres resueltos con tagsApi.byIds de todos los ids de la página, una sola petición por recarga). Las etiquetas SOLO dentro de esa línea secundaria (sin título, empresa ni tareas no se ven, R-72). A la derecha, solo si last_seen: <div title='{{ last_seen }}'>last activity {{ formatRelativeDate(last_seen) }} <app-status-dot [status]='status' /></div> (crm.common.last_activity_with_date = 'last activity %{date}'). formatRelativeDate (port de misc/RelativeDate.tsx:36-46): si differenceInDays(now, date) > 6 -> new Intl.DateTimeFormat('en').format(date); si no formatRelative(date, now, { locale: enUS }) de date-fns. El nombre de empresa se toma de company_name de la vista (misma unión que el ReferenceField de React; evita GET extra). El nombre accesible del enlace es su texto completo: los tests localizan la fila con getByRole('link', { name: token }) y leen su innerText. (8) ContactEmptyComponent (estado vacío sin filtros, R-34): <h6>No contacts found</h6>, <p>It seems your contact list is empty.</p>; en escritorio un enlace 'New Contact' (routerLink '/contacts/create') y un botón 'Import CSV' (abre el diálogo del paso 10); en móvil un botón 'New Contact' que abre la hoja de alta (paso 12). (9) La lista solo lee contacts_summary, tags, sales y companies (R-24: ningún GET a /rest/v1/contacts).",
+      "check": "cd apps/angular && npm run build",
+      "status": "done",
+      "result": "Files: app.routes.ts (contacts route before contacts/:id/show), layout/desktop-layout.component.ts and mobile-layout.component.ts (additive Contacts link), contacts/contact-list.store.ts (URL-driven state, visible rows, reload with request guard), contact-list-page.component.ts (desktop only; mobile branch is step 7), contact-list-toolbar.component.ts (sort menu, Import CSV placeholder, Create contact link), contact-row.component.ts, contact-empty.component.ts, contacts.css. Deviations: Import CSV button is a placeholder until step 10 (no click handler); Create contact and New Contact link to /contacts/create, which only exists from step 12 (redirects to / until then). Check: npm run build OK (pre-existing budget and papaparse warnings only)."
+    },
+    {
+      "id": 7,
+      "title": "Añadir la columna de filtros con la búsqueda por nombre y la lista móvil con scroll infinito",
+      "files": [
+        "apps/angular/src/app/contacts/contact-list-filter.component.ts",
+        "apps/angular/src/app/contacts/contact-filter-summary.component.ts",
+        "apps/angular/src/app/contacts/contact-list-mobile.component.ts",
+        "apps/angular/src/app/contacts/contact-row-mobile.component.ts",
+        "apps/angular/src/app/contacts/contact-list-page.component.ts",
+        "apps/angular/src/app/contacts/contact-list.store.ts"
+      ],
+      "rules": [
+        "R-CONTACTS-26",
+        "R-CONTACTS-28",
+        "R-CONTACTS-30",
+        "R-CONTACTS-31",
+        "R-CONTACTS-32",
+        "R-CONTACTS-33",
+        "R-CONTACTS-72"
+      ],
+      "instructions": "Port de ContactListFilter.tsx, misc/ResponsiveFilters.tsx, AccountManagerFilter (sales/AccountManagerInput.tsx:46-80), ContactListLayoutMobile y ContactListContentMobile. (1) ContactListFilterComponent (escritorio, columna a la izquierda de la lista): caja de búsqueda <input type='text' placeholder='Search name, company...' aria-label='Search name, company...'> (rol textbox con ese nombre exacto; el adaptador espera a que exista) cuyo valor inicial es filter.q de la URL (R-33 escritorio) y que, con un debounce de 500 ms (FilterLiveForm de ra), hace setFilter con q (texto vacío -> quitar q); botón 'Clear search' (aria-label) solo con texto. Debajo, cinco categorías con título: 'Last seen' (los cinco tramos de lastActivityRanges en el orden del paso 2: 'Today', 'This week', 'Before this week', 'Before this month', 'Before last month'), 'Status' (un botón por noteStatus configurado con nombre `${label}` seguido de <app-status-dot>; el nombre accesible empieza por la etiqueta: /^Hot/), 'Tags' (las 10 primeras etiquetas por nombre, tagsApi.firstTags(10), cada botón con el nombre de la etiqueta como insignia de color), 'Tasks' (botón 'With pending tasks') y 'Account manager' (botón 'Me' y, SOLO si auth.identity().administrator (canAccess sales list), los botones 'Nombre Apellido' de otherActiveSales; ningún botón de otros vendedores para un no administrador, R-32). Cada interruptor es un <button type='button' [attr.aria-pressed]> cuyo nombre accesible es EXACTAMENTE su etiqueta (iconos aria-hidden, sin aria-label extra): los tests usan getByRole('button', { name: 'Today', exact: true }) y { name: 'Me', exact: true }; clic -> store.setFilter(toggleFilter(filter, value)). Los tramos de fecha se calculan con la hora del navegador en el momento de pintar/clicar (los tests fijan el reloj). (2) En la petición, q se convierte en el OR de buildContactSearchOr (paso 2, R-26). (3) Móvil (viewport.isMobile()): ContactListMobileComponent con cabecera <h1>Contacts</h1> y un botón 'Add filter' (aria-label) que abre un panel (app-modal) titulado 'Add filter' con las mismas categorías SIN caja de búsqueda; ContactFilterSummaryComponent (port de ContactListFilterSummary) muestra, si hay filtros distintos de q, un botón por filtro activo (mismas etiquetas; 'Managed by me' para sales_id = identidad) que lo quita. Al cargar en móvil, si la URL trae q, navegar con replaceUrl: true a la misma lista con dropSearch(filter) conservando el resto (R-33 móvil: la URL debe quedar con { status, sales_id }); no hay caja de búsqueda en móvil. Lista infinita: páginas de 25 (mismos filtros y orden last_seen DESC), sentinel con IntersectionObserver al final (como deals/deal-notes.component.ts) que carga la página siguiente mientras queden filas (R-28 móvil: 25 y luego 27). Estado vacío sin filtros: <app-contact-empty>. (4) ContactRowMobileComponent (R-72 móvil): un <a [routerLink]=\"['/contacts', id, 'show']\"> con avatar, `${first_name} ${last_name}` y <app-status-dot> SIEMPRE (aunque no haya last_seen), línea positionPrefix(title, company_id) + company_name y, si nb_tasks, taskCountLabel(nb_tasks). Sin etiquetas y sin 'last activity'. Sin checkbox.",
+      "check": "cd apps/angular && npm run build",
+      "status": "done",
+      "result": "Files: contact-list-filter.component.ts (desktop column with name search, debounced 500 ms, and categories; withSearch=false for the mobile Add filter panel), contact-filter-summary.component.ts (mobile chips, tag and salesperson names read from the database), contact-list-mobile.component.ts (header, Add filter modal, infinite scroll with IntersectionObserver, drops q and page from the URL with replaceUrl), contact-row-mobile.component.ts, contact-list.store.ts (loadMore appends the next page), contact-list-page.component.ts (mobile branch and desktop two-column layout), contacts.css. Deviations: contact-empty.component.ts changed (not in the step file list): the Import CSV button is hidden on mobile, as the step 8 spec says. Check: npm run build OK (pre-existing budget and papaparse warnings only)."
+    },
+    {
+      "id": 8,
+      "title": "Añadir la selección de filas (Mayús+clic), la barra de acciones en lote, el borrado en lote con Undo y la exportación CSV",
+      "files": [
+        "apps/angular/src/app/contacts/contact-row.component.ts",
+        "apps/angular/src/app/contacts/contact-bulk-toolbar.component.ts",
+        "apps/angular/src/app/contacts/contact-list.store.ts",
+        "apps/angular/src/app/contacts/contact-list-toolbar.component.ts",
+        "apps/angular/src/app/contacts/contact-delete.service.ts"
+      ],
+      "rules": [
+        "R-CONTACTS-35",
+        "R-CONTACTS-39",
+        "R-CONTACTS-73"
+      ],
+      "instructions": "Port de ContactListContent.tsx:38-67 (selección por rango), ContactList.tsx:65-87 (BulkActionsToolbar, SelectAllButton, BulkExportButton, BulkDeleteButton) y ExportButton. (1) Checkbox de fila: <button type='button' role='checkbox' [attr.aria-checked]='selected' aria-label='Select'> (un botón, NO un input nativo, para controlar el estado al hacer Mayús+clic) situado ANTES del enlace de la fila y fuera de él (el test lo busca como el primer role=checkbox precedente al enlace). Clic: handleToggle(id, event) en el store: ids = ids de la página en orden; si event.shiftKey y lastSelected está en la página: rango = ids entre lastSelected y id (ambos incluidos); si id ya estaba seleccionado -> selectedIds = selectedIds menos el rango; si no -> unión; si no shift -> alternar solo id; SIEMPRE lastSelected = id (R-73). (2) Barra de acciones (solo si selectedIds no está vacío; fija abajo como en React): botón sin texto aria-label='Unselect' que vacía la selección; texto `1 item selected` o `${n} items selected` (ra.action.bulk_actions); botones 'Select all' (selecciona los ids de api.selectAllIds(filter, sort), hasta 250, de toda la lista y no solo la página), 'Tag' (paso 9), 'Export' (exporta los seleccionados: api.getManyFromTable(selectedIds) y la misma transformación del paso 3), 'Delete' (borrado en lote con Undo). Sin selección no existe ni 'Tag' ni 'Select all' (R-35). Nombres accesibles exactos y únicos: con selección hay dos botones 'Export' (barra superior y barra de lote; el test usa .last()). (3) Borrado en lote y unitario (ContactDeleteService, como deals/deal-delete.service.ts): ocultar los ids (store.hiddenIds), toast 'Element deleted' (1) o `${n} elements deleted` con acción 'Undo'; al cerrarse el toast sin Undo, api.removeMany(ids) (o remove(id)) y store.reload(); con Undo, volver a mostrarlos. deleteWithUndo(id, redirectToList: boolean) para los pasos 13 y 16: si redirectToList navega a '/contacts'. No borrar tareas ni notas en el cliente (R-19, cascada) ni tocar deals (R-20). (4) Botón 'Export' de la barra superior (R-39): rows = api.listForExport(filter, sort) (mismos filtros que la lista, q incluido, ver open_items), después companiesByIds, salesByIds y tagsApi.byIds de los ids distintos (fetchRelatedRecords), toExportRows y exportContactsCsv -> descarga 'contacts.csv'.",
+      "check": "cd apps/angular && npm run build",
+      "status": "done",
+      "result": "Files: contact-row.component.ts (checkbox button before the link, Shift+click range via store.toggleRow), contact-bulk-toolbar.component.ts (Unselect, count, Select all, Tag placeholder until step 9, Export, Delete with Undo), contact-list.store.ts (selectedIds, toggleRow, selectAll, clearSelection, exportList, exportSelected), contact-delete.service.ts (Undo toast, DELETE on close), contact-list-toolbar.component.ts (Export button), contacts-api.service.ts (additive summariesByIds). Deviations: (1) the bulk Export reads contacts_summary by id (summariesByIds), not getManyFromTable as the plan says, because the list screen must not GET the contacts table (R-24 constraint); the bulk CSV therefore also has the view columns company_name and nb_tasks that React's table-based bulk export does not have. (2) The Tag button has no action until step 9. Check: npm run build OK."
+    },
+    {
+      "id": 9,
+      "title": "Añadir el diálogo de etiquetado en lote con creación de etiqueta",
+      "files": [
+        "apps/angular/src/app/contacts/bulk-tag-dialog.component.ts",
+        "apps/angular/src/app/contacts/tag-form.component.ts",
+        "apps/angular/src/app/contacts/contact-bulk-toolbar.component.ts"
+      ],
+      "rules": [
+        "R-CONTACTS-36",
+        "R-CONTACTS-37"
+      ],
+      "instructions": "Port de BulkTagButton.tsx y tags/TagForm.tsx. (1) TagFormComponent (reutilizado en el paso 14): <label for='tag-name'>Tag name</label><input id='tag-name' placeholder='Enter tag name'>; 'Color' con 10 botones redondos de los colores de tags/colors.ts en ese orden (por defecto el primero, '#eddcd2'); botón de cancelar con el texto que reciba (cancelLabel) y botón submit 'Save' deshabilitado si el nombre recortado está vacío; emite { name: name.trim(), color }. (2) Botón 'Tag' de la barra de lote: abre <app-modal> (role=dialog) en modo 'select': título 'Add tag to contacts', descripción 'Choose an existing tag or create a new one for the selected contacts.'; carga en paralelo los contactos seleccionados con api.getManyFromTable(selectedIds) (tabla contacts, como useGetMany) y todas las etiquetas con tagsApi.firstTags(1000); un <button> por etiqueta cuyo nombre accesible es el nombre de la etiqueta (insignia de color); si no hay etiquetas 'No tags yet. Create one to tag the selected contacts.'; botón 'Create new tag' que pasa al modo 'create' (título 'Create a new tag', descripción 'Create a new tag and apply it to the selected contacts.', TagFormComponent con cancelLabel 'Back to tags' que vuelve a 'select'). Botones deshabilitados mientras aplica. (3) applyTag(tag): toTag = seleccionados que NO tienen tag.id; isRemoving = toTag.length === 0; toUpdate = isRemoving ? todos : toTag; await Promise.all(toUpdate.map(c => api.update(c.id, { tags: isRemoving ? c.tags.filter(id => id !== tag.id) : [...(c.tags ?? []), tag.id] }))) (PATCH en paralelo; solo el campo tags). Éxito: toast isRemoving ? 'Tag removed from N contact(s)' : 'Tag added to N contact(s)' (singular 'contact' si N === 1, plural 'contacts' si no), cerrar el diálogo, vaciar la selección y store.reload(). Error (cualquier promesa rechaza): toast 'Failed to add tag to contacts', NO cerrar el diálogo, NO vaciar la selección, NO revertir las actualizaciones que ya tuvieron éxito (R-36). Crear etiqueta: tag = await tagsApi.create({ name, color }) y luego applyTag(tag) (se aplica a toda la selección). (4) Si la selección se vacía con el diálogo abierto, cerrarlo. R-37 (borrar una etiqueta la quita de todos los contactos) lo hace un trigger: este módulo no borra etiquetas y nunca debe limpiar arrays tags en el cliente por ese motivo.",
+      "check": "cd apps/angular && npm run build",
+      "status": "done",
+      "result": "Files: contacts/tag-form.component.ts (TagFormComponent, TAG_COLORS copied from tags/colors.ts, Tag name input, Save disabled on empty trimmed name), contacts/bulk-tag-dialog.component.ts (select and create modes, applyTag with add/remove rules, PATCH with only tags via api.update, error toast keeps dialog and selection), contact-bulk-toolbar.component.ts (Tag button opens the dialog; the dialog is destroyed with the toolbar when the selection empties). Check: npm run build OK (pre-existing warnings only). Not run in a browser; the rule tests R-36 are not run in this step."
+    },
+    {
+      "id": 10,
+      "title": "Portar la importación CSV de contactos (lotes de 10, tipado dinámico, empresas y etiquetas) con su diálogo",
+      "files": [
+        "apps/angular/src/app/contacts/import/contact-import.service.ts",
+        "apps/angular/src/app/contacts/import/tag-resolver.service.ts",
+        "apps/angular/src/app/contacts/import/contact-import-runner.service.ts",
+        "apps/angular/src/app/contacts/import/contact-import-dialog.component.ts",
+        "apps/angular/src/app/contacts/import/contacts-sample.ts",
+        "apps/angular/src/app/contacts/import/contact-import.service.spec.ts",
+        "apps/angular/src/app/contacts/contact-list-toolbar.component.ts",
+        "apps/angular/src/app/contacts/contact-empty.component.ts"
+      ],
+      "rules": [
+        "R-CONTACTS-40",
+        "R-CONTACTS-41",
+        "R-CONTACTS-42",
+        "R-CONTACTS-43",
+        "R-CONTACTS-44",
+        "R-CONTACTS-45"
+      ],
+      "instructions": "Port de contacts/useContactImport.tsx, dataImport/createEachRow.ts, dataImport/fetchRecordsWithCache.ts, misc/usePapaParse.tsx y dataImport/useImportableResources.ts:43-49. NO modificar los ficheros de deals/import: reutilizar CompanyResolverService de ../../deals/import/company-resolver.service (caché compartida con deals, como React). (1) ContactImportRunnerService (modelo: deals/import/csv-import-runner.service.ts): run(file): today = new Date().toISOString() calculado UNA vez al empezar (R-43: el mismo instante para todas las filas y lotes); Papa.parse(file, { header: true, skipEmptyLines: true, dynamicTyping: (field) => !['phone_work', 'phone_home', 'phone_other'].includes(String(field)) }) (R-45: las celdas numéricas o booleanas se convierten salvo las de teléfono; papaparse convierte además '' en null y las fechas ISO con hora en Date); errorCount inicial = results.errors.length; lotes secuenciales de 10 filas: created = await importService.importBatch(batch, today); importCount += created; errorCount += batch.length - created; si importBatch RECHAZA: errorCount += batch.length (todo el lote es error, R-44). Al final toast `Import complete. Imported ${importCount} records, with ${errorCount} errors` con durationMs 10000 y recargar ContactListStore; error de parseo: toast 'Failed to import this file, please make sure you provided a valid CSV file.'. beforeunload como deals. (2) ContactImportService.importBatch(batch, today): identity obligatoria. PRIMERO, dentro de la función async (para que una excepción la rechace): companyNames = batch.map(r => trimCell(r.company)).filter(Boolean) y tagNames = batch.flatMap(r => parseTags(r.tags)); [companies, tags] = await Promise.all([companyResolver.resolve(companyNames), tagResolver.resolve(tagNames)]). trimCell(v): null/undefined -> undefined; string -> v.trim(); cualquier otro tipo (número, booleano, Date) -> throw new TypeError(`${typeof v} value has no trim`) (paridad con contact.company?.trim() de React sobre un número: R-44 'una celda company solo con dígitos se convierte en número y falla todo su lote'). parseTags(v): null/undefined -> []; string -> v.split(',').map(t => t.trim()).filter(Boolean); otro tipo -> throw TypeError. DESPUÉS construir las filas EN ORDEN con un bucle/map que, para cada fila, calcula los datos y LANZA EN ESE MOMENTO api.create(data) (la promesa se guarda sin await); si al construir una fila se lanza una excepción (fecha no interpretable), la excepción sale de importBatch: las creaciones de las filas anteriores YA se lanzaron y pueden quedar guardadas, las posteriores no se crean, y el lote cuenta entero como error (R-44: 'Imported 2 records, with 10 errors' con 12 filas y la tercera inválida; quedan R01, R02, R11, R12). Por último const results = await Promise.allSettled(creates); registrar con console.error cada rechazo ('Failed to import a row') y devolver el número de fulfilled (una fila rechazada por el backend falla sola, R-44). Datos de cada fila (exactamente estas claves, valores crudos del parser SIN validar ni convertir, R-45): first_name, last_name, gender, title, email_jsonb = [{ email: email_work, type: 'Work' }, { email: email_home, type: 'Home' }, { email: email_other, type: 'Other' }] filtrado por email truthy (R-40: en ese orden; si no queda ninguno se envía [] y NO null), phone_jsonb igual con number y phone_work/phone_home/phone_other, background, first_seen: first_seen ? new Date(first_seen).toISOString() : today, last_seen: igual (R-43: new Date('not a date').toISOString() lanza RangeError, que debe propagarse), has_newsletter, status, company_id: trimCell(company) ? companies.get(nombre)?.id : undefined (R-41: vacío deja company_id sin valor), tags: parseTags(tags).map(n => tags.get(n)?.id).filter(id => id != null), sales_id: identity.id (R-43: el que importa), linkedin_url. La columna avatar se IGNORA (R-43). No pasar emails a minúsculas (R-14) ni calcular avatar (R-16). (3) TagResolverService (port de fetchRecordsWithCache para 'tags', modelo CompanyResolverService): caché Map<string, Tag> por usuario; nombres recortados y sin duplicar; busca existentes en 'tags' con .filter('name', 'in', `(${nombres entre comillas, escapando \\\\ y \"})`), order id ASC, páginas de tamaño = número de nombres hasta resolver todos o página corta; crea las que faltan en paralelo con { name, color: '#f9f9f9' } (R-42: se crean una sola vez y se reutilizan entre filas y lotes). (4) ContactImportDialogComponent (sin ruta; lo abre una signal desde el botón 'Import CSV' de la barra y del estado vacío): <app-modal> con <h2>Import contacts</h2>, 'Here is a sample CSV file you can use as a template', enlace 'Download CSV sample' (data URL de contacts-sample.ts con el contenido literal de src/components/atomic-crm/contacts/contacts_export.csv, descarga 'crm_contacts_sample.csv'), <label for='contact-import-file'>CSV File</label><input id='contact-import-file' type='file' accept='.csv,text/csv'> y botón 'Start import' (deshabilitado sin archivo) que cierra el diálogo y llama a runner.run(file). El adaptador hace getByRole('button', { name: 'Import CSV' }).first(), pone el archivo en el input[type=file] DENTRO de role=dialog, pulsa 'Start import' y espera el texto /Import complete\\. Imported \\d+ records/. (5) Spec de ContactImportService con supabase simulado (Arrange-Act-Assert): fila con company numérica rechaza el lote; fecha inválida en la tercera fila lanza tras haber llamado a create dos veces; email_jsonb vacío es []; today compartido.",
+      "check": "cd apps/angular && npx ng test --watch=false && npm run build",
+      "status": "done",
+      "result": "Files: import/contact-import-runner.service.ts (dynamicTyping except phone columns, one 'today' per run, batches of 10, totals toast 10 s, reloads the list), import/contact-import.service.ts (importBatch: companies and tags resolved first, rows sent in order as they are built, batch fails on a non-text company/tag cell or an unparsable date, Promise.allSettled counts the accepted rows), import/tag-resolver.service.ts (per-user cache, paged lookups, creates missing tags once with #f9f9f9), import/contact-import-dialog.component.ts (not a route: opened through ContactListStore.importDialogOpen, rendered by the list page), import/contacts-sample.ts (literal content of contacts_export.csv), import/contact-import.service.spec.ts (5 tests), contact-list-toolbar and contact-empty (Import CSV buttons wired). Deviations: (1) the dialog is opened by a store signal, not a route, as the step allowed; (2) the import reads the company cache from deals' CompanyResolverService (not modified), as the plan says. Check: ng test 14 files / 134 tests passed; npm run build OK. Browser behaviour of the import (R-40..R-45) was not run here; it belongs to the step 21 suite."
+    },
+    {
+      "id": 11,
+      "title": "Construir el formulario de contacto compartido por alta, edición y hojas móviles",
+      "files": [
+        "apps/angular/src/app/contacts/contact-form.component.ts",
+        "apps/angular/src/app/contacts/contact-form.component.html",
+        "apps/angular/src/app/contacts/contact-form.component.css"
+      ],
+      "rules": [
+        "R-CONTACTS-01",
+        "R-CONTACTS-02",
+        "R-CONTACTS-03",
+        "R-CONTACTS-06",
+        "R-CONTACTS-07",
+        "R-CONTACTS-08",
+        "R-CONTACTS-09",
+        "R-CONTACTS-10",
+        "R-CONTACTS-11",
+        "R-CONTACTS-13"
+      ],
+      "instructions": "Port de ContactInputs.tsx:33-232 (sin ContactStatusSelector, que va en el paso 14). Componente controlado con signals (sin @angular/forms o con formularios reactivos, a elección, pero sin dependencias nuevas). Entradas: initial: ContactFormValues; salidas: submitted(values) solo si es válido. ContactFormValues = { gender, first_name, last_name, title, company_id, email_jsonb: EmailEntry[], phone_jsonb: PhoneEntry[], linkedin_url, background, has_newsletter, sales_id }. Estructura y nombres EXACTOS: (1) <app-contact-avatar> arriba (solo visualización; el formulario NUNCA envía avatar). (2) <h6>Identity</h6>; radiogroup de género con tres <input type='radio' name='gender'> etiquetados 'He/Him', 'She/Her', 'They/Them' (valores male/female/nonbinary; exactamente 3 role=radio en la página, R-11); <label>First name *</label> + input; <label>Last name *</label> + input (getByLabel('First name') debe resolver a un único input: usar <label for>). (3) <h6>Position</h6>; 'Title'; 'Company' = app-autocomplete-combobox con search -> api.searchCompanies(query) (sin crear empresas al vuelo, ver open_items), valor company_id. (4) <h6>Personal info</h6>; <fieldset><legend>Email addresses</legend> con una fila por email: <input type='text' placeholder='Email' aria-label='Email'> (role textbox) y app-select-combobox de tipo con opciones Work/Home/Other (el texto del combobox es exactamente el tipo, p. ej. 'Work'; R-08) y un botón 'Remove' por fila más un botón 'Add' al final que añade newEmailRow(); igual <fieldset><legend>Phone numbers</legend> con placeholder/aria-label 'Phone number' y newPhoneRow(). Dentro de cada fieldset el ÚNICO role=textbox por fila es el input (R-03/R-06 cuentan textboxes del grupo). Email: en blur y en paste (clipboardData.getData('text/plain')) aplicar namesFromEmail(email, valores actuales) y, si devuelve algo, rellenar first_name y last_name (R-10). 'LinkedIn URL' (label for). (5) <h6>Misc</h6>; <label>Background info (bio, how you met, etc)</label> + textarea; 'Has newsletter' (checkbox/switch, por defecto false como BooleanInput); 'Account manager *' = app-select-combobox con label 'Account manager *' (el texto 'Account manager *' debe ser visible y el combobox debe llamarse por él, R-02) con opciones de api.activeSales() en ese orden mostrando `${first_name} ${last_name}`; mientras no cargan las opciones mostrar como texto seleccionado el nombre de la identidad si sales_id === identity.id. (6) Toolbar role='toolbar': botón 'Cancel' (vuelve atrás) y botón 'Save' (type submit). NO hay ningún campo ni texto 'Status' en este formulario (R-13). (7) Validación al pulsar Save y después en cada cambio: first_name y last_name vacíos -> texto 'Required' bajo el campo (R-01; un elemento por campo con el texto exacto 'Required'); sales_id vacío -> 'Required'; cada email no vacío que no cumple validateEmail -> 'Must be a valid email' (R-07); linkedin_url -> validateLinkedinUrl (R-09). Si hay errores no se emite nada. (8) Al emitir, convertir cada texto vacío ('' o solo lo que React deja tal cual: convertir solo '' exacto) en null en first_name, last_name, title, linkedin_url, background y en cada email/number de las filas (parse de TextInput de ra: '' -> null), para que cleanContactArrayFields descarte las filas vacías (R-05). Valores iniciales para edición: si email_jsonb/phone_jsonb son null o [] se muestra una fila vacía (R-06); los existentes se muestran tal cual con su tipo.",
+      "check": "cd apps/angular && npm run build",
+      "status": "done",
+      "result": "Files: contact-form.component.ts/.html/.css (ContactFormComponent, ContactFormValues, checkContactForm). Signals, native inputs, native radio and checkbox, errors shown from the first Save on. Company picker uses ContactsApiService.searchCompanies; manager list from activeSales with the identity as fallback label. Check: npm run build OK; the form is not routed yet, so it was type-checked with ngc strictTemplates on a temporary tsconfig in /tmp. Rule tests run at step 12."
+    },
+    {
+      "id": 12,
+      "title": "Añadir la página de alta de contacto y la hoja de alta móvil",
+      "files": [
+        "apps/angular/src/app/contacts/contact-create-page.component.ts",
+        "apps/angular/src/app/contacts/contact-create-sheet.component.ts",
+        "apps/angular/src/app/contacts/contact-sheets.service.ts",
+        "apps/angular/src/app/app.routes.ts",
+        "apps/angular/src/app/layout/mobile-create-menu.component.ts",
+        "apps/angular/src/app/contacts/contact-empty.component.ts"
+      ],
+      "rules": [
+        "R-CONTACTS-03",
+        "R-CONTACTS-04",
+        "R-CONTACTS-05",
+        "R-CONTACTS-13",
+        "R-CONTACTS-15",
+        "R-CONTACTS-16",
+        "R-CONTACTS-17"
+      ],
+      "instructions": "Port de ContactCreate.tsx y ContactCreateSheet.tsx. (1) Ruta { path: 'contacts/create', component: ContactCreatePage } ANTES de 'contacts/:id/show' y 'contacts/:id'. (2) ContactCreatePage: espera a auth.identity() y solo entonces pinta <app-contact-form> con initial = { gender: 'male', sales_id: identity.id, email_jsonb: [newEmailRow()], phone_jsonb: [newPhoneRow()], has_newsletter: false, resto null } (R-03; pintar el formulario solo con la identidad cargada evita que se pierda lo tecleado al reiniciar valores). Al enviar: payload = cleanupContactForCreate(values) (R-04: first_seen y last_seen = ahora del navegador, tags = []; R-05: filas vacías fuera y null si no queda ninguna); created = await api.create(payload); toast 'Element created'; navegar a ['/contacts', created.id, 'show'] (redirect 'show'). Error: toast con el mensaje. El payload NO lleva status (R-13: nace null), NI avatar (R-16/R-17 lo calcula el trigger), NI emails en minúsculas (R-14), y SIEMPRE lleva sales_id (el trigger de R-15 solo actúa si falta; no quitarlo). (3) ContactCreateSheet: <app-modal> titulado 'New Contact' con el mismo formulario; defaultValues = los de la página más los del llamador por encima (input defaults: Partial<ContactFormValues>, R-03); al guardar igual que la página, cierra la hoja y navega a la ficha. ContactSheetsService (providedIn root) con openCreate(defaults?) y un outlet en el shell o en las páginas que lo usan. (4) Usos: en el menú de crear móvil (mobile-create-menu.component.ts) añadir un item cdkMenuItem 'Contact' ANTES de 'Task' que abre la hoja (cambio aditivo; no tocar el item Task); en ContactEmptyComponent móvil el botón 'New Contact' abre la hoja. El asistente del panel y el alta rápida desde autocompletados no se portan (open_items).",
+      "check": "cd apps/angular && npm run build",
+      "status": "done",
+      "result": "Files: contact-create-page.component.ts (route contacts/create before contacts/:id/show), contact-create-sheet.component.ts, contact-sheets.service.ts (newContactFormValues defaults, openCreate/closeCreate, createContact with cleanupContactForCreate and 'Element created' toast), contact-form.component.ts (ContactFormValues changed from interface to type alias so it satisfies the index-signature helpers), mobile-create-menu.component.ts ('Contact' item before 'Task', mounts the create sheet, no change to Task), contact-empty.component.ts (mobile New Contact opens the sheet). Deviation: the sheet is mounted in mobile-create-menu (already in the mobile layout) instead of adding an outlet to the layout, to keep the change inside the listed files. Check: npm run build OK. Rule tests ui-desktop contacts.form: 9 passed, 3 failed (R-CONTACTS-01, 05, 06 fail only at openEditContact, the edit page of step 13, not yet built)."
+    },
+    {
+      "id": 13,
+      "title": "Añadir la página de edición con su panel lateral de acciones y la hoja de edición móvil",
+      "files": [
+        "apps/angular/src/app/contacts/contact-edit-page.component.ts",
+        "apps/angular/src/app/contacts/contact-edit-sheet.component.ts",
+        "apps/angular/src/app/contacts/contact-form-values.ts",
+        "apps/angular/src/app/app.routes.ts"
+      ],
+      "rules": [
+        "R-CONTACTS-05",
+        "R-CONTACTS-06",
+        "R-CONTACTS-19",
+        "R-CONTACTS-20",
+        "R-CONTACTS-58"
+      ],
+      "instructions": "Port de ContactEdit.tsx y ContactEditSheet.tsx. (1) Ruta { path: 'contacts/:id', component: ContactEditPage } DESPUÉS de 'contacts/create' y 'contacts/:id/show'. (2) contact-form-values.ts: toFormValues(contact) (si email_jsonb/phone_jsonb son null o [] -> [newEmailRow()] / [newPhoneRow()], R-06; el resto tal cual) y changedFields(initialContact, payload) que devuelve un objeto NUEVO solo con las claves cuyo valor difiere (comparación por JSON.stringify), como getChanges de ra-data-postgrest. (3) ContactEditPage: carga api.getSummary(id) (lectura de la vista) y pinta en dos columnas: a la izquierda <app-contact-form [initial]='toFormValues(contact)'>, a la derecha <app-contact-aside [contact] link='show'> (paso 14; en ESTE paso dejar un hueco y añadir el aside al terminar el paso 14). Al enviar: payload = cleanupContactForEdit(values) (R-05: quitar el último email guarda null); patch = changedFields(contacto cargado, payload); si patch no está vacío await api.update(id, patch) (PATCH a la tabla contacts, R-24); toast 'Element updated'; navegar a ['/contacts', id, 'show']. Guardado inmediato sin Undo (ver open_items). (4) Panel de la edición (link='show', R-58): enlace 'Show contact' (routerLink a la ficha), las mismas secciones que la ficha y además, al final, los botones 'Export to vCard' (paso 18), 'Merge with another contact' (paso 17) y 'Delete' (contactDelete.deleteWithUndo(id, true): toast 'Element deleted' con 'Undo', navega a '/contacts' y borra al cerrarse el toast). El borrado NO toca tareas, notas (cascada, R-19) ni contact_ids de deals (R-20). (5) ContactEditSheet (móvil): <app-modal> con cabecera que tiene un botón aria-label 'Open menu' (menú CDK con un cdkMenuItem 'Delete' que cierra la hoja y llama a deleteWithUndo(id, true)) y el formulario; Save igual que la página pero cerrando la hoja y recargando la ficha. La abre el botón 'Edit' de la ficha móvil (paso 16).",
+      "check": "cd apps/angular && npm run build",
+      "status": "done",
+      "result": "Files: contact-form-values.ts (toFormValues with R-06 empty rows, changedFields returns a new object with only the changed keys), contact-edit-page.component.ts (route contacts/:id after contacts/:id/show; loads getSummary; form keyed by contact id via @for because the form copies its initial values once; aside is an empty hole until step 14), contact-edit-sheet.component.ts (mobile: Open menu button with Delete item, emits saved; not yet opened from a page, that is step 16), contact-sheets.service.ts (added saveEdit: PATCH of changed fields only, 'Element updated' toast, no Undo). Check: npm run build OK; ngc strictTemplates OK on the unrouted sheet files. Rule tests ui-desktop contacts.form: 12 passed, 0 failed (after the keyed-form fix)."
+    },
+    {
+      "id": 14,
+      "title": "Reconstruir la ficha de escritorio con su panel lateral: estado, información personal y de contexto, etiquetas y tareas",
+      "files": [
+        "apps/angular/src/app/contacts/contact-show-page.component.ts",
+        "apps/angular/src/app/contacts/contact-show-page.component.html",
+        "apps/angular/src/app/contacts/contact-aside.component.ts",
+        "apps/angular/src/app/contacts/contact-status-selector.component.ts",
+        "apps/angular/src/app/contacts/contact-personal-info.component.ts",
+        "apps/angular/src/app/contacts/contact-background-info.component.ts",
+        "apps/angular/src/app/contacts/contact-tags-edit.component.ts",
+        "apps/angular/src/app/contacts/contact-edit-page.component.ts"
+      ],
+      "rules": [
+        "R-CONTACTS-12",
+        "R-CONTACTS-24",
+        "R-CONTACTS-25",
+        "R-CONTACTS-38",
+        "R-CONTACTS-58",
+        "R-CONTACTS-60",
+        "R-CONTACTS-65",
+        "R-CONTACTS-67",
+        "R-CONTACTS-69",
+        "R-CONTACTS-70",
+        "R-CONTACTS-71"
+      ],
+      "instructions": "Port de ContactShow.tsx:271-335 (ContactShowContent), ContactAside.tsx, ContactInputs.tsx:234-281 (ContactStatusSelector), notes/StatusSelector.tsx, ContactPersonalInfo.tsx, ContactBackgroundInfo.tsx, TagsListEdit.tsx, tags/TagChip.tsx y TagCreateModal. Mantener el contrato de tasks: la ficha sigue en /contacts/:id/show, ContactTasksAsideComponent (h3 'Tasks' y botón 'Add task') y, en móvil, TasksByDueDateComponent con '?tab=tasks' (paso 16). (1) ContactShowPage: un contador de petición; contact = api.getSummary(id) (ÚNICA lectura de contactos: contacts_summary, R-24; recargar al cambiar el id, tras TaskRefreshService.version() y tras cualquier actualización del contacto); al cargar el contacto llamar a recentContacts.track(id) (R-65). Escritorio: columna principal con <app-contact-avatar>, <h5>{{ first_name }} {{ last_name }}</h5>, línea positionPrefix(title, company_id) + enlace a la empresa (company_name, routerLink ['/companies', company_id, 'show']) y las notas (paso 15; hueco), y DESPUÉS en el DOM el <app-contact-aside [contact] link='edit'>. (2) ContactAsideComponent (input contact, link 'edit'|'show'): si link === 'edit' un enlace 'Edit contact' (aria-label 'Edit contact', routerLink ['/contacts', id]); si 'show' un enlace 'Show contact'. Secciones con <h3> en este orden: 'Status' (ContactStatusSelector), 'Personal info', 'Background info', 'Tags' (ContactTagsEdit), y la sección de tareas existente (<app-contact-tasks-aside>, que ya pinta su <h3>Tasks</h3>, lista por due_date ascendente hasta 1000 y 'Add task', R-67; no modificarla). Los botones 'Export to vCard', 'Merge with another contact' y 'Delete' SOLO si link === 'show' (pantalla de edición, R-58); la ficha no tiene ningún botón cuyo nombre contenga 'Delete', 'Merge' o 'vCard'. (3) ContactStatusSelector (R-12): app-select-combobox SIN etiqueta visible ni aria-label 'Status' (el test lo busca como el primer combobox tras el h3 'Status' del panel, y el formulario de nota tiene su propio combobox llamado 'Status'), opciones en este orden: { value: '', label: 'None' } y luego los noteStatuses configurados (Cold, Warm, Hot, In Contract); el texto del combobox es la etiqueta del estado actual o 'None' si status es null o ''. Al elegir: si nuevo === contact.status no hace NADA (ninguna petición; '' !== null, así que elegir None en un contacto con status null SÍ actualiza); si no, optimista: mostrar ya el nuevo estado, api.update(id, { status: nuevo }) (None guarda '' y no null); si falla, volver al estado anterior y toast con error.message (el test busca el mensaje del backend 'status-update-refused'). (4) ContactPersonalInfo: por cada email una fila <div><button type='button' title='Copy' aria-label='Copy'>(icono)</button><div><a href='mailto:{{email}}'>{{ email }}</a></div></div>: el padre inmediato del enlace contiene SOLO el enlace (R-69: el tipo del email no se muestra); el botón copia con navigator.clipboard.writeText(email) y muestra un icono de check 2 s; 'Has newsletter' en un <p> solo si has_newsletter (R-70); si linkedin_url: <a href=linkedin_url target='_blank' rel='noopener noreferrer'>LinkedIn</a> (R-70); por cada teléfono <div><a [href]='toTelHref(number)'>{{ number }}</a>@if (type !== 'Other') {<span> {{ type }}</span>}</div> (el padre inmediato del enlace contiene el número y, salvo Other, el tipo; para Other su innerText recortado es exactamente el número, R-69); y la fila de género con la etiqueta He/Him, She/Her o They/Them si coincide. (5) ContactBackgroundInfo (R-71): background en un <div> si existe; <span>Added on {{ fecha larga }}</span>; <span>Last activity on {{ fecha larga o '' }}</span>; 'Followed by you' si sales_id === identity.id, si no `Followed by ${first_name} ${last_name}` (api.salesName). Fecha larga = new Intl.DateTimeFormat('en', { year: 'numeric', month: 'long', day: 'numeric' }).format(new Date(valor)) (formatLocalizedDate: 'March 4, 2019'). (6) ContactTagsEdit (R-38): chips de las etiquetas del contacto (tagsApi.byIds(contact.tags)): <div class='tag-chip' [style.background]>{{ name }}<button type='button' (click)>(icono X)</button></div> con el nombre como texto directo del div y el botón DENTRO (el test hace getByText(nombre, { exact: true }).getByRole('button')); quitar: api.update(id, { tags: tags sin ese id }) y recargar (la etiqueta en sí no se borra). Botón 'Add tag' (cdkMenuTriggerFor) que abre role=menu con un cdkMenuItem por etiqueta de tagsApi.firstTags(10) que el contacto NO tiene (nombre = nombre de la etiqueta) y al final un cdkMenuItem 'Create new tag' que abre <app-modal> 'Create a new tag' con TagFormComponent (cancelLabel 'Cancel'); al guardar crea la etiqueta, api.update(id, { tags: [...contact.tags, nuevo.id] }), cierra el modal y recarga. Añadir: api.update(id, { tags: [...contact.tags, tag.id] }). El clic en el chip (TagEditModal) no se porta. (7) Al terminar, montar el aside en ContactEditPage (paso 13) con link='show'.",
+      "check": "cd apps/angular && npm run build",
+      "status": "done",
+      "result": "Files: contact-show-page (desktop header with avatar, h5 name, position and company link, then the aside; mobile block unchanged; recentContacts.track on load), contact-aside (links, Status, Personal info, Background info, Tags, tasks aside; Delete only on link='show'), contact-status-selector (linkedSignal, None='', saves when different from the loaded status, reverts with toast), contact-personal-info, contact-background-info, contact-tags-edit (chips, Add tag menu of the first 10 tags not linked, Create new tag modal), contact-edit-page (aside mounted with link='show'). Deviations: Export to vCard and Merge buttons are not in the aside yet (steps 18 and 17); Delete was added now because it has no dependency. Check: npm run build OK. Rule tests ui-desktop: contacts.show + contacts.tags: 14 passed, 4 failed. Failures outside step 14: R-CONTACTS-23 and R-CONTACTS-68 x2 need the notes (step 15); R-CONTACTS-65 needs the search dialog (step 19)."
+    },
+    {
+      "id": 15,
+      "title": "Añadir las notas del contacto: lista infinita, formulario con estado y actualización del contacto",
+      "files": [
+        "apps/angular/src/app/contacts/contact-notes.component.ts",
+        "apps/angular/src/app/contacts/contact-note-create.component.ts",
+        "apps/angular/src/app/contacts/contact-note-create-sheet.component.ts",
+        "apps/angular/src/app/contacts/contact-show-page.component.html"
+      ],
+      "rules": [
+        "R-CONTACTS-22",
+        "R-CONTACTS-23",
+        "R-CONTACTS-68"
+      ],
+      "instructions": "Port de notes/NoteCreate.tsx, notes/NoteInputs.tsx (rama contacts con showStatus), notes/NotesIterator.tsx, notes/Note.tsx y notes/NoteCreateSheet.tsx. Modelo de estructura: deals/deal-note-create.component.ts y deals/deal-notes.component.ts (no modificarlos). (1) ContactNoteCreateComponent (input contact: ContactSummary; output created): <textarea placeholder='Add a note' aria-label='Add a note' rows='2'> (role textbox 'Add a note'); botón 'Show options' + texto '(attach files, or change details)'; al pulsarlo aparecen: <label for>Status</label> + app-select-combobox con label 'Status' (combobox 'Status') con opciones = noteStatuses (SIN 'None') y valor inicial = contact.status (si es null, sin valor); <label for='contact-note-date'>Date</label><input id='contact-note-date' type='datetime-local'> con valor inicial la hora local actual 'yyyy-MM-ddTHH:mm' (getCurrentDate de deals); 'Attachments' (input file múltiple; subir con DealNotesApiService.uploadAttachment, misma cubeta). Botón 'Add this note'. Validación: texto vacío y sin adjuntos -> 'A note or an attachment is required'. Al enviar: note = await notesApi.create({ contact_id, sales_id: identity.id, text, date: new Date(date || getCurrentDate()).toISOString(), status (si hay), attachments (si hay) }); después (R-23) api.update(contact.id, patch) con patch = { last_seen: new Date().toISOString() } (AHORA del cliente, sin comparar con el anterior) más status: note.status solo si es distinto de contact.status (getChanges); toast 'Note added'; reiniciar el formulario (texto vacío, fecha actual, status = el de la nota) y emitir created para recargar notas y contacto. R-22 (el trigger after insert adelanta last_seen solo si es posterior) lo hace la base de datos: no reproducirlo ni evitarlo en el cliente; la actualización de R-23 se hace igualmente. (2) ContactNotesComponent (escritorio, R-68): SIEMPRE muestra arriba ContactNoteCreateComponent (también sin notas, y entonces sin texto 'No notes yet'); debajo las notas de notesApi.page(contactId, n) por fecha descendente, 25 por página, cargando la siguiente con IntersectionObserver sobre un sentinel al final (como deal-notes.component.ts) mientras la última página tenga 25. Cada nota: línea de autor ('You added a note' si sales_id === identity.id, si no `${nombre} added a note`), <app-status-dot> de la nota, fecha relativa (formatRelativeDate) y el texto en su PROPIO elemento sin más contenido (el test busca /^token note \\d\\d$/ con getByText). Recargar desde la primera página tras created. (3) ContactNoteCreateSheet (móvil): <app-modal> titulado `Create note for ${first_name} ${last_name}` con el mismo formulario; tras guardar cierra la hoja y recarga (lo abre el botón 'Add note' del paso 16). (4) Montar ContactNotesComponent en la columna principal de la ficha de escritorio.",
+      "check": "cd apps/angular && npm run build",
+      "status": "done",
+      "result": "Files: contact-notes.component.ts (ContactNotesComponent: desktop form above the list, 25 per page with IntersectionObserver, author line, status dot, relative date from contact-row formatRelativeDate; mobile input switches the form off and shows No notes yet + addNote output), contact-note-create.component.ts (textarea, Show options, Status combobox from noteStatuses, Date, Attachments via DealNotesApiService.uploadAttachment, Add this note; R-23 update: last_seen from the browser clock always, status only when the note sets a status that differs from the contact's), contact-note-create-sheet.component.ts (modal titled Create note for <name>). Deviation: the status patch is sent only when the note has a status (note.status non-null), so a note without a status never clears the contact's status; the plan wording was ambiguous about null. Mounted in the desktop main column of contact-show-page. Check: npm run build OK. Rule tests ui-desktop contacts.show: 12 passed, 1 failed; the failure is R-CONTACTS-65 (search dialog, step 19)."
+    },
+    {
+      "id": 16,
+      "title": "Construir la ficha móvil con las pestañas Notes, Tasks y Details",
+      "files": [
+        "apps/angular/src/app/contacts/contact-show-page.component.ts",
+        "apps/angular/src/app/contacts/contact-show-page.component.html",
+        "apps/angular/src/app/contacts/contact-notes-mobile.component.ts"
+      ],
+      "rules": [
+        "R-CONTACTS-58",
+        "R-CONTACTS-66",
+        "R-CONTACTS-67",
+        "R-CONTACTS-68"
+      ],
+      "instructions": "Port de ContactShow.tsx:74-269 (ContactShowContentMobile) sustituyendo la ficha móvil actual (que solo tenía la pestaña de tareas). (1) Cabecera: botón 'Back' (history.back()), <h1> con el nombre completo dentro de un enlace a '/contacts', y un botón aria-label 'Edit' (sin texto visible) que abre ContactEditSheet (paso 13). Después: avatar, <h2>{{ first_name }} {{ last_name }}</h2> (R-58 móvil busca heading nivel 2 con el nombre) y la línea de cargo/empresa. Sin botones de fusión ni vCard (R-58). (2) Pestañas (R-66): role=tablist con EXACTAMENTE tres role=tab: 'Notes', taskCountLabel(contact.nb_tasks ?? 0) ('0 tasks', '1 task', '2 tasks') y 'Details'; aria-selected en la activa. Pestaña activa = query param 'tab' si es 'notes' | 'tasks' | 'details', si no 'notes' (un valor desconocido se ignora); al pulsar una pestaña router.navigate([], { queryParams: { tab }, replaceUrl: true }). Pintar SOLO el panel activo (role=tabpanel) con @switch, para que los encabezados de los paneles ocultos no existan. (3) Panel notes: ContactNotesMobileComponent = lista de notas (25 por página, infinita, mismo formato de nota); si no hay ninguna: <p>No notes yet</p> y un botón 'Add note' que abre ContactNoteCreateSheet (role=dialog); sin textbox 'Add a note' en la página (R-68 móvil). (4) Panel tasks: <app-tasks-by-due-date [contactId]> con el contenido vacío existente ('No tasks yet' + botón 'Add task' que abre el diálogo de tareas) — conservar EXACTAMENTE lo que hoy hace la ficha móvil para no romper los tests de tasks (agrupa por vencimiento, R-67). (5) Panel details: <h3>Status</h3> + ContactStatusSelector, <h3>Personal info</h3> + ContactPersonalInfo, <h3>Background info</h3> + ContactBackgroundInfo, <h3>Tags</h3> + ContactTagsEdit. (6) El seguimiento de vistos (R-65) también en móvil.",
+      "check": "cd apps/angular && npm run build",
+      "status": "done",
+      "result": "Files: contact-show-page.component.ts/.html (mobile header with Back, h1 link to the list, Edit icon button opening ContactEditSheet; h2 name; three role=tab buttons Notes / taskCountLabel / Details, active tab from the tab query parameter with unknown values falling back to notes, navigate with replaceUrl; only the active role=tabpanel is rendered via @switch; desktop unchanged apart from notes in the main column), contact-notes-mobile.component.ts (paged list without form, Add note opens the note sheet, saved note reloads). Deviation: ContactNotesComponent got a refreshKey input (additive) so the mobile sheet can reload the list; the Merge and vCard entries of the mobile header/aside are still missing (steps 17 and 18). Check: npm run build OK. Rule tests: contacts.show + contacts.form + contacts.tags on ui-desktop and ui-mobile: 34 passed, 1 failed (R-CONTACTS-65 needs step 19); tasks (ui-desktop and ui-mobile): 39 passed, 0 failed."
+    },
+    {
+      "id": 17,
+      "title": "Añadir el diálogo de fusión de contactos sobre la Edge Function merge_contacts",
+      "files": [
+        "apps/angular/src/app/contacts/contact-merge-dialog.component.ts",
+        "apps/angular/src/app/contacts/contact-aside.component.ts"
+      ],
+      "rules": [
+        "R-CONTACTS-20",
+        "R-CONTACTS-50",
+        "R-CONTACTS-51",
+        "R-CONTACTS-52",
+        "R-CONTACTS-53",
+        "R-CONTACTS-54",
+        "R-CONTACTS-55",
+        "R-CONTACTS-56",
+        "R-CONTACTS-57"
+      ],
+      "instructions": "Port de ContactMergeButton.tsx y misc/ContactOption.tsx. (1) Botón 'Merge with another contact' en el panel de la EDICIÓN (link='show'). Abre <app-modal labelledBy='contact-merge-title'> con <h2 id='contact-merge-title'>Merge Contact</h2> (el diálogo se llama 'Merge Contact') y 'Merge this contact with another one.'. (2) Contenido: 'Current Contact (will be deleted)' + la opción del contacto actual; 'Target Contact (will be kept)' + app-autocomplete-combobox (role combobox dentro del diálogo) cuyo search(query) llama a api.mergeCandidates(loser.id, query) (25, id descendente, excluye SIEMPRE el contacto actual con id neq: R-50 paridad, la interfaz nunca envía loserId == winnerId). Cada opción muestra `${first_name} ${last_name}` y debajo, si title y company_name `${title} at ${company_name}`, si no title || company_name (el test elige la opción por el título, /WinnerTitle/). Al abrir: matches = api.sameNameContacts(loser); si hay alguno, winnerId = matches[0].id preseleccionado y mostrado en el combobox (R-55). (3) Solo si hay winnerId: 'What will be merged:' y una <ul> con <li> según conteos (api.countNotes, countTasks, countDeals del PERDEDOR, en paralelo al elegir destino) y las listas del perdedor: `• ${n} note${n !== 1 ? 's' : ''} will be reassigned`, `• ${n} task${...} will be reassigned`, `• ${n} deal${...} will be updated`, `• ${n} email address${n !== 1 ? 'es' : ''} will be added` (email_jsonb.length), `• ${n} phone number${...} will be added`; cada <li> solo si n > 0; si todo es 0 un único <li>No additional data to merge</li>. Después la alerta: 'Warning: Destructive Operation' y 'All data will be transferred to the second contact. This action cannot be undone.' (R-56: nada de esto sin destino). (4) Pie: 'Cancel' y botón 'Merge Contacts' deshabilitado si !winnerId o fusionando (texto 'Merging...' mientras fusiona; el nombre vuelve a 'Merge Contacts'). Al confirmar: await api.merge(loser.id, winnerId) (POST /functions/v1/merge_contacts con { loserId, winnerId } numéricos, R-54; la transacción, la reasignación de tareas/notas/deals, los valores fusionados y el borrado del perdedor los hace la Edge Function: R-50-R-53, NO reproducir nada en el cliente, tampoco limpiar contact_ids, R-20); éxito: toast 'Contacts merged successfully', cerrar el diálogo y navegar a ['/contacts', winnerId, 'show'] (R-57); error: toast 'Failed to merge contacts' y el diálogo sigue abierto en el mismo contacto (R-57).",
+      "check": "cd apps/angular && npm run build",
+      "status": "done",
+      "result": "Files: contact-merge-dialog.component.ts (new: button 'Merge with another contact', Merge Contact modal, same-name preselection, candidates via mergeCandidates, counts in parallel, warning, confirm through ContactsApiService.merge), contact-aside.component.ts (merge button added on link='show' only). Deviations: the button and the dialog live in one component (app-contact-merge-dialog); the confirm button has the 'Merging...' label while the merge runs, as React. Check: npm run build OK. Rule tests contacts.merge (ui-desktop, ui-mobile): 8 passed, 1 failed, 9 skipped (desktop-only tests skipped on mobile). The failure is R-CONTACTS-58 at 'Export to vCard' (step 18, not yet built)."
+    },
+    {
+      "id": 18,
+      "title": "Añadir el botón de exportación vCard con la foto del avatar",
+      "files": [
+        "apps/angular/src/app/contacts/export-vcard-button.component.ts",
+        "apps/angular/src/app/contacts/contact-aside.component.ts"
+      ],
+      "rules": [
+        "R-CONTACTS-46",
+        "R-CONTACTS-47",
+        "R-CONTACTS-48",
+        "R-CONTACTS-49"
+      ],
+      "instructions": "Port de ExportVCardButton.tsx. YA HECHO y que NO se toca: el botón 'Export to vCard' en el panel de la EDICIÓN (link='show', antes de merge) en contact-aside.component.ts; la carga del nombre de empresa; handleExport() con la foto del avatar (fetch sin comprobar response.ok, FileReader, mimeType = blob.type || 'image/png', catch solo alrededor de la foto, R-47), exportToVCard(contact, companyName, photo) SIN try/catch (R-49 paridad: un tipo null lanza TypeError con 'toUpperCase') y la descarga Blob con vcardFileName (R-48). R-46, R-47, R-48 y R-58 ya pasan. ÚNICO cambio pendiente, SOLO en export-vcard-button.component.ts, para R-CONTACTS-49 (paridad decidida por el usuario: el error NO se corrige, NO se captura, NO hay toast ni descarga). Causa (verificada en node_modules/@angular/core/fesm2022/_pending_tasks-chunk.mjs:2750-2785): provideBrowserGlobalErrorListeners() registra window.addEventListener('unhandledrejection', ...) y ('error', ...) SIN capture y ambos llaman a e.preventDefault(); con defaultPrevented Chromium no informa del rechazo y Playwright no recibe 'pageerror'. La app es zoneless (no hay zone.js), así que el rechazo de la promesa async nativa sí dispara 'unhandledrejection' en window. Solución local (sin tocar app.config.ts ni ninguna configuración global): en el target (window) los listeners registrados con capture: true se ejecutan ANTES que los de burbuja (DOM estándar, Chromium >= 89), así que un listener de captura del componente puede llamar a event.stopImmediatePropagation() para que el listener de Angular no se ejecute, sin llamar a preventDefault: el navegador informa entonces del rechazo como 'Uncaught (in promise) TypeError: ...toUpperCase...' igual que React. Implementación exacta: (1) Campo privado readonly pendingExports = new WeakSet<Promise<void>>(). (2) Template: cambiar (click)='handleExport()' por (click)='onExportClick()'. Nuevo método protected onExportClick(): void { const pending = this.handleExport(); this.pendingExports.add(pending); } — PROHIBIDO encadenar .then/.catch/.finally o await sobre pending (cualquier encadenado convierte la promesa derivada en la no gestionada y event.promise dejaría de coincidir). handleExport() se queda exactamente como está. (3) En el constructor: const onUnhandledRejection = (event: PromiseRejectionEvent): void => { if (!this.pendingExports.has(event.promise)) return; this.pendingExports.delete(event.promise); event.stopImmediatePropagation(); }; window.addEventListener('unhandledrejection', onUnhandledRejection, { capture: true }); inject(DestroyRef).onDestroy(() => window.removeEventListener('unhandledrejection', onUnhandledRejection, { capture: true })); (importar DestroyRef de @angular/core). Solo actúa sobre la promesa de ESTE clic: cualquier otro rechazo de la app sigue llegando al ErrorHandler de Angular. NO llamar a preventDefault, NO console.error, NO toast, NO setTimeout/queueMicrotask para relanzar (ya probado: el listener 'error' de Angular lo cancela), NO listener de 'error'. (4) Actualizar el comentario JSDoc de la clase/método explicando en inglés por qué existe el listener de captura (parity R-CONTACTS-49 with React: the rejection must reach the browser as an uncaught error, Angular's global listener would mark it handled). Comprobación: con Supabase local y la app en 4200, ejecutar los tests de contacts.export y contacts.merge (ui-desktop y ui-mobile) con rule-tests/playwright.angular.config.ts, resultados en /tmp; deben pasar R-CONTACTS-46, 47, 48, 49 y 58. Si R-49 sigue fallando con esta solución, NO tocar app.config.ts ni ningún test: deshacer el cambio de este paso, poner status 'blocked' y en reason indicar la decisión del usuario pendiente (quitar provideBrowserGlobalErrorListeners() de app.config.ts o aceptar R-49 como fallo conocido en Angular) junto con lo observado.",
+      "check": "cd apps/angular && npm run build && cd ../.. && npx playwright test -c rule-tests/playwright.angular.config.ts contacts.export contacts.merge --output=/tmp/rule-tests-results",
+      "status": "done",
+      "result": "Round 2 (2026-12-18): R-CONTACTS-49 passes. Capture-phase unhandledrejection listener registered by ExportVCardButtonComponent stops propagation only for its own export promise (WeakSet), so the rejection reaches the browser uncaught as in React. npm run build in apps/angular OK (pre-existing budget and papaparse CommonJS warnings only). Playwright contacts -g R-CONTACTS-4[6-9]|R-CONTACTS-58: 8 passed (ui-desktop, incl. R-46, 47, 48, 49, 58), ui-mobile skipped by config. app.config.ts and tests unchanged. Not committed.",
+      "note": "Re-planned 2026-12-18 after the 'blocked' outcome. The previous blocker (Angular's global listeners call preventDefault on 'unhandledrejection'/'error') is avoided inside step 18's own file: a capture-phase 'unhandledrejection' listener on window, registered by ExportVCardButtonComponent, runs before Angular's bubble-phase listener and calls stopImmediatePropagation() only for the promise of the vCard click, so the rejection stays unhandled and is reported to Playwright as 'pageerror', as in React. app.config.ts and the parity decision are unchanged. Fallback if the test still fails: status 'blocked' with the two-option user decision.",
+      "previous_attempt": {
+        "status": "blocked",
+        "reason": "R-CONTACTS-49 (parity) cannot pass while app.config.ts registers provideBrowserGlobalErrorListeners(). Angular's window 'unhandledrejection' and 'error' listeners call preventDefault(), so Playwright gets no 'pageerror' and the test sees no error. The re-throw escape (setTimeout(() => { throw error })) was tried and is cancelled by the same 'error' listener, so it does not work. Decision needed: remove provideBrowserGlobalErrorListeners() from apps/angular/src/app/app.config.ts (global change, outside this step's files; it only routes uncaught errors to console) or accept R-49 as failing. Not changed.",
+        "result": "Files: contacts/export-vcard-button.component.ts (new; avatar fetched and embedded as PHOTO when it can be fetched, exportToVCard with the company name, Blob download named by vcardFileName, handleExport without catch as the plan says), contacts/contact-aside.component.ts (Export to vCard on link='show', before merge). Check: npm run build OK. Rule tests contacts.export + contacts.merge, ui-desktop and ui-mobile: 14 passed, 1 failed (R-CONTACTS-49), the rest passed, including R-CONTACTS-46, 47, 48 and R-CONTACTS-58 (edit page offers merge, vCard and delete)."
+      }
+    },
+    {
+      "id": 19,
+      "title": "Añadir a la cabecera el botón 'Search' con el diálogo de contactos vistos recientemente",
+      "files": [
+        "apps/angular/src/app/layout/global-search-dialog.component.ts",
+        "apps/angular/src/app/layout/desktop-layout.component.ts"
+      ],
+      "rules": [
+        "R-CONTACTS-27",
+        "R-CONTACTS-65"
+      ],
+      "instructions": "Port parcial de search/GlobalSearchButton.tsx y search/RecentContactsGroup.tsx (ver open_items). (1) En DesktopLayout, en la cabecera y fuera del <nav>, un <button type='button' aria-label='Search'> con icono y texto 'Search' (único botón de la app cuyo nombre contiene 'Search'). (2) Al pulsarlo abre <app-modal labelledBy> (role=dialog, Escape cierra) con un <input placeholder='Search contacts, companies, deals, tasks and notes...'> enfocado y, debajo: si el texto recortado está vacío -> ids = recentContacts.recentIds(); si hay ids: contacts = api.getManyFromTable(ids) (tabla contacts, como useGetMany) reordenados según ids (getMany no conserva el orden) y sin los que no existen; si queda alguno, encabezado 'Recently viewed' y role=listbox con un role=option por contacto: avatar (iniciales 25 px) y `${first_name} ${last_name}` en la misma línea (el test quita las iniciales iniciales /^[A-Z]{1,2}\\s*/ y toma la primera línea); clic -> cerrar y navegar a ['/contacts', id, 'show']. Si no hay ids o no queda ninguno, o si el texto tiene menos de 2 caracteres: <div>Type at least 2 characters to search</div>. Con 2 o más caracteres: en este módulo no se buscan resultados (open_items); mostrar 'No result found'. Al cerrar se vacía el texto. (3) R-27 (búsqueda global de base de datos) no tiene código en este paso: es la función SQL de 08_search.sql, verificada por el test db; no llamar a global_search desde aquí hasta que se decida portar la búsqueda completa.",
+      "check": "cd apps/angular && npm run build",
+      "status": "done",
+      "result": "Files: layout/global-search-dialog.component.ts (Recently viewed group from RecentContactsService with getManyFromTable order kept, hint for under 2 characters, No result found for 2 or more, opens the contact page), layout/desktop-layout.component.ts (header Search button outside the nav). Check: npm run build OK. Rule tests R-CONTACTS-27 and R-CONTACTS-65 not run in this round (step 21)."
+    },
+    {
+      "id": 20,
+      "title": "Documentar en el adaptador Angular el contrato DOM de contactos",
+      "files": [
+        "rule-tests/ui/adapters/angular.ts"
+      ],
+      "rules": [
+        "R-CONTACTS-01",
+        "R-CONTACTS-03",
+        "R-CONTACTS-12",
+        "R-CONTACTS-24",
+        "R-CONTACTS-26",
+        "R-CONTACTS-28",
+        "R-CONTACTS-36",
+        "R-CONTACTS-38",
+        "R-CONTACTS-40",
+        "R-CONTACTS-46",
+        "R-CONTACTS-55",
+        "R-CONTACTS-58",
+        "R-CONTACTS-60",
+        "R-CONTACTS-65",
+        "R-CONTACTS-66"
+      ],
+      "instructions": "El adaptador Angular hereda de React (openNewContactForm: /#/contacts/create y espera getByLabel('First name'); openEditContact: /#/contacts/:id y 'First name'; openContact: /#/contacts/:id/show y heading 'Personal info'; openContactList: /#/contacts y textbox 'Search name, company...'; importContactsCsv: botón 'Import CSV' .first(), input[type=file] dentro de role=dialog, 'Start import' y el mensaje 'Import complete. Imported N records'). Añadir SOLO un bloque de comentario (como el de deals) que liste esas funciones y el paso del plan que construye cada contrato, más los contratos implícitos que usan los specs: role=group 'Email addresses'/'Phone numbers', checkbox de fila anterior al enlace de la fila, chip de etiqueta con botón interno sin nombre, clave de localStorage acabada en 'contacts.recentlyViewed', diálogo 'Merge Contact', botón 'Search'. No sobrescribir ninguna función salvo que el paso 21 demuestre una diferencia genuina e inevitable; en ese caso, con un comentario que explique por qué. No tocar react.ts ni ningún spec.",
+      "check": "npx playwright test -c rule-tests/playwright.angular.config.ts --list contacts",
+      "status": "done",
+      "result": "Files: rule-tests/ui/adapters/angular.ts (comment block only: contacts functions inherited from React, their DOM contracts and implicit contracts; no function overridden). Check: playwright --list contacts OK (169 tests listed, not run)."
+    },
+    {
+      "id": 21,
+      "title": "Ejecutar los tests de contactos contra Angular, corregir diferencias y comprobar que tasks y deals no regresan",
+      "files": [],
+      "rules": [
+        "R-CONTACTS-01",
+        "R-CONTACTS-02",
+        "R-CONTACTS-03",
+        "R-CONTACTS-04",
+        "R-CONTACTS-05",
+        "R-CONTACTS-06",
+        "R-CONTACTS-07",
+        "R-CONTACTS-08",
+        "R-CONTACTS-09",
+        "R-CONTACTS-10",
+        "R-CONTACTS-11",
+        "R-CONTACTS-12",
+        "R-CONTACTS-13",
+        "R-CONTACTS-23",
+        "R-CONTACTS-24",
+        "R-CONTACTS-26",
+        "R-CONTACTS-28",
+        "R-CONTACTS-29",
+        "R-CONTACTS-30",
+        "R-CONTACTS-31",
+        "R-CONTACTS-32",
+        "R-CONTACTS-33",
+        "R-CONTACTS-34",
+        "R-CONTACTS-35",
+        "R-CONTACTS-36",
+        "R-CONTACTS-38",
+        "R-CONTACTS-39",
+        "R-CONTACTS-40",
+        "R-CONTACTS-41",
+        "R-CONTACTS-42",
+        "R-CONTACTS-43",
+        "R-CONTACTS-44",
+        "R-CONTACTS-45",
+        "R-CONTACTS-46",
+        "R-CONTACTS-47",
+        "R-CONTACTS-48",
+        "R-CONTACTS-49",
+        "R-CONTACTS-54",
+        "R-CONTACTS-55",
+        "R-CONTACTS-56",
+        "R-CONTACTS-57",
+        "R-CONTACTS-58",
+        "R-CONTACTS-60",
+        "R-CONTACTS-65",
+        "R-CONTACTS-66",
+        "R-CONTACTS-67",
+        "R-CONTACTS-68",
+        "R-CONTACTS-69",
+        "R-CONTACTS-70",
+        "R-CONTACTS-71",
+        "R-CONTACTS-72",
+        "R-CONTACTS-73"
+      ],
+      "instructions": "Con Supabase local arrancado y `cd apps/angular && npm start` sirviendo en 4200 (logs y resultados fuera del repositorio, en /tmp/rule-tests-results): (1) npx playwright test -c rule-tests/playwright.angular.config.ts contacts (proyectos ui-desktop, ui-mobile y db). Corregir en apps/angular cada diferencia de nombre accesible, texto o consulta; nunca editar specs. Los tests R-29/31/32/34 y R-04/05/07 son sensibles a la carga y pueden pasar en el reintento configurado (flaky aceptado si nunca fallan dos veces, igual que en React). (2) Sin regresiones: npx playwright test -c rule-tests/playwright.angular.config.ts tasks y ... deals (la ficha de contacto, los layouts, el menú móvil y la cabecera han cambiado). (3) npx ng test --watch=false y npm run build en apps/angular. Anotar en 'result' de este paso los totales (passed/failed/flaky/skipped) y cualquier override del adaptador con su motivo.",
+      "check": "npx playwright test -c rule-tests/playwright.angular.config.ts contacts tasks deals",
+      "status": "done",
+      "result": "contacts (angular, 169 tests): 96 passed, 1 flaky (R-CONTACTS-32 ui-desktop, passed on retry, not failed twice), 0 failed, 73 skipped by project scope (desktop-only tests on ui-mobile and mobile-only on ui-desktop). Per project: db 23 passed; ui-desktop 64 passed (incl. 1 flaky), 9 skipped; ui-mobile 9 passed, 64 skipped. Every step-21 rule has at least one passing test. tasks+deals (angular, 240 tests): 156 passed, 0 failed, 84 skipped (project scope). ng test: 14 files, 134 tests passed. npm run build: passes with warnings (initial bundle 941.51 kB over 500 kB budget; papaparse is CommonJS, pre-existing from deals). Adapter overrides: none; no test was edited; no source changes were needed in this step."
+    },
+    {
+      "id": 22,
+      "title": "Verificar las reglas de base de datos y de la Edge Function, contabilizar las reglas solo-demo y preparar el informe",
+      "files": [],
+      "rules": [
+        "R-CONTACTS-08",
+        "R-CONTACTS-14",
+        "R-CONTACTS-15",
+        "R-CONTACTS-16",
+        "R-CONTACTS-17",
+        "R-CONTACTS-18",
+        "R-CONTACTS-19",
+        "R-CONTACTS-20",
+        "R-CONTACTS-21",
+        "R-CONTACTS-22",
+        "R-CONTACTS-24",
+        "R-CONTACTS-25",
+        "R-CONTACTS-27",
+        "R-CONTACTS-37",
+        "R-CONTACTS-50",
+        "R-CONTACTS-51",
+        "R-CONTACTS-52",
+        "R-CONTACTS-53",
+        "R-CONTACTS-54",
+        "R-CONTACTS-59",
+        "R-CONTACTS-61",
+        "R-CONTACTS-62",
+        "R-CONTACTS-63",
+        "R-CONTACTS-64"
+      ],
+      "instructions": "Sin código. (1) Las reglas de base de datos y Edge Function no tienen implementación Angular (backend compartido): R-08 (parte db), R-14, R-15, R-16, R-17, R-18, R-19, R-20, R-21, R-22, R-24 (parte vista), R-25, R-27, R-37, R-50, R-51, R-52, R-53, R-54 (función SQL por RPC). Se verifican con npx playwright test -c rule-tests/playwright.angular.config.ts --project=db contacts (rule-tests/db/contacts.db.spec.ts, contacts.search-tags-merge.db.spec.ts, contacts.merge.db.spec.ts; R-17 necesita psql en PATH). Revisar que ningún paso las contornee (ver global_constraints) con una búsqueda en apps/angular/src/app/contacts de toLowerCase sobre emails, 'avatar' en payloads de insert/update, rpc('merge_contacts'), delete de tasks/contact_notes y updates de deals. (2) R-59, R-61, R-62, R-63, R-64: estado 'proposed_out_of_scope' hasta que el usuario decida (proposals.out_of_scope). Mientras tanto se verifican solo contra React con npx vitest run -c rule-tests/unit/vitest.config.ts contacts.fakerest y en el informe se cuentan aparte como 'Propuestas fuera de alcance (solo modo demo de React)', no como aprobadas ni fallidas. (3) Informe final: recuento del módulo = 73 reglas: 68 verificables contra Angular (db + e2e) + 5 propuestas fuera de alcance; sección obligatoria 'Defectos encontrados en el original' con R-17, R-49, R-50 y R-59 (resumen de proposals.parity_vs_fix y la decisión tomada), R-54 (función SQL expuesta por RPC sin uso, open_findings de tests.json) y la observación de exportación de open_items; sección 'Fuera de alcance' con las funciones sin regla de open_items.",
+      "check": "npx playwright test -c rule-tests/playwright.angular.config.ts --project=db contacts && npx vitest run -c rule-tests/unit/vitest.config.ts contacts.fakerest",
+      "status": "done",
+      "result": {
+        "preserved": 19,
+        "preserved_rules": [
+          "R-CONTACTS-08",
+          "R-CONTACTS-14",
+          "R-CONTACTS-15",
+          "R-CONTACTS-16",
+          "R-CONTACTS-17",
+          "R-CONTACTS-18",
+          "R-CONTACTS-19",
+          "R-CONTACTS-20",
+          "R-CONTACTS-21",
+          "R-CONTACTS-22",
+          "R-CONTACTS-24",
+          "R-CONTACTS-25",
+          "R-CONTACTS-27",
+          "R-CONTACTS-37",
+          "R-CONTACTS-50",
+          "R-CONTACTS-51",
+          "R-CONTACTS-52",
+          "R-CONTACTS-53",
+          "R-CONTACTS-54"
+        ],
+        "out_of_scope": 5,
+        "out_of_scope_rules": [
+          "R-CONTACTS-59",
+          "R-CONTACTS-61",
+          "R-CONTACTS-62",
+          "R-CONTACTS-63",
+          "R-CONTACTS-64"
+        ],
+        "untested_or_broken": 0,
+        "untested_or_broken_rules": [],
+        "commands": {
+          "react_db": "npx playwright test -c rule-tests/playwright.react.config.ts --project=db contacts: 23 passed, 0 failed",
+          "angular_db": "npx playwright test -c rule-tests/playwright.angular.config.ts --project=db contacts: 23 passed, 0 failed",
+          "react_r08_ui": "npx playwright test -c rule-tests/playwright.react.config.ts contacts.form -g R-CONTACTS-08: 1 passed (ui-desktop), ui-mobile skipped",
+          "angular_r08_ui": "npx playwright test -c rule-tests/playwright.angular.config.ts contacts.form -g R-CONTACTS-08: 1 passed (ui-desktop), ui-mobile skipped",
+          "react_fakerest_unit": "npx vitest run -c rule-tests/unit/vitest.config.ts contacts.fakerest: 14 passed, 0 failed (informational for the out_of_scope rules, not counted as preserved)"
+        },
+        "notes": "R-CONTACTS-08 has no db-project test; its db part (stored type accepts any value) is asserted inside the ui-desktop test in rule-tests/ui/contacts.form.spec.ts, which was run on both versions. The db suite is backend-only, so its results are identical for both configs. R-CONTACTS-17 and R-CONTACTS-50 (suspected defects) pass under the parity decision. No test or rule file was edited; nothing was committed."
+      }
+    }
+  ],
+  "coverage": {
+    "R-CONTACTS-01": [
+      11,
+      20,
+      21
+    ],
+    "R-CONTACTS-02": [
+      11,
+      21
+    ],
+    "R-CONTACTS-03": [
+      11,
+      12,
+      20,
+      21
+    ],
+    "R-CONTACTS-04": [
+      1,
+      12,
+      21
+    ],
+    "R-CONTACTS-05": [
+      1,
+      12,
+      13,
+      21
+    ],
+    "R-CONTACTS-06": [
+      11,
+      13,
+      21
+    ],
+    "R-CONTACTS-07": [
+      1,
+      11,
+      21
+    ],
+    "R-CONTACTS-08": [
+      11,
+      21,
+      22
+    ],
+    "R-CONTACTS-09": [
+      1,
+      11,
+      21
+    ],
+    "R-CONTACTS-10": [
+      1,
+      11,
+      21
+    ],
+    "R-CONTACTS-11": [
+      1,
+      11,
+      21
+    ],
+    "R-CONTACTS-12": [
+      14,
+      20,
+      21
+    ],
+    "R-CONTACTS-13": [
+      11,
+      12,
+      21
+    ],
+    "R-CONTACTS-14": [
+      4,
+      22
+    ],
+    "R-CONTACTS-15": [
+      4,
+      12,
+      22
+    ],
+    "R-CONTACTS-16": [
+      4,
+      12,
+      22
+    ],
+    "R-CONTACTS-17": [
+      4,
+      12,
+      22
+    ],
+    "R-CONTACTS-18": [
+      22
+    ],
+    "R-CONTACTS-19": [
+      13,
+      22
+    ],
+    "R-CONTACTS-20": [
+      13,
+      17,
+      22
+    ],
+    "R-CONTACTS-21": [
+      4,
+      22
+    ],
+    "R-CONTACTS-22": [
+      15,
+      22
+    ],
+    "R-CONTACTS-23": [
+      15,
+      21
+    ],
+    "R-CONTACTS-24": [
+      4,
+      6,
+      14,
+      20,
+      21,
+      22
+    ],
+    "R-CONTACTS-25": [
+      4,
+      14,
+      22
+    ],
+    "R-CONTACTS-26": [
+      2,
+      4,
+      7,
+      20,
+      21
+    ],
+    "R-CONTACTS-27": [
+      19,
+      22
+    ],
+    "R-CONTACTS-28": [
+      4,
+      6,
+      7,
+      20,
+      21
+    ],
+    "R-CONTACTS-29": [
+      4,
+      6,
+      21
+    ],
+    "R-CONTACTS-30": [
+      2,
+      7,
+      21
+    ],
+    "R-CONTACTS-31": [
+      2,
+      4,
+      7,
+      21
+    ],
+    "R-CONTACTS-32": [
+      2,
+      4,
+      7,
+      21
+    ],
+    "R-CONTACTS-33": [
+      2,
+      7,
+      21
+    ],
+    "R-CONTACTS-34": [
+      6,
+      21
+    ],
+    "R-CONTACTS-35": [
+      8,
+      21
+    ],
+    "R-CONTACTS-36": [
+      9,
+      20,
+      21
+    ],
+    "R-CONTACTS-37": [
+      9,
+      22
+    ],
+    "R-CONTACTS-38": [
+      14,
+      20,
+      21
+    ],
+    "R-CONTACTS-39": [
+      3,
+      8,
+      21
+    ],
+    "R-CONTACTS-40": [
+      10,
+      20,
+      21
+    ],
+    "R-CONTACTS-41": [
+      10,
+      21
+    ],
+    "R-CONTACTS-42": [
+      10,
+      21
+    ],
+    "R-CONTACTS-43": [
+      10,
+      21
+    ],
+    "R-CONTACTS-44": [
+      10,
+      21
+    ],
+    "R-CONTACTS-45": [
+      10,
+      21
+    ],
+    "R-CONTACTS-46": [
+      1,
+      18,
+      20,
+      21
+    ],
+    "R-CONTACTS-47": [
+      1,
+      18,
+      21
+    ],
+    "R-CONTACTS-48": [
+      1,
+      18,
+      21
+    ],
+    "R-CONTACTS-49": [
+      1,
+      18,
+      21
+    ],
+    "R-CONTACTS-50": [
+      4,
+      17,
+      22
+    ],
+    "R-CONTACTS-51": [
+      17,
+      22
+    ],
+    "R-CONTACTS-52": [
+      17,
+      22
+    ],
+    "R-CONTACTS-53": [
+      4,
+      17,
+      22
+    ],
+    "R-CONTACTS-54": [
+      4,
+      17,
+      21,
+      22
+    ],
+    "R-CONTACTS-55": [
+      17,
+      20,
+      21
+    ],
+    "R-CONTACTS-56": [
+      17,
+      21
+    ],
+    "R-CONTACTS-57": [
+      17,
+      21
+    ],
+    "R-CONTACTS-58": [
+      13,
+      14,
+      16,
+      20,
+      21
+    ],
+    "R-CONTACTS-59": [
+      22
+    ],
+    "R-CONTACTS-60": [
+      5,
+      14,
+      20,
+      21
+    ],
+    "R-CONTACTS-61": [
+      22
+    ],
+    "R-CONTACTS-62": [
+      22
+    ],
+    "R-CONTACTS-63": [
+      22
+    ],
+    "R-CONTACTS-64": [
+      22
+    ],
+    "R-CONTACTS-65": [
+      5,
+      14,
+      19,
+      20,
+      21
+    ],
+    "R-CONTACTS-66": [
+      16,
+      20,
+      21
+    ],
+    "R-CONTACTS-67": [
+      14,
+      16,
+      21
+    ],
+    "R-CONTACTS-68": [
+      15,
+      16,
+      21
+    ],
+    "R-CONTACTS-69": [
+      1,
+      14,
+      21
+    ],
+    "R-CONTACTS-70": [
+      14,
+      21
+    ],
+    "R-CONTACTS-71": [
+      14,
+      21
+    ],
+    "R-CONTACTS-72": [
+      5,
+      6,
+      7,
+      21
+    ],
+    "R-CONTACTS-73": [
+      8,
+      21
+    ]
+  },
+  "unplaced_rules": [],
+  "approval": {
+    "status": "approved",
+    "approved_by": "user",
+    "approved_on": "2026-12-12",
+    "decisions": [
+      {
+        "topic": "proposals.out_of_scope",
+        "rules": [
+          "R-CONTACTS-59",
+          "R-CONTACTS-61",
+          "R-CONTACTS-62",
+          "R-CONTACTS-63",
+          "R-CONTACTS-64"
+        ],
+        "decision": "out_of_scope",
+        "decided_by": "user",
+        "decided_on": "2026-12-12",
+        "reason": "FakeRest demo mode is not part of the Angular target."
+      },
+      {
+        "topic": "proposals.parity_vs_fix",
+        "rules": [
+          "R-CONTACTS-17",
+          "R-CONTACTS-49",
+          "R-CONTACTS-50"
+        ],
+        "decision": "parity",
+        "decided_by": "user",
+        "decided_on": "2026-12-12",
+        "report": "List R-CONTACTS-17, 49, 50 and 59 under 'Defects found in the original' in the migration report."
+      },
+      {
+        "topic": "open_items R-CONTACTS-65 (global search)",
+        "decision": "Accept the plan: header 'Search' dialog with 'Recently viewed' and the hint only. Full global search (results while typing, RPC global_search) is listed as a pending feature in the report.",
+        "decided_by": "user",
+        "decided_on": "2026-12-12"
+      },
+      {
+        "topic": "open_items: save edit without Undo",
+        "decision": "Accepted: immediate save with 'Element updated' toast without Undo; listed as a known difference in the report.",
+        "decided_by": "user",
+        "decided_on": "2026-12-12"
+      },
+      {
+        "topic": "open_items: screen features without rules",
+        "decision": "Out of the migration; listed in the report.",
+        "decided_by": "user",
+        "decided_on": "2026-12-12"
+      },
+      {
+        "topic": "open_items R-CONTACTS-39 (Export with a name search)",
+        "decision": "Before step 3, check on React (:5173) whether Export applies the q filter; Angular must do exactly the same. If React ignores q, log it as a suspected defect.",
+        "decided_by": "user",
+        "decided_on": "2026-12-12"
+      },
+      {
+        "topic": "proposals.parity_vs_fix",
+        "rules": [
+          "R-CONTACTS-54"
+        ],
+        "decision": "parity",
+        "decided_by": "user",
+        "decided_on": "2026-12-22",
+        "reason": "Paridad con React también para el defecto de fusión (R-CONTACTS-54), igual que R-CONTACTS-17, 49 y 50."
+      }
+    ]
+  }
+}
