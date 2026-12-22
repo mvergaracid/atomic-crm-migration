@@ -5,6 +5,9 @@ import { LoginPage } from './login/login-page.component';
 import { DashboardPage } from './dashboard/dashboard-page.component';
 import { TasksPage } from './tasks/tasks-page.component';
 import { ContactShowPage } from './contacts/contact-show-page.component';
+import { ContactListPage } from './contacts/contact-list-page.component';
+import { ContactCreatePageComponent } from './contacts/contact-create-page.component';
+import { ContactEditPage } from './contacts/contact-edit-page.component';
 import { DealsPage } from './deals/deals-page.component';
 import { DealCreateDialogComponent } from './deals/deal-create-dialog.component';
 import { DealEditDialogComponent } from './deals/deal-edit-dialog.component';
@@ -23,7 +26,10 @@ export const routes: Routes = [
     children: [
       { path: '', component: DashboardPage },
       { path: 'tasks', component: TasksPage },
+      { path: 'contacts', component: ContactListPage },
+      { path: 'contacts/create', component: ContactCreatePageComponent },
       { path: 'contacts/:id/show', component: ContactShowPage },
+      { path: 'contacts/:id', component: ContactEditPage },
       { path: 'settings', component: SettingsPage, canActivate: [adminGuard] },
       { path: 'companies/:id/show', component: CompanyShowPage },
       {

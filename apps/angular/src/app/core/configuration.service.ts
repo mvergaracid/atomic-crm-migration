@@ -4,6 +4,7 @@ import {
   AppConfiguration,
   DEFAULT_CONFIGURATION,
   LabeledValue,
+  NoteStatus,
 } from './default-configuration';
 
 /**
@@ -24,6 +25,7 @@ export class ConfigurationService {
   readonly dealCategories = computed<LabeledValue[]>(() => this.config().dealCategories);
   readonly dealPipelineStatuses = computed<string[]>(() => this.config().dealPipelineStatuses);
   readonly currency = computed<string>(() => this.config().currency);
+  readonly noteStatuses = computed<NoteStatus[]>(() => this.config().noteStatuses);
 
   /** Reads the stored configuration row; an empty object when there is none. */
   async fetchStoredConfig(): Promise<Record<string, unknown>> {

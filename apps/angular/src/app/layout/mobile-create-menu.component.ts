@@ -3,6 +3,8 @@ import { ActivatedRouteSnapshot, Router } from '@angular/router';
 import { CdkMenu, CdkMenuItem, CdkMenuTrigger } from '@angular/cdk/menu';
 import type { ConnectedPosition } from '@angular/cdk/overlay';
 import { TaskDialogsService } from '../tasks/task-dialogs.service';
+import { ContactCreateSheetComponent } from '../contacts/contact-create-sheet.component';
+import { ContactSheetsService } from '../contacts/contact-sheets.service';
 
 const CONTACT_SHOW_PATH = 'contacts/:id/show';
 
@@ -17,7 +19,7 @@ const MENU_POSITIONS: ConnectedPosition[] = [
  */
 @Component({
   selector: 'app-mobile-create-menu',
-  imports: [CdkMenu, CdkMenuItem, CdkMenuTrigger],
+  imports: [CdkMenu, CdkMenuItem, CdkMenuTrigger, ContactCreateSheetComponent],
   styles: `
     .create-trigger {
       display: flex;
@@ -66,9 +68,12 @@ const MENU_POSITIONS: ConnectedPosition[] = [
 
     <ng-template #menu>
       <div cdkMenu class="create-menu">
+        <button type="button" cdkMenuItem (cdkMenuItemTriggered)="createContact()">Contact</button>
         <button type="button" cdkMenuItem (cdkMenuItemTriggered)="createTask()">Task</button>
       </div>
     </ng-template>
+
+    <app-contact-create-sheet />
   `,
 })
 export class MobileCreateMenuComponent {
@@ -76,6 +81,12 @@ export class MobileCreateMenuComponent {
 
   private readonly router = inject(Router);
   private readonly taskDialogs = inject(TaskDialogsService);
+  private readonly contactSheets = inject(ContactSheetsService);
+
+  /** Opens the create-contact sheet. */
+  protected createContact(): void {
+    this.contactSheets.openCreate();
+  }
 
   /** Opens the task form, preselecting the contact when the current route is a contact page. */
   protected createTask(): void {

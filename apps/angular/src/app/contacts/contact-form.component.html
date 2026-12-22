@@ -1,0 +1,167 @@
+<form novalidate (submit)="onSubmit($event)">
+  <app-contact-avatar [contact]="avatarContact()" [size]="40" />
+
+  <h6>Identity</h6>
+  <div role="radiogroup" aria-label="Gender">
+    @for (option of genders; track option.value) {
+      <label class="gender-option">
+        <input
+          type="radio"
+          name="gender"
+          [value]="option.value"
+          [checked]="values().gender === option.value"
+          (change)="setGender(option.value)"
+        />
+        {{ option.label }}
+      </label>
+    }
+  </div>
+  <div>
+    <label for="contact-first-name">First name *</label>
+    <input
+      id="contact-first-name"
+      type="text"
+      [value]="values().first_name ?? ''"
+      (input)="setText('first_name', $event)"
+    />
+    @if (errors().first_name; as message) {
+      <span class="error">{{ message }}</span>
+    }
+  </div>
+  <div>
+    <label for="contact-last-name">Last name *</label>
+    <input
+      id="contact-last-name"
+      type="text"
+      [value]="values().last_name ?? ''"
+      (input)="setText('last_name', $event)"
+    />
+    @if (errors().last_name; as message) {
+      <span class="error">{{ message }}</span>
+    }
+  </div>
+
+  <h6>Position</h6>
+  <div>
+    <label for="contact-title">Title</label>
+    <input
+      id="contact-title"
+      type="text"
+      [value]="values().title ?? ''"
+      (input)="setText('title', $event)"
+    />
+  </div>
+  <div>
+    <app-autocomplete-combobox
+      label="Company"
+      [options]="companyOptions()"
+      [value]="values().company_id"
+      [selectedLabel]="companyLabel()"
+      [clearable]="true"
+      (valueChange)="chooseCompany($event)"
+      (search)="searchCompanies($event)"
+    />
+  </div>
+
+  <h6>Personal info</h6>
+  <fieldset class="contact-rows">
+    <legend>Email addresses</legend>
+    @for (row of values().email_jsonb; track $index; let index = $index) {
+      <div class="contact-row">
+        <input
+          type="text"
+          placeholder="Email"
+          aria-label="Email"
+          [value]="row.email ?? ''"
+          (input)="setEmail(index, $event)"
+          (blur)="onEmailBlur(index)"
+          (paste)="onEmailPaste($event)"
+        />
+        <app-select-combobox
+          label="Type"
+          [options]="typeOptions"
+          [value]="row.type"
+          (valueChange)="setEmailType(index, $event)"
+        />
+        <button type="button" (click)="removeEmail(index)">Remove</button>
+        @if (errors().emails[index]; as message) {
+          <span class="error">{{ message }}</span>
+        }
+      </div>
+    }
+    <button type="button" (click)="addEmail()">Add</button>
+  </fieldset>
+
+  <fieldset class="contact-rows">
+    <legend>Phone numbers</legend>
+    @for (row of values().phone_jsonb; track $index; let index = $index) {
+      <div class="contact-row">
+        <input
+          type="text"
+          placeholder="Phone number"
+          aria-label="Phone number"
+          [value]="row.number ?? ''"
+          (input)="setPhone(index, $event)"
+        />
+        <app-select-combobox
+          label="Type"
+          [options]="typeOptions"
+          [value]="row.type"
+          (valueChange)="setPhoneType(index, $event)"
+        />
+        <button type="button" (click)="removePhone(index)">Remove</button>
+      </div>
+    }
+    <button type="button" (click)="addPhone()">Add</button>
+  </fieldset>
+
+  <div>
+    <label for="contact-linkedin">LinkedIn URL</label>
+    <input
+      id="contact-linkedin"
+      type="text"
+      [value]="values().linkedin_url ?? ''"
+      (input)="setText('linkedin_url', $event)"
+    />
+    @if (errors().linkedin_url; as message) {
+      <span class="error">{{ message }}</span>
+    }
+  </div>
+
+  <h6>Misc</h6>
+  <div>
+    <label for="contact-background">Background info (bio, how you met, etc)</label>
+    <textarea
+      id="contact-background"
+      rows="3"
+      [value]="values().background ?? ''"
+      (input)="setText('background', $event)"
+    ></textarea>
+  </div>
+  <div>
+    <label class="newsletter">
+      <input
+        type="checkbox"
+        [checked]="values().has_newsletter"
+        (change)="setNewsletter($event)"
+      />
+      Has newsletter
+    </label>
+  </div>
+  <div>
+    <app-select-combobox
+      label="Account manager *"
+      [options]="salesOptions()"
+      [value]="managerValue()"
+      (valueChange)="chooseSales($event)"
+    />
+    @if (errors().sales_id; as message) {
+      <span class="error">{{ message }}</span>
+    }
+  </div>
+
+  <div role="toolbar">
+    <button type="button" (click)="cancelled.emit()">Cancel</button>
+    <button type="submit">Save</button>
+  </div>
+</form>

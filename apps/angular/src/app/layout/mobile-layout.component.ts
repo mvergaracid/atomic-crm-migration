@@ -12,6 +12,7 @@ import { MobileCreateMenuComponent } from './mobile-create-menu.component';
     </main>
     <nav class="mobile-nav" aria-label="CRM navigation">
       <a routerLink="/">Dashboard</a>
+      <a routerLink="/contacts">Contacts</a>
       <app-mobile-create-menu />
       <a routerLink="/tasks">Tasks</a>
     </nav>

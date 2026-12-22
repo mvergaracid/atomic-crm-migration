@@ -1,0 +1,35 @@
+.error {
+  display: block;
+  color: #b91c1c;
+  font-size: 0.875rem;
+}
+
+.gender-option {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  margin-right: 1rem;
+}
+
+.contact-rows {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  border: none;
+  padding: 0;
+}
+
+.contact-row {
+  display: grid;
+  grid-template-columns: 1fr 8rem auto;
+  gap: 0.5rem;
+  align-items: start;
+}
+
+.contact-row > input {
+  min-width: 0;
+}
+
+.contact-row .error {
+  grid-column: 1 / -1;
+}
